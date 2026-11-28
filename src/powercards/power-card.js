@@ -1,4 +1,4 @@
-// Power card — render + holo tilt (pointer) + gyro tilt (phones). Plain ES module, no dependencies.
+// Power card - render + holo tilt (pointer) + gyro tilt (phones). Plain ES module, no dependencies.
 import { svg, ICONS } from "./icons.js";
 
 export const RARITY = {

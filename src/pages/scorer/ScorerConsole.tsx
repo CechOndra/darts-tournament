@@ -54,7 +54,7 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
       {scorers > 1 && (
         <div role="alert" className="animate-pulse bg-accent-danger px-4 py-2 text-center font-display text-lg font-bold tracking-wide text-text-primary uppercase">
           <ShieldAlert size={22} className="mr-2 inline align-[-4px]" aria-hidden />
-          Warning: multiple scorer devices connected — rotate PIN in admin
+          Warning: multiple scorer devices connected. Rotate PIN in admin
         </div>
       )}
       <RouteHeader
@@ -186,7 +186,7 @@ function UpNextPhase({ onPractice }: { onPractice: () => void }) {
             disabled={!teams}
             onClick={() => void dispatch({ type: 'START_MATCH', matchId: match.id, at: Date.now() }, { persist: 'immediate' })}
           >
-            Everyone Ready — Start Match
+            Everyone Ready: Start Match
           </Button>
         )}
         {restartGate && (
@@ -242,7 +242,7 @@ function PreMatchPhase() {
             Back
           </Button>
           <Button size="lg" variant="primary" icon={Play} disabled={!ready} onClick={() => void dispatch({ type: 'BEGIN_PLAY' }, { persist: 'immediate' })}>
-            Begin — Game On
+            Begin: Game On
           </Button>
         </div>
       </Panel>

@@ -20,7 +20,7 @@ function ruleText(state: TournamentState, view: MatchView): string {
   const setup = view.setup;
   if (!setup) return '';
   if (setup.method === 'ALTERNATE') return 'Starter alternates each leg';
-  const prefix = setup.method === 'DECIDER' ? 'Deciding leg — rule re-applied: ' : 'Rule: ';
+  const prefix = setup.method === 'DECIDER' ? 'Deciding leg, rule re-applied: ' : 'Rule: ';
   const rules = state.settings.rules;
   const base = FIRST_THROW_LABEL[rules.firstThrowRule];
   return prefix + (rules.firstThrowRule === 'LOWER_SEED_FIRST' && setup.decision ? `${base} (tie: ${TIEBREAK_LABEL[rules.firstThrowTiebreak]})` : base);
@@ -70,7 +70,7 @@ export function LegStartPanel({ state, view, compact = false }: { state: Tournam
   return (
     <div className={`space-y-3 rounded-lg border border-border-subtle bg-bg-elevated/40 ${compact ? 'p-3' : 'p-4'}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="font-display text-sm tracking-widest uppercase">Leg {legIndex + 1} — starting order</p>
+        <p className="font-display text-sm tracking-widest uppercase">Leg {legIndex + 1}: starting order</p>
         <p className="text-xs text-text-muted">
           {ruleText(state, view)}
           {setup.resolvedBy && setup.resolvedBy !== 'AUTO' ? ` · decided by ${setup.resolvedBy.replace('_', '-').toLowerCase()}` : ''}
@@ -120,7 +120,7 @@ export function LegStartPanel({ state, view, compact = false }: { state: Tournam
         <Notice tone="warning">
           <span className="flex items-start gap-2">
             <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />
-            Manual Override: Starting order changed from tournament rule — ensure both teams agree before Dart 1
+            Manual Override: Starting order changed from tournament rule. Ensure both teams agree before Dart 1
           </span>
         </Notice>
       )}

@@ -34,7 +34,7 @@ export function CheckoutRoutes({ state, view, size = 'md' }: { state: Tournament
   const xl = size === 'xl';
   if (cardAltersScoring) return <p className={`text-text-muted ${xl ? 'text-xl' : 'text-xs'}`}>Power Card active: normal checkout routes do not apply this visit.</p>;
   if (!dual.safe && !dual.bonus) {
-    return <p className={`text-text-muted ${xl ? 'text-xl' : 'text-xs'}`}>No checkout this visit — set up a finish.</p>;
+    return <p className={`text-text-muted ${xl ? 'text-xl' : 'text-xs'}`}>No checkout this visit. Set up a finish.</p>;
   }
   return (
     <div className="flex flex-col gap-2">

@@ -1,5 +1,5 @@
 -- =============================================================================
--- Darts Tournament — Supabase schema v2 (idempotent: safe to re-run, upgrades v1)
+-- Darts Tournament - Supabase schema v2 (idempotent: safe to re-run, upgrades v1)
 -- Run in Supabase Dashboard -> SQL Editor -> New query -> paste all -> Run.
 --
 -- Security model

@@ -38,7 +38,7 @@ let failures = 0;
 const ok = (label) => console.log(`  PASS  ${label}`);
 const bad = (label, detail) => {
   failures++;
-  console.log(`  FAIL  ${label}${detail ? ` — ${detail}` : ''}`);
+  console.log(`  FAIL  ${label}${detail ? `: ${detail}` : ''}`);
 };
 async function rpc(fn, params) {
   const { data, error } = await sb.rpc(fn, params);
@@ -79,7 +79,7 @@ try {
   status = await rpc('host_status', {});
   ok(`host_status (claimed: ${status.claimed})`);
 } catch (e) {
-  bad('host_status', `${e.message} — has schema v2 been run?`);
+  bad('host_status', `${e.message}. Has schema v2 been run?`);
   process.exit(1);
 }
 

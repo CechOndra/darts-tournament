@@ -32,7 +32,7 @@ export function resolveTransportEnv(env: RawTransportEnv, locationHost = 'localh
   let fallbackReason: string | null = null;
   if (requestedMode === 'supabase' && (!supabaseUrl || !supabaseAnonKey)) {
     mode = 'loopback';
-    fallbackReason = 'VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY not set — using same-browser loopback transport';
+    fallbackReason = 'VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY not set, using same-browser loopback transport';
   }
   return { requestedMode, mode, tournamentId, supabaseUrl, supabaseAnonKey, localServerUrl, fallbackReason };
 }

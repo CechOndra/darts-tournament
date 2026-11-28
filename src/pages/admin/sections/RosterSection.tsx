@@ -283,7 +283,7 @@ export function RosterSection({ state }: { state: TournamentState }) {
 
       {placeholders > 0 && (
         <Notice>
-          {placeholders} placeholder name{placeholders === 1 ? '' : 's'} (amber). Rename anytime — schedules and stats follow automatically.
+          {placeholders} placeholder name{placeholders === 1 ? '' : 's'} (amber). Rename anytime. Schedules and stats follow automatically.
         </Notice>
       )}
 

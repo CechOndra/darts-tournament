@@ -11,7 +11,7 @@ import type { CardDrawKind } from '../../engine/types.ts';
 import { useDispatch, useTransportContext } from '../../hooks/TransportProvider.tsx';
 import { drawCard } from '../../services/cardOps.ts';
 
-/** "Hand Full — choose 1 card to discard" (scorer is interactive; stage mirrors it read-only). */
+/** "Hand Full - choose 1 card to discard" (scorer is interactive; stage mirrors it read-only). */
 export function DiscardPrompt({ state, interactive }: { state: TournamentState; interactive: boolean }) {
   const dispatch = useDispatch();
   const pending = state.cards.pendingDiscard;

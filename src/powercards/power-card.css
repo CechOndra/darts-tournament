@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Power card — styles.  Everything is prefixed `pc-` so it can't clash with existing CSS.
+   Power card - styles.  Everything is prefixed `pc-` so it can't clash with existing CSS.
    Size:   set --pc-w on a card (or any ancestor). Aspect ratio is fixed 5:7. All inner sizes are in em.
    Skin:   put data-pc-skin="deep" | "ice" on <html> or any ancestor (default = deep).
    Tier:   .pc-r-common | .pc-r-uncommon | .pc-r-rare on the card (renderCard() does this).

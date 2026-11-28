@@ -399,5 +399,5 @@ io.on('connection', (socket) => {
 httpServer.listen(PORT, HOST, () => {
   console.log(`[relay] Darts LAN relay listening on http://${HOST}:${PORT}`);
   console.log(`[relay] data dir: ${DATA_DIR}`);
-  if (!existsSync(DIST_DIR)) console.log('[relay] dist/ not found — run "npm run build" to serve the app from this relay');
+  if (!existsSync(DIST_DIR)) console.log('[relay] dist/ not found, run "npm run build" to serve the app from this relay');
 });

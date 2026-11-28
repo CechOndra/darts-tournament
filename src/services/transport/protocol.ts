@@ -1,6 +1,6 @@
 /**
  * Wire protocol shared by every transport. server/index.js mirrors these strings
- * exactly — keep them in sync.
+ * exactly - keep them in sync.
  */
 import type { StateEnvelope } from './types.ts';
 
@@ -9,7 +9,7 @@ export const BROADCAST_EVENTS = {
   STATE_SYNC: 'state_sync',
   /** Action + base stamp; peers on that base apply it with the shared reducer. */
   STATE_DELTA: 'state_delta',
-  /** "I missed a delta" — the author answers with a full snapshot or a hint. */
+  /** "I missed a delta" - the author answers with a full snapshot or a hint. */
   STATE_REQUEST: 'state_request',
   /** Sent instead of STATE_SYNC when the snapshot is too large to inline; receivers re-fetch from Postgres. */
   STATE_HINT: 'state_hint',

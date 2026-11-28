@@ -1,4 +1,4 @@
-# Power cards — drop-in design
+# Power cards - drop-in design
 
 Framework-free card design: live text, four rarity designs (common silver / uncommon cyan holo / rare purple rainbow holo / legendary gold with glow), the default **Flat** look
 (solid colours, image slot, cost badge), holo tilt on mouse and touch, gyro tilt on phones, a dartboard card back and a

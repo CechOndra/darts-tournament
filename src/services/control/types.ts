@@ -116,7 +116,7 @@ const FRIENDLY: Record<string, string> = {
   invalid_admin_pin: 'Wrong Admin PIN.',
   pin_locked: 'Too many wrong Admin PINs. Locked for 10 minutes (or log in with the password).',
   invalid_pin_format: 'The Admin PIN must be exactly 6 digits.',
-  network: 'Network problem — check your connection and try again.',
+  network: 'Network problem. Check your connection and try again.',
 };
 
 export function describeControlError(err: unknown): string {

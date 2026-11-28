@@ -37,7 +37,7 @@ Without Supabase credentials the app falls back to a **loopback** transport (tab
 ## Accounts, tournaments & roles
 
 - **Host account** (one per app): claimed on the first visit to `/#/admin`, then username + password. Manages every tournament. "Lock Session" ends it.
-- **Tournaments**: create as many as you like (test runs, real events, unfinished ones). Mark one as **Live** — stage, scorer tablet and guest phones follow it automatically. Archive or delete old ones. `?t=<id>` on any display route pins a specific tournament.
+- **Tournaments**: create as many as you like (test runs, real events, unfinished ones). Mark one as **Live** - stage, scorer tablet and guest phones follow it automatically. Archive or delete old ones. `?t=<id>` on any display route pins a specific tournament.
 - **Scorer PIN**: 4 digits per tournament. "Rotate PIN & Kick All" instantly locks every scorer tablet.
 
 ## Deployment (GitHub Pages)
@@ -56,7 +56,7 @@ Open `http://<laptop-ip>:3000/#/scorer` on devices on the same network. State is
 
 ## Architecture
 
-- `src/engine/` — pure TypeScript game rules and reducer (no React).
-- `src/services/transport/` — `TournamentTransport` interface with `SupabaseTransport`, `LocalSocketTransport` and `LoopbackTransport`, each lazy-loaded.
-- `src/pages/`, `src/components/` — presentational React only.
-- `src/index.css` — the single source of theme tokens for every route.
+- `src/engine/` - pure TypeScript game rules and reducer (no React).
+- `src/services/transport/` - `TournamentTransport` interface with `SupabaseTransport`, `LocalSocketTransport` and `LoopbackTransport`, each lazy-loaded.
+- `src/pages/`, `src/components/` - presentational React only.
+- `src/index.css` - the single source of theme tokens for every route.

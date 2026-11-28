@@ -116,7 +116,7 @@ export function CreateTournamentWizard({ onCreated, onCancel, hasLive }: { onCre
       <div className="space-y-2">
         <Field
           label="Roster import (optional)"
-          hint="Paste rows like: Team name, Player 1, Player 2 — from a spreadsheet or Google Forms export. Headers and timestamps are skipped."
+          hint="Paste rows like: Team name, Player 1, Player 2, from a spreadsheet or Google Forms export. Headers and timestamps are skipped."
         >
           {(id) => (
             <textarea

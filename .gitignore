@@ -3,7 +3,7 @@ node_modules/
 dist/
 *.tsbuildinfo
 
-# Secrets — never commit real keys
+# Secrets - never commit real keys
 .env
 .env.local
 .env.*.local

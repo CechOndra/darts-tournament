@@ -26,7 +26,7 @@ Build a production-grade, multi-device Darts Tournament & Live Broadcast web app
     1. **What was just completed & pushed** (commit hash + summary).
     2. **Exact items needed to proceed** (e.g., GitHub remote URL, Supabase URL/Anon Key, running `supabase/schema.sql`, GitHub Pages settings confirmation, or optional transparent PNG drops into `/public/custom-cards/`).
     3. **Any specific clarifying questions** (numbered, with your recommended default noted so the user can simply reply "use defaults").
-  - Do not block core development waiting for optional visual assets (such as Canva PNGs or custom memes)—always build with the self-contained SVG/CSS fallbacks first and notify the user when the drop-in folders are ready.
+  - Do not block core development waiting for optional visual assets (such as Canva PNGs or custom memes) - always build with the self-contained SVG/CSS fallbacks first and notify the user when the drop-in folders are ready.
 
 ---
 
@@ -34,13 +34,13 @@ Build a production-grade, multi-device Darts Tournament & Live Broadcast web app
 
 - **Device-Specific Responsive Layouts & Fullscreen PWA Support:**
   - **PWA & Browser Fullscreen (`public/manifest.json` + Fullscreen API):** Include a web app manifest (`display: "standalone"`, `apple-mobile-web-app-capable: "yes"`) so Chrome/Brave on tablets and Safari/Chrome on iPhones can launch chromeless via "Add to Home Screen", plus a 1-tap **Fullscreen Toggle button** (`document.documentElement.requestFullscreen()`) in `/#/scorer` and `/#/stage` to hide browser toolbars on 16:9 tablets and projectors. Disable accidental double-tap zoom and pull-to-refresh (`touch-action: manipulation`, `overscroll-behavior: none`) on touch routes.
-  - **Table Scorer (`/#/scorer` — 16:9 Landscape Tablet):** Optimize specifically for `16:9` landscape tablets (`1280×720` / `1920×1080`) with a zero-scroll split-screen grid (scoreboard & owned Power Cards on the left, large `>= 48px` 1-tap dart keypad on the right) so operators never have to scroll mid-turn.
-  - **Guest Companion (`/#/` — iPhone 13/14/15+ Portrait Reference `390×844pt` to `393×852pt`):** Design mobile-first around iPhone 13–15+ portrait viewports (`390px–430px` width) with `env(safe-area-inset-top)` / `env(safe-area-inset-bottom)` Dynamic Island and home-indicator padding, `16px` minimum input font size (preventing Safari auto-zoom), thumb-friendly bottom navigation tabs (`Live / My Team`, `Schedule`, `Standings`, `Cards / Stats`, `Soundboard`), and zero horizontal overflow.
-  - **Admin Panel (`/#/admin` — Desktop Notebook Setup + iPhone Live Ops):** Render a dense multi-column workspace on desktop notebooks (`>= 1024px`) for fast initial tournament setup, collapsing cleanly on iPhones (`390px–430px`) into single-column collapsible accordions with a sticky quick-actions bar (Visibility Toggles, Next Match Override, Card Transfers, PIN Rotation, Scheduled Breaks) for effortless mid-tournament edits from your phone.
+  - **Table Scorer (`/#/scorer` - 16:9 Landscape Tablet):** Optimize specifically for `16:9` landscape tablets (`1280×720` / `1920×1080`) with a zero-scroll split-screen grid (scoreboard & owned Power Cards on the left, large `>= 48px` 1-tap dart keypad on the right) so operators never have to scroll mid-turn.
+  - **Guest Companion (`/#/` - iPhone 13/14/15+ Portrait Reference `390×844pt` to `393×852pt`):** Design mobile-first around iPhone 13–15+ portrait viewports (`390px–430px` width) with `env(safe-area-inset-top)` / `env(safe-area-inset-bottom)` Dynamic Island and home-indicator padding, `16px` minimum input font size (preventing Safari auto-zoom), thumb-friendly bottom navigation tabs (`Live / My Team`, `Schedule`, `Standings`, `Cards / Stats`, `Soundboard`), and zero horizontal overflow.
+  - **Admin Panel (`/#/admin` - Desktop Notebook Setup + iPhone Live Ops):** Render a dense multi-column workspace on desktop notebooks (`>= 1024px`) for fast initial tournament setup, collapsing cleanly on iPhones (`390px–430px`) into single-column collapsible accordions with a sticky quick-actions bar (Visibility Toggles, Next Match Override, Card Transfers, PIN Rotation, Scheduled Breaks) for effortless mid-tournament edits from your phone.
 
 - **Strict Logic / UI Separation (For Effortless Whole-App Reskins Later):**
   - Keep all scoring rules, checkout solvers, card eligibility, stat/FUT percentile calculations, pace predictions, and transport sync inside pure TypeScript modules (`src/engine/` and `src/services/`).
-  - React pages and components (`src/pages/`, `src/components/`) must remain purely presentational—consuming typed state/hooks and calling `dispatch()` actions without embedding business rules inside JSX.
+  - React pages and components (`src/pages/`, `src/components/`) must remain purely presentational - consuming typed state/hooks and calling `dispatch()` actions without embedding business rules inside JSX.
 - **Centralized Whole-App Theme Tokens (`src/index.css`):**
   - Define semantic CSS custom properties (`--bg-primary`, `--bg-surface`, `--bg-elevated`, `--text-primary`, `--text-muted`, `--accent-primary`, `--accent-gold`, `--border-subtle`, `--rarity-common`, `--rarity-silver`, `--rarity-rare`, `--rarity-legendary`) used consistently across **all routes** (`/#/`, `/#/scorer`, `/#/stage`, `/#/admin`, `/#/print-cards`, `/#/board-map`) so swapping colors, flat matte surfaces vs. gradients, or visual themes across the entire app later requires editing only theme tokens and layout classes.
 - **Strictly No Emojis:** Do NOT use Unicode emojis (`🎯`, `🏆`, `⚠️`, `🔥`, `📋`, etc.) anywhere in the UI, headings, buttons, badges, card descriptions, or projector overlays.
@@ -69,17 +69,17 @@ Build a production-grade, multi-device Darts Tournament & Live Broadcast web app
 
 Enforce strict role separation so guests cannot tamper with data, scorers cannot alter tournament rules, and stepping away from the host laptop exposes zero admin controls:
 
-1. **Admin (`/#/admin` — Accessible from Your Phone or Laptop):**
+1. **Admin (`/#/admin` - Accessible from Your Phone or Laptop):**
    - Protected by **Admin Username + Password** configured during tournament creation (verified server-side / via Supabase RPC or hashed credentials, stored in `sessionStorage` with a 1-tap **"Lock Session"** button and **no `localhost` auto-bypass** so nobody can touch settings if you step away from your laptop).
    - **Full Permissions:** Create/reset tournaments, edit match formats per round (`QF`, `SF`, `3rd Place`, `Final`), reorder/skip/force any unplayed match as `"Up Next"`, rename teams/players & upload player photos mid-tournament, modify card weights/counts/rules, switch card draw animation style, transfer/grant Power Cards for side-minigames, rotate the Scorer PIN, control Guest Visibility switches, preview secret Awards & FUT cards, project awards to `/#/stage`, and optionally input/override match scores.
-2. **Table Scorer (`/#/scorer` — Dedicated Tablet at the Dartboard):**
+2. **Table Scorer (`/#/scorer` - Dedicated Tablet at the Dartboard):**
    - Protected by a **4-digit Scorer PIN** (editable anytime in `/#/admin`).
    - **Editable PIN & Instant Kickout (`pinVersion`):** Changing the PIN in `/#/admin` increments `pinVersion` and broadcasts a lock event, immediately invalidating all existing `/#/scorer` sessions (`clientPinVersion !== currentPinVersion`) so any unauthorized phone that shoulder-surfed the old PIN is instantly locked out.
-   - **Multi-Scorer Intrusion Alert:** Track unlocked `/#/scorer` clients via Realtime Presence. Whenever `activeScorerCount > 1`, display a **large, high-contrast flashing red warning banner** across `/#/scorer` (`"WARNING: MULTIPLE SCORER DEVICES CONNECTED — ROTATE PIN IN ADMIN"`) and an alert badge in `/#/admin` with a 1-tap `"Rotate PIN & Kick All"` action.
+   - **Multi-Scorer Intrusion Alert:** Track unlocked `/#/scorer` clients via Realtime Presence. Whenever `activeScorerCount > 1`, display a **large, high-contrast flashing red warning banner** across `/#/scorer` (`"WARNING: MULTIPLE SCORER DEVICES CONNECTED - ROTATE PIN IN ADMIN"`) and an alert badge in `/#/admin` with a 1-tap `"Rotate PIN & Kick All"` action.
    - **Scoped Permissions:** Can **only** operate live matches (start next match, skip/defer unready match, run pre-match starting order + manual override, input/undo darts, activate Power Cards, and trigger post-match card draws). **Cannot** access `/#/admin`, edit tournament rules, rename rosters, or view hidden awards.
-3. **Broadcast Stage (`/#/stage` — Host Laptop Extended to Main Projector & Speakers):**
+3. **Broadcast Stage (`/#/stage` - Host Laptop Extended to Main Projector & Speakers):**
    - Pure kiosk audiovisual display with **zero interactive admin or scoring buttons** on screen. Mirrors the exact match lifecycle (`UP_NEXT` -> `PRE_MATCH` -> `IN_PROGRESS` -> `POST_MATCH`), live checkout routes, card-slam/wheel/case-opening animations, memes, and soundboard audio, plus a scannable QR code pointing to `/#/` so guests join via 4G/5G mobile data without needing the host's Wi-Fi password.
-4. **Guests / Players (`/#/` — Player Smartphones):**
+4. **Guests / Players (`/#/` - Player Smartphones):**
    - Zero-login open companion (with optional Team/Player selector saved in `localStorage` purely to highlight their team's matches, table scorer shifts, and Power Cards, while allowing open browsing across all teams' public hands, schedule, and standings).
    - Strictly read-only for tournament state + rate-limited Crowd Soundboard. What stats/awards/FUT cards/ETAs render on `/#/` is governed by the Admin's **Guest Visibility Toggles**.
 
@@ -87,7 +87,7 @@ Enforce strict role separation so guests cannot tamper with data, scorers cannot
 
 ## 3. IMMUTABLE DATA MODEL & CLIENT-SIDE PLAYER PHOTOS
 
-Reference all entities by immutable IDs (`team_01`, `player_01a`, `match_01`, `card_inst_001`)—never by string names—so mid-tournament renaming never corrupts schedules, stats, or standings:
+Reference all entities by immutable IDs (`team_01`, `player_01a`, `match_01`, `card_inst_001`) - never by string names - so mid-tournament renaming never corrupts schedules, stats, or standings:
 
 - **`Team`**: `{ id, name, isPlaceholderName: boolean, groupIndex: number, playerIds: string[], hand: CardInstance[] }`
 - **`Player`**: `{ id, teamId, name, isPlaceholderName: boolean, avatarDataUrl: string | null }`
@@ -136,10 +136,10 @@ Design `/#/admin` to work smoothly on both a **smartphone screen** (single-colum
 - **Structure & Per-Round Formats:**
   - Mode: `"GROUPS_AND_PLAYOFFS"`, `"GROUPS_ONLY"`, or `"PLAYOFFS_ONLY"`.
   - **Group Stage:** `1`–`4` groups, circle-method round-robin generator avoiding back-to-back games, format (`BO1` / `BO3` / `BO5` / `BO7`).
-  - **Playoffs (Per-Round Format Selectors):** Bracket size (`Top 2`, `Top 4`, `Top 8`), toggle for **3rd Place Match**, and **independent format dropdowns per round** (`Quarterfinals`, `Semifinals`, `3rd Place Match`, `Grand Final` — each individually settable to `BO1` / `BO3` / `BO5` / `BO7` and editable live mid-tournament for unplayed matches).
+  - **Playoffs (Per-Round Format Selectors):** Bracket size (`Top 2`, `Top 4`, `Top 8`), toggle for **3rd Place Match**, and **independent format dropdowns per round** (`Quarterfinals`, `Semifinals`, `3rd Place Match`, `Grand Final` - each individually settable to `BO1` / `BO3` / `BO5` / `BO7` and editable live mid-tournament for unplayed matches).
 - **Dynamic "Loser Scores Next" Table Duty:**
   - **Match 1:** Assigned automatically to **`Admin (Host)`**.
-  - **Match 2 through Final:** Automatically assigned to the **losing team of the just-completed match**, displaying a prominent duty banner on `/#/stage`, `/#/scorer`, and the losing team's phones (`TABLE DUTY: [Losing Team] — 1 on Tablet • 1 gather [Next Team A] & [Next Team B]`). Include a manual scorer-team override selector in `/#/admin` (and automatic fallback to Admin/resting team if a playoff bracket ever requires a team to play back-to-back).
+  - **Match 2 through Final:** Automatically assigned to the **losing team of the just-completed match**, displaying a prominent duty banner on `/#/stage`, `/#/scorer`, and the losing team's phones (`TABLE DUTY: [Losing Team] - 1 on Tablet • 1 gather [Next Team A] & [Next Team B]`). Include a manual scorer-team override selector in `/#/admin` (and automatic fallback to Admin/resting team if a playoff bracket ever requires a team to play back-to-back).
 - **Schedule Queue & Match Override:** Admin can reorder upcoming matches or click **"Set as Next Match"** on any unplayed match if a team is delayed.
 
 ### 4.3 Game Rules, Starting Order & Modular Special Rules
@@ -154,12 +154,12 @@ Design `/#/admin` to work smoothly on both a **smartphone screen** (single-colum
 
 ### 4.4 Two-Tier Power Card Economy (17 Cards), Dual Draw Animations & Admin Transfers
 - **Master Toggle:** `"OFF"`, `"GROUP_STAGE_ONLY"`, or `"ALL_STAGES"`.
-- **Selectable Draw Animation Mode (`cardDrawAnimationStyle` — Editable in Setup & Live Admin):**
+- **Selectable Draw Animation Mode (`cardDrawAnimationStyle` - Editable in Setup & Live Admin):**
   - **`"CS2_CASE_OPENING"`:** Horizontal unboxing viewport on `/#/stage` with a center gold indicator line and a `50`-tile strip generated from active pool weights, placing the deterministically rolled winning card at tile `#42` with seeded near-miss `Legendary Gold` decoy tiles adjacent to `#42`. Each tile displays the card's `lucide-react` icon, title, and a thick CS2-style bottom rarity bar (`Common Grey #9CA3AF`, `Silver Tactical #E2E8F0`, `Rare Blue #3B82F6`, `Legendary Gold #F59E0B`), decelerating over `5.5s` with Web Audio metallic tick clicks per tile crossing and a rarity-tiered reveal fanfare.
   - **`"SPIN_WHEEL"`:** Multi-slice circular prize wheel on `/#/stage` with physics deceleration and Web Audio peg ticks.
 - **Circulation Controls:** `startingHandSize` (`0–2`), `loserSpinsPerMatch` (`0–2`), `winnerSpinsPerMatch` (`0–1`), `maxHandSize` (`1–4`), `maxCardsPlayedPerMatch` (`1–3`), `maxCardsPlayedPerLeg` (`1–2`), `expireHandsBeforePlayoffs` toggle, plus a live **Circulation Estimator Pill** showing average cards drawn per team per match.
 - **Hand Limit Overflow ("Draw First, Keep or Swap"):**
-  - Teams may still draw/spin when `hand.length >= maxHandSize`. When a new card is rolled while at max capacity, display a **"Hand Full — Choose 1 Card to Discard"** modal on `/#/scorer` (mirrored on `/#/stage`) letting the team discard either the newly rolled card or one of their existing cards (returning the discarded card to the physical pool).
+  - Teams may still draw/spin when `hand.length >= maxHandSize`. When a new card is rolled while at max capacity, display a **"Hand Full - Choose 1 Card to Discard"** modal on `/#/scorer` (mirrored on `/#/stage`) letting the team discard either the newly rolled card or one of their existing cards (returning the discarded card to the physical pool).
 - **Pool Structure Toggle:** `"SHARED_POOL"` vs. `"TIERED_POOLS"`:
   - **Loser Pool (Full-Visit / High-Impact Cards):**
     1. `ALL_OR_NOTHING` *(Legendary Gold)*: Play before your turn (`score > 85`); hit `>= quota` (`50`) raw points to subtract extra `bonus` (`25`), else visit scores `0`. Live progress meter on `/#/stage`.
@@ -170,10 +170,10 @@ Design `/#/admin` to work smoothly on both a **smartphone screen** (single-colum
     6. `PARITY_LOCK_FULL` *(Rare Blue)*: Play before opponent's turn (`opponentScore > 60`); pick `EVEN_ONLY` or `ODD_ONLY` for all 3 darts (`Outer Bull 25` = Odd, `Bull 50` = Even; wrong parity scores `0`).
     7. `BOTTOM_HALF_FULL` *(Rare Blue)*: Play before opponent's turn (`opponentScore > 60`); only segments `1–10` score points for all 3 darts.
     8. `MULLIGAN_ANY` *(Rare Blue)*: Play after Dart 1, 2, or 3 to void that dart (`mulliganed: true`) and rethrow (blocked on bust or `scoreBeforeDart <= 70`).
-    9. `RANDOM_POWER` *(Rare Blue — Wildcard Roulette)*: Play at the **start of a visit** (`dartsThrownInTurn === 0`, before own or opponent turn). Dynamically builds a filtered draw containing **only full-visit cards currently legal for the exact board state** (excluding `FIRST_THROW`, `MULLIGAN` cards, `ALL_OR_NOTHING` if active team `score <= 85`, and `PARITY_LOCK` / `BOTTOM_HALF` if opponent `score <= 60`). Disabled if `0` cards are eligible. Animates on `/#/stage` and immediately activates the landed card.
+    9. `RANDOM_POWER` *(Rare Blue - Wildcard Roulette)*: Play at the **start of a visit** (`dartsThrownInTurn === 0`, before own or opponent turn). Dynamically builds a filtered draw containing **only full-visit cards currently legal for the exact board state** (excluding `FIRST_THROW`, `MULLIGAN` cards, `ALL_OR_NOTHING` if active team `score <= 85`, and `PARITY_LOCK` / `BOTTOM_HALF` if opponent `score <= 60`). Disabled if `0` cards are eligible. Animates on `/#/stage` and immediately activates the landed card.
     10. `TEAMMATE_SWAP` *(Common Grey)*: Force opponent team to swap throwers for this visit.
     11. `SHOT_CLOCK` *(Common Grey)*: `10s` (editable) visual/audio countdown on `/#/stage` and `/#/board-map`.
-  - **Winner Pool (1-Dart Tactical Cards — Silver Border):**
+  - **Winner Pool (1-Dart Tactical Cards - Silver Border):**
     12. `PARITY_LOCK_1DART` *(Silver)*: Opponent's **Dart 1 only** must hit `EVEN` or `ODD` or score `0`.
     13. `BOTTOM_HALF_1DART` *(Silver)*: Opponent's **Dart 1 only** only scores if in segments `1–10`.
     14. `WEAK_HAND_1DART` *(Silver)*: Opponent throws **Dart 1** with non-dominant hand.
@@ -196,19 +196,19 @@ Design `/#/admin` to work smoothly on both a **smartphone screen** (single-colum
 
 Both `/#/scorer` (with interactive controls) and `/#/stage` (clean button-free broadcast mirror) follow a unified 4-phase match state machine:
 
-1. **Phase 1 — `UP_NEXT` (Next Match Face-Off Lobby):**
+1. **Phase 1 - `UP_NEXT` (Next Match Face-Off Lobby):**
    - Displays **Next Match: Team A vs. Team B** with **player photos and nicknames rendered directly beneath each team name**, match round label, and the **Loser-Assigned Table Scorer** duty callout.
-   - **On `/#/scorer`:** Displays a large **`[ EVERYONE READY — START MATCH ]`** button, plus a **"Skip / Defer Match"** button (pushing this match down the queue and pulling the next available match so the tournament never stalls if a team isn't ready).
+   - **On `/#/scorer`:** Displays a large **`[ EVERYONE READY - START MATCH ]`** button, plus a **"Skip / Defer Match"** button (pushing this match down the queue and pulling the next available match so the tournament never stalls if a team isn't ready).
    - **On `/#/stage`:** Mirrors the exact same Face-Off matchup graphic (without buttons), alternating smoothly with Group Standings.
-2. **Phase 2 — `PRE_MATCH` (Starting Team, Player Order & Manual Override):**
+2. **Phase 2 - `PRE_MATCH` (Starting Team, Player Order & Manual Override):**
    - Displays the auto-resolved starting team from the tournament rule (or `"Flip Coin on Stage"` / `"Bull-Up / Shootout Winner"` controls), plus `[ PLAY CARD: FIRST THROW ]` if held by either team.
    - **Manual Pre-Leg Order Override (Available anytime `dartsThrownInLeg === 0`, before or after the rule runs):**
      - Allow the tablet operator to manually toggle **which Team throws first** (`Team A` vs. `Team B`) and **which Player on each team throws first** (`P1` vs. `P2`) before Dart 1 of any leg.
-     - Whenever the operator overrides the rule-decided team or player order, display a clear **amber warning notice** on `/#/scorer` (`"Manual Override: Starting order changed from tournament rule — ensure both teams agree before Dart 1"`).
+     - Whenever the operator overrides the rule-decided team or player order, display a clear **amber warning notice** on `/#/scorer` (`"Manual Override: Starting order changed from tournament rule - ensure both teams agree before Dart 1"`).
      - Pressing **`Undo Last Dart`** until `dartsThrownInLeg === 0` immediately unlocks the pre-leg team and player order toggles again.
-3. **Phase 3 — `IN_PROGRESS` (Live Per-Dart Scoring):**
+3. **Phase 3 - `IN_PROGRESS` (Live Per-Dart Scoring):**
    - Fast 1-tap per-dart input (`S1–S20`, `D1–D20`, `T1–T20`, `25`, `50`, `Miss 0`, `Undo Last Dart`), real-time Bust validation, tactile buttons for verified owned Power Cards, and live Dual-Path Checkout routes on `/#/stage`.
-4. **Phase 4 — `POST_MATCH` (Match Complete, Safety Undo & Power Card Draws):**
+4. **Phase 4 - `POST_MATCH` (Match Complete, Safety Undo & Power Card Draws):**
    - Displays the final match winner, leg score, match averages, and the **next match's assigned Table Scorer (the losing team)** on both `/#/scorer` and `/#/stage`.
    - **Accidental Finish Undo:** Includes a prominent **`[ UNDO LAST DART (REOPEN MATCH) ]`** button on `/#/scorer` so if the scorer accidentally clicked the wrong winning dart, one tap reverses the checkout, reverts any post-match state, and resumes the leg cleanly.
    - **Post-Match Power Card Draws:** Displays the exact draw buttons defined in settings (e.g., `"Draw Loser Card"` / `"Draw Winner Card"`), triggering the configured CS2 Case Opening or Spinning Wheel animation on `/#/stage` (and the Keep/Discard swap prompt if a hand reaches `maxHandSize`).
@@ -219,7 +219,7 @@ Both `/#/scorer` (with interactive controls) and `/#/stage` (clean button-free b
 ## 6. ADMIN CEREMONY DASHBOARD, PROJECTOR STAGE & GUEST COMPANION
 
 - **Admin Awards & Ceremony View (Inside `/#/admin`):**
-  - **Team Awards:** *Best Team Avg*, *Highest Visit*, *Double Assassins (Most Double Checkouts)*, *Highest Checkout*, *Fastest Leg (Shortest Win — fewest darts)*, *Marathon Leg (Longest Win — most darts)*, *Most Efficient Closer (Best Avg Leg Length — min 2 legs won)*, *The "26" Club (Most 26s)*, *Card Shark (Most Cards Played)*.
+  - **Team Awards:** *Best Team Avg*, *Highest Visit*, *Double Assassins (Most Double Checkouts)*, *Highest Checkout*, *Fastest Leg (Shortest Win - fewest darts)*, *Marathon Leg (Longest Win - most darts)*, *Most Efficient Closer (Best Avg Leg Length - min 2 legs won)*, *The "26" Club (Most 26s)*, *Card Shark (Most Cards Played)*.
   - **Individual Player Awards:** *Tournament MVP (Highest Individual Avg)*, *Triple Hunter (Most Triples)*, *First-Dart Sniper (Highest Dart-1 Avg)*, *Clutch Closer (Most Winning Checkout Darts)*, *Unlucky Legend (Most Busts + Most Times Targeted by Cards)*.
   - Respects `statsScope` (`ALL_MATCHES` vs. `GROUP_STAGE_ONLY`) and `includeCardAffectedThrows` (`OFF` default), and includes a **`Project to Stage`** button on every award card.
 - **Projector Stage (`/#/stage`):**
@@ -242,9 +242,9 @@ Both `/#/scorer` (with interactive controls) and `/#/stage` (clean button-free b
     4. **`ACC` (20s Accuracy):** Percentage of non-checkout setup darts (`scoreBeforeDart > 60`) landing in the `20` wedge (`S20`, `D20`, or `T20`).
     5. **`CON` (Consistency):** Percentage of visits with `0` busts and a turn score `>= 20`.
     6. **`FIN` (Finishing):** `(Checkout Conversion % × 100) + (0.25 × Highest Checkout) + (5 × Double/Triple Checkouts)` (where checkout conversion is `winningCheckoutDarts / dartsThrownWhenScoreBeforeDart <= 60`).
-    7. **`DBL` (Double Sniper — Optional):** Total Doubles (`D1–D20`) + Bullseyes (`50`) hit per leg played.
-    8. **`OPN` (First-Dart Opener — Optional):** Average points scored on `dartIndex === 1`.
-    9. **`CLU` (Clutch Closer — Optional):** 3-dart average on visits starting at `remainingScore <= 120`.
+    7. **`DBL` (Double Sniper - Optional):** Total Doubles (`D1–D20`) + Bullseyes (`50`) hit per leg played.
+    8. **`OPN` (First-Dart Opener - Optional):** Average points scored on `dartIndex === 1`.
+    9. **`CLU` (Clutch Closer - Optional):** 3-dart average on visits starting at `remainingScore <= 120`.
   - Map mid-rank percentiles (`0.0–1.0`) onto `55–99` (`round(55 + 44 * p)`), compute `OVR`, assign `Bronze / Silver / Gold / Icon` frames + player avatar photo + dynamic `Playstyle+` badge, render an interactive **6-Axis SVG Radar Chart** with **"Compare With" overlay defaulting to the player's doubles teammate**, and provide 1-tap **"Download Card as PNG"**.
 - **Built-In + Canva PNG Overrides (`/public/custom-cards/`) & Exact Overlay Coordinate Map:**
   - Ships with self-contained HTML/CSS/SVG templates for all Power Cards and FUT cards, automatically swapping in transparent-background Canva PNGs (`fut-bronze.png`, `fut-silver.png`, `fut-gold.png`, `fut-icon.png`, `<card_id>.png`) if placed in `/public/custom-cards/`.

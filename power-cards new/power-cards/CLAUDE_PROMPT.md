@@ -14,12 +14,12 @@ implementation (CSS + ES modules) of the new design. Do not touch the engine, th
 event-sourcing, undo, or sync. Show me a short plan before changing files, then do the work.
 
 ## What the reference gives you
-- `src/power-card.css` + `src/looks.css` — all styles. Classes are prefixed `pc-`, `pc2-`, `pcf-`, so nothing clashes. Load both globally (power-card.css first). Card size comes from `--pc-w` (fixed 5:7 ratio, everything scales with it).
-- `src/power-card.js` — `renderCard(card, {index,total,look,colors,options})` returns one card DOM element. With no colors/options it uses `PRESET` (my chosen design: look **flat**, all my colours and options, 4 rarity tiers). `presetFor(look, tier)` returns the defaults for one tier. `renderBack({color})` is the dartboard card back. `attachTilt()` = hover/drag holo tilt. `createGyro()` = phone gyro tilt. All options are documented in the comment above `applyOptions`.
-- `src/reveal.js` — `playReveal(card, {index,total,look,colors,options,backColor,gsap,onDone})`: rise, spin with wobble, land face-up, hold, particle poof, click to skip. Needs GSAP (`npm i gsap`).
-- `src/icons.js` — icons (game-icons.net, CC BY 3.0, credit in LICENSES.md). `src/fonts/` — fonts (OFL).
-- `playground/playground.html` — open it in a browser: every setting live. `playground/main.js` + `page.html` are its source, to port the settings panel.
-- `SPECS.md` — card/font/image dimensions. `demo/index.html` — minimal working example.
+- `src/power-card.css` + `src/looks.css` - all styles. Classes are prefixed `pc-`, `pc2-`, `pcf-`, so nothing clashes. Load both globally (power-card.css first). Card size comes from `--pc-w` (fixed 5:7 ratio, everything scales with it).
+- `src/power-card.js` - `renderCard(card, {index,total,look,colors,options})` returns one card DOM element. With no colors/options it uses `PRESET` (my chosen design: look **flat**, all my colours and options, 4 rarity tiers). `presetFor(look, tier)` returns the defaults for one tier. `renderBack({color})` is the dartboard card back. `attachTilt()` = hover/drag holo tilt. `createGyro()` = phone gyro tilt. All options are documented in the comment above `applyOptions`.
+- `src/reveal.js` - `playReveal(card, {index,total,look,colors,options,backColor,gsap,onDone})`: rise, spin with wobble, land face-up, hold, particle poof, click to skip. Needs GSAP (`npm i gsap`).
+- `src/icons.js` - icons (game-icons.net, CC BY 3.0, credit in LICENSES.md). `src/fonts/` - fonts (OFL).
+- `playground/playground.html` - open it in a browser: every setting live. `playground/main.js` + `page.html` are its source, to port the settings panel.
+- `SPECS.md` - card/font/image dimensions. `demo/index.html` - minimal working example.
 
 **Design decisions already made (keep):** Flat look is the default; dartboard back; keep `classic` working as a fallback
 (`look:"classic"`). The default settings are in `PRESET` in `power-card.js`. If I later paste a settings JSON exported from the

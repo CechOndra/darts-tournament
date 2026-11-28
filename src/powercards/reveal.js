@@ -1,5 +1,5 @@
 // Optional reveal animation: card rises from the bottom, spins with a wobble, lands face-up (holo/gyro work while
-// it is on screen), holds, then poofs into particles. Needs GSAP (https://gsap.com) — pass it in or load it globally.
+// it is on screen), holds, then poofs into particles. Needs GSAP (https://gsap.com) - pass it in or load it globally.
 import { renderCard, renderBack } from "./power-card.js";
 import { svg } from "./icons.js";
 
