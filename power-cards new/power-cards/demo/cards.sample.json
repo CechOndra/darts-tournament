@@ -1,0 +1,106 @@
+[
+  {
+    "name": "Second Chance",
+    "rarity": "common",
+    "kind": "REPLAY",
+    "icon": "backward-time",
+    "effect": "Re-throw your last dart.",
+    "when": "After any of your darts has landed.",
+    "limit": "Can't re-throw a bust.",
+    "cost": 1
+  },
+  {
+    "name": "Triple Trouble",
+    "rarity": "common",
+    "kind": "GAMBLE",
+    "icon": "dice-six-faces-three",
+    "effect": "Your first dart scores ×3. Your opponent's first dart next turn scores ×3 too.",
+    "when": "Before your first dart of the turn.",
+    "limit": "Can't be combined with other multipliers.",
+    "board": "triple",
+    "cost": 2
+  },
+  {
+    "name": "Double Trouble",
+    "rarity": "uncommon",
+    "kind": "GAMBLE",
+    "icon": "dice-six-faces-two",
+    "effect": "Your first dart scores ×2. Your opponent's first dart next turn scores ×2 too.",
+    "when": "Before your first dart of the turn.",
+    "limit": "Can't be combined with other multipliers.",
+    "board": "double",
+    "cost": 1
+  },
+  {
+    "name": "Evens Only",
+    "rarity": "uncommon",
+    "kind": "RESTRICT",
+    "icon": "dice-six-faces-four",
+    "effect": "Your opponent's next turn: only even numbers score. Odd hits count as 0.",
+    "when": "Before your opponent's turn.",
+    "limit": "Bullseye still scores normally.",
+    "board": "even",
+    "cost": 2
+  },
+  {
+    "name": "Odds Only",
+    "rarity": "uncommon",
+    "kind": "RESTRICT",
+    "icon": "dice-six-faces-five",
+    "effect": "Your opponent's next turn: only odd numbers score. Even hits count as 0.",
+    "when": "Before your opponent's turn.",
+    "limit": "Can't be used if they need 40 or less.",
+    "board": "odd",
+    "cost": 2
+  },
+  {
+    "name": "Parity Lock",
+    "rarity": "rare",
+    "kind": "RESTRICT",
+    "icon": "yin-yang",
+    "effect": "Choose odd or even. For your opponent's next 2 turns only that type scores.",
+    "when": "After your own throws, on your turn.",
+    "limit": "Can't be used if they need 60 or less.",
+    "cost": 3
+  },
+  {
+    "name": "Teammate Swap",
+    "rarity": "common",
+    "kind": "RESTRICT",
+    "icon": "body-swapping",
+    "cost": 1,
+    "effect": "The other team must switch its thrower for their next visit.",
+    "when": "Before the other team's visit.",
+    "limit": "Team games only."
+  },
+  {
+    "name": "Casino",
+    "rarity": "uncommon",
+    "kind": "GAMBLE",
+    "icon": "poker-chips",
+    "cost": 2,
+    "effect": "Play a random power that can be used right now.",
+    "when": "At any point in your turn.",
+    "limit": "Can't pick another Casino."
+  },
+  {
+    "name": "All or Nothing",
+    "rarity": "legendary",
+    "kind": "GAMBLE",
+    "icon": "coinflip",
+    "cost": 3,
+    "effect": "Score more than 60: +25 bonus. Score 60 or less: your total is 0.",
+    "when": "Before your visit.",
+    "limit": "Counts the whole visit."
+  },
+  {
+    "name": "Steal a Dart",
+    "rarity": "legendary",
+    "kind": "RESTRICT",
+    "icon": "robber-hand",
+    "cost": 3,
+    "effect": "Your opponent only throws 2 darts on their next visit.",
+    "when": "Before your opponent's visit.",
+    "limit": "Once per match."
+  }
+]
