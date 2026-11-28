@@ -1,5 +1,6 @@
 import type {
   CheckoutMode,
+  CheckoutPctBasis,
   FirstThrowRule,
   FirstThrowTiebreak,
   KeypadLayout,
@@ -16,8 +17,8 @@ export const MODE_LABEL: Record<TournamentMode, string> = {
 };
 
 export const CHECKOUT_LABEL: Record<CheckoutMode, string> = {
-  STRAIGHT_OUT: 'Straight out',
-  DOUBLE_OUT: 'Double out',
+  STRAIGHT_OUT: 'Single out (any dart finishes, a double is also fine)',
+  DOUBLE_OUT: 'Double out (double or bull only)',
   MASTER_OUT: 'Master out (double or triple)',
   HYBRID_SUB_50: 'Hybrid (straight out above 50, double below)',
 };
@@ -44,6 +45,12 @@ export const ROUND_LABEL: Record<PlayoffRound, string> = {
   SF: 'Semifinals',
   THIRD_PLACE: '3rd Place Match',
   FINAL: 'Grand Final',
+};
+
+export const CHECKOUT_BASIS_LABEL: Record<CheckoutPctBasis, string> = {
+  DOUBLE_DARTS: 'Darts at a double',
+  FINISH_VISITS: 'Visits from 170 or less',
+  LEGS: 'Legs played',
 };
 
 export const STATS_SCOPE_LABEL: Record<StatsScope, string> = {

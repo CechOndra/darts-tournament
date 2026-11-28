@@ -63,7 +63,16 @@ export interface SideStats {
   highestVisit: number;
   checkouts: number;
   bonusPoints: number;
+  /** Darts thrown while a double could finish the leg (2..40 even, or 50), plus any finishing dart. */
+  finishDarts: number;
+  /** Visits that started within checkout range (170 or less). */
+  finishVisits: number;
+  /** Legs this side played. */
+  legsPlayed: number;
 }
+
+/** Could a double close the leg from this remaining score? */
+const doubleAvailable = (remaining: number) => remaining === 50 || (remaining >= 2 && remaining <= 40 && remaining % 2 === 0);
 
 export interface Turn {
   side: Side;
@@ -241,17 +250,22 @@ export function replayMatch(throws: DartThrow[], match: Match, teamIds: Record<S
     }
   });
   const stats: Record<Side, SideStats> = {
-    home: { points: 0, darts: 0, average: 0, highestVisit: 0, checkouts: 0, bonusPoints: 0 },
-    away: { points: 0, darts: 0, average: 0, highestVisit: 0, checkouts: 0, bonusPoints: 0 },
+    home: { points: 0, darts: 0, average: 0, highestVisit: 0, checkouts: 0, bonusPoints: 0, finishDarts: 0, finishVisits: 0, legsPlayed: 0 },
+    away: { points: 0, darts: 0, average: 0, highestVisit: 0, checkouts: 0, bonusPoints: 0, finishDarts: 0, finishVisits: 0, legsPlayed: 0 },
   };
   for (const leg of legs) {
     if (!leg) continue;
+    stats.home.legsPlayed++;
+    stats.away.legsPlayed++;
     for (const v of leg.visits) {
       const s = stats[v.side];
       s.points += v.scored;
       s.darts += v.darts.length;
       if (v.complete) s.highestVisit = Math.max(s.highestVisit, v.scored);
       if (v.checkout) s.checkouts++;
+      if (v.scoreBefore <= 170) s.finishVisits++;
+      // The winning dart always counts as an attempt, so the rate can never pass 100%.
+      s.finishDarts += v.before.filter((r, i) => doubleAvailable(r) || (v.checkout && i === v.before.length - 1)).length;
       s.bonusPoints += v.bonus;
     }
     if (leg.winner) stats[leg.winner].bonusPoints += bonusFor(leg.checkoutDart, rules);

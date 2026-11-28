@@ -1,6 +1,6 @@
 /**
  * Immutable tournament data model. Every entity is referenced by an immutable id
- * (team_01, player_01a, match_01, card_inst_001) — never by display name — so
+ * (team_01, player_01a, match_01, card_inst_001) - never by display name - so
  * renaming mid-tournament can never corrupt schedules, stats or standings.
  */
 
@@ -32,6 +32,8 @@ export type FirstThrowTiebreak =
   | 'SCHEDULE_HOME_TEAM';
 
 export type StatsScope = 'ALL_MATCHES' | 'GROUP_STAGE_ONLY';
+/** What the team checkout % in the standings is measured against. */
+export type CheckoutPctBasis = 'DOUBLE_DARTS' | 'FINISH_VISITS' | 'LEGS';
 export type StatCode = 'AVG' | 'PWR' | 'STR' | 'ACC' | 'CON' | 'FIN' | 'DBL' | 'OPN' | 'CLU';
 
 export type CardsMode = 'OFF' | 'GROUP_STAGE_ONLY' | 'ALL_STAGES';
@@ -208,6 +210,10 @@ export interface VisibilitySettings {
   showUltimateTeam?: boolean;
   /** Stage: small join QR code between matches. Missing = on. */
   showJoinQr?: boolean;
+  /** Standings: show a team checkout % column. Missing = on. */
+  showCheckoutPct?: boolean;
+  /** Standings: what the checkout % is measured against. Missing = darts at a double. */
+  checkoutPctBasis?: CheckoutPctBasis;
   /** Crowd soundboard temporary mute (admin / scorer). Missing = on. */
   soundboardEnabled?: boolean;
   /** Crowd soundboard feature at all (off = no Soundboard tab on phones). Missing = on. */

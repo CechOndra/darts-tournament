@@ -6,7 +6,7 @@ import { computeMatchView, isSetupOverridden } from './match.ts';
 import { tournamentReducer } from './reducer.ts';
 import { evaluateDart, type Multiplier } from './scoring.ts';
 import { upNextMatch } from './selectors.ts';
-import { groupStandings, resolveSlot, scorerDutyFor } from './standings.ts';
+import { checkoutPct, groupStandings, resolveSlot, scorerDutyFor } from './standings.ts';
 import { migrateState, type TournamentState } from './state.ts';
 import { buildTournament } from './tournament.ts';
 import type { GameRules, StructureSettings } from './types.ts';
@@ -163,6 +163,22 @@ describe('match lifecycle', () => {
     expect(v.setup?.method).toBe('DECIDER');
     expect(v.setup?.firstTeam).toBeNull(); // coin toss again
     expect(v.turn).toBeNull();
+  });
+
+  it('counts team checkout chances for each basis', () => {
+    let s = make({ teamCount: 4, groupCount: 1, groupFormat: 'BO1' }, { startingScore: 301, checkoutMode: 'DOUBLE_OUT' });
+    const m = upNextMatch(s)!;
+    s = startHomeFirst(s);
+    // Home: 180, then T20 S20 S19 (22 left), then miss, miss, D11 (finish). Away misses throughout.
+    const miss3 = () => [T(0, 0), T(0, 0), T(0, 0)]; // fresh ids every call
+    s = run(s, T(20, 3), T(20, 3), T(20, 3), ...miss3(), T(20, 3), T(20, 1), T(19, 1), ...miss3(), T(0, 0), T(0, 0), T(11, 2));
+    const home = groupStandings(s, 0).find((r) => r.teamId === resolveSlot(s, m.home))!;
+    expect(s.matches.find((x) => x.id === m.id)!.status).toBe('COMPLETED');
+    expect(home).toMatchObject({ checkouts: 1, finishDarts: 3, finishVisits: 2, legsPlayed: 1 });
+    expect(checkoutPct(home)).toBeCloseTo(33.3, 1); // 1 finish in 3 darts at a double
+    expect(checkoutPct(home, 'FINISH_VISITS')).toBe(50);
+    expect(checkoutPct(home, 'LEGS')).toBe(100);
+    expect(checkoutPct({ ...home, finishDarts: 0 })).toBeNull();
   });
 
   it('defers a match behind the next playable one', () => {

@@ -1,11 +1,13 @@
 import { groupLabel, teamName } from '../../engine/selectors.ts';
-import type { StandingRow } from '../../engine/standings.ts';
+import { checkoutPct, type StandingRow } from '../../engine/standings.ts';
 import type { TournamentState } from '../../engine/state.ts';
 
 /** Group table (W, L, bonus, legs, average). `qualify` highlights playoff places. */
 export function StandingsTable({ state, rows, groupIndex, qualify = 0, size = 'md' }: { state: TournamentState; rows: StandingRow[]; groupIndex: number; qualify?: number; size?: 'md' | 'xl' }) {
   const xl = size === 'xl';
   const showBonus = state.settings.rules.specialRules.doubleCheckoutBonus.enabled || state.settings.rules.specialRules.tripleCheckoutBonus.enabled;
+  const showPct = state.settings.visibility.showCheckoutPct !== false;
+  const basis = state.settings.visibility.checkoutPctBasis;
   const cell = xl ? 'px-4 py-3' : 'px-2 py-1.5';
   return (
     <div className="surface overflow-hidden">
@@ -24,6 +26,7 @@ export function StandingsTable({ state, rows, groupIndex, qualify = 0, size = 'm
             {showBonus && <th className={`${cell} text-right font-normal`}>Bonus</th>}
             <th className={`${cell} text-right font-normal`}>Legs</th>
             <th className={`${cell} text-right font-normal`}>Avg</th>
+            {showPct && <th className={`${cell} text-right font-normal`}>Chk%</th>}
           </tr>
         </thead>
         <tbody>
@@ -39,6 +42,7 @@ export function StandingsTable({ state, rows, groupIndex, qualify = 0, size = 'm
                 {r.legDiff}
               </td>
               <td className={`${cell} text-right font-mono`}>{r.average.toFixed(1)}</td>
+              {showPct && <td className={`${cell} text-right font-mono`}>{pctText(checkoutPct(r, basis))}</td>}
             </tr>
           ))}
         </tbody>
@@ -46,6 +50,8 @@ export function StandingsTable({ state, rows, groupIndex, qualify = 0, size = 'm
     </div>
   );
 }
+
+const pctText = (p: number | null) => (p === null ? '-' : `${Math.round(p)}%`);
 
 /** Playoff places per group (for highlighting). */
 export function qualifiersPerGroup(state: TournamentState): number {

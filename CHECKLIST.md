@@ -54,6 +54,9 @@ Measured values (fill in, then I rerun `npm run estimate` with them):
 - [ ] 3.17 Admin > Cards > Card Settings > Draw shows (with Case opening or Spinning wheel): "Rarity, then reveal" (strip / wheel show only rarity names, then the card reveal animation) and "Rarity, then a pack" (pack in the rarity colour, click it on the stage; it opens by itself after 15 s). "The powers (as before)" also ends with the card reveal animation now. The card sways on its own for a few seconds after it lands
 - [ ] 3.18 Admin > Cards > Card Settings > "Same copies for every card of a rarity": type a number for Legendary, all Legendary cards get it; the per-card list below shows the same value
 - [ ] 3.19 Energy mode: the cost ball is red on a card the team cannot afford (guest page hand, scorer button), grey/white when it can
+- [ ] 3.20 Table duty banner (stage "next match", scorer, phones): reads as a title plus short lines ("Score on the tablet: 1 player", "Fetch Team F and Team B: 1 player"); check a 1-player team and an Admin duty too
+- [ ] 3.21 Standings (stage, phones, admin Results) show a Chk% column. Admin > Visibility: switch it off, and try the three bases (Darts at a double, Visits from 170 or less, Legs played). Percentages need a completed match; "-" before any chance
+- [ ] 3.22 Admin > Rules > Checkout: "Single out (any dart finishes, a double is also fine)" is the old Straight out; with the double bonus switched on it gives "single out and/or double out" (double earns extra points). Tell me if you meant something else
 
 ## 4. Older open items
 

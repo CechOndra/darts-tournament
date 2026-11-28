@@ -1,6 +1,6 @@
 import { replayStoredMatch } from './match.ts';
 import type { TournamentState } from './state.ts';
-import type { Match, Side, TeamSlot } from './types.ts';
+import type { CheckoutPctBasis, Match, Side, TeamSlot } from './types.ts';
 
 export interface StandingRow {
   teamId: string;
@@ -16,6 +16,17 @@ export interface StandingRow {
   darts: number;
   average: number;
   rank: number;
+  /** Checkout counters (see SideStats); the table turns them into a % by the admin's basis. */
+  checkouts: number;
+  finishDarts: number;
+  finishVisits: number;
+  legsPlayed: number;
+}
+
+/** Team checkout % for the chosen basis (null when there was no chance yet). */
+export function checkoutPct(r: StandingRow, basis: CheckoutPctBasis = 'DOUBLE_DARTS'): number | null {
+  const chances = basis === 'LEGS' ? r.legsPlayed : basis === 'FINISH_VISITS' ? r.finishVisits : r.finishDarts;
+  return chances ? Math.min(100, (r.checkouts / chances) * 100) : null;
 }
 
 /** Resolve a match slot to a concrete team id (null while still undecided). */
@@ -60,7 +71,7 @@ export function groupStandings(state: TournamentState, groupIndex: number): Stan
   const rows = new Map<string, StandingRow>(
     teams.map((t) => [
       t.id,
-      { teamId: t.id, groupIndex, played: 0, wins: 0, losses: 0, bonusPoints: 0, legsFor: 0, legsAgainst: 0, legDiff: 0, points: 0, darts: 0, average: 0, rank: 0 },
+      { teamId: t.id, groupIndex, played: 0, wins: 0, losses: 0, bonusPoints: 0, legsFor: 0, legsAgainst: 0, legDiff: 0, points: 0, darts: 0, average: 0, rank: 0, checkouts: 0, finishDarts: 0, finishVisits: 0, legsPlayed: 0 },
     ]),
   );
   const headToHead = new Map<string, string>(); // "a|b" -> winner
@@ -82,6 +93,10 @@ export function groupStandings(state: TournamentState, groupIndex: number): Stan
       row.bonusPoints += replay.stats[side].bonusPoints;
       row.points += replay.stats[side].points;
       row.darts += replay.stats[side].darts;
+      row.checkouts += replay.stats[side].checkouts;
+      row.finishDarts += replay.stats[side].finishDarts;
+      row.finishVisits += replay.stats[side].finishVisits;
+      row.legsPlayed += replay.stats[side].legsPlayed;
     }
     if (m.winnerTeamId) headToHead.set([ids.home, ids.away].sort().join('|'), m.winnerTeamId);
   }

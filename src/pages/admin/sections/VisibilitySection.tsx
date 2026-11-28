@@ -1,7 +1,7 @@
 import { Field, SegmentedControl, Toggle } from '../../../components/ui.tsx';
-import { STATS_SCOPE_LABEL } from '../../../components/admin/labels.ts';
+import { CHECKOUT_BASIS_LABEL, STATS_SCOPE_LABEL } from '../../../components/admin/labels.ts';
 import type { TournamentState } from '../../../engine/state.ts';
-import type { StatsScope, VisibilitySettings } from '../../../engine/types.ts';
+import type { CheckoutPctBasis, StatsScope, VisibilitySettings } from '../../../engine/types.ts';
 import { setAdminNicknames, useAdminNicknames } from '../../../hooks/PlayerNames.tsx';
 import { useDispatch } from '../../../hooks/TransportProvider.tsx';
 
@@ -19,6 +19,26 @@ export function VisibilitySection({ state }: { state: TournamentState }) {
         checked={v.stageVisitHistory}
         onChange={(stageVisitHistory) => set({ stageVisitHistory })}
       />
+      <div className="space-y-2 py-3">
+        <Toggle
+          label="Standings: team checkout %"
+          description="Adds a Chk% column to the group tables (stage, phones, admin)."
+          checked={v.showCheckoutPct !== false}
+          onChange={(showCheckoutPct) => set({ showCheckoutPct })}
+        />
+        {v.showCheckoutPct !== false && (
+          <Field label="Checkout % is measured against" hint="Default: darts thrown while a double could finish the leg.">
+            {() => (
+              <SegmentedControl
+                ariaLabel="Checkout percentage basis"
+                value={v.checkoutPctBasis ?? 'DOUBLE_DARTS'}
+                options={(Object.keys(CHECKOUT_BASIS_LABEL) as CheckoutPctBasis[]).map((b) => ({ value: b, label: CHECKOUT_BASIS_LABEL[b] }))}
+                onChange={(checkoutPctBasis) => set({ checkoutPctBasis })}
+              />
+            )}
+          </Field>
+        )}
+      </div>
       <Toggle
         label="Join QR code on the stage"
         description="Small QR in the corner between matches. Off: only the big QR you project yourself."
