@@ -71,3 +71,9 @@ export const KEYPAD_LABEL: Record<KeypadLayout, { name: string; description: str
   COLUMNS: { name: 'S / D / T columns', description: 'Each number has its single, double and triple side by side.' },
   ROWS_BY_TEN: { name: 'Classic grid', description: 'S, D, T rows for 1-10, then S, D, T rows for 11-20.' },
 };
+
+export const BULL_OPTIONS: { value: import('../../engine/types.ts').BullLabels; label: string }[] = [
+  { value: 'both', label: 'BULL + (25) / (50)' },
+  { value: 'words', label: 'Single / Double BULL' },
+  { value: 'numbers', label: '25 / 50' },
+];

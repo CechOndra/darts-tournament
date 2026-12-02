@@ -1,12 +1,14 @@
 import { Undo2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { Multiplier } from '../../engine/scoring.ts';
-import type { KeypadLayout } from '../../engine/types.ts';
+import type { BullLabels, KeypadLayout } from '../../engine/types.ts';
 
 export interface KeypadProps {
   layout: KeypadLayout;
   /** MODIFIER layout only: DOUBLE/TRIPLE stays on until tapped again (otherwise it applies to one dart). */
   stickyModifier?: boolean;
+  /** Bull key text (default 'both'). */
+  bullLabels?: BullLabels;
   onDart: (segment: number, multiplier: Multiplier) => void;
   onUndo: () => void;
   disabled?: boolean;
@@ -57,18 +59,29 @@ function Rows({ rows, disabled, onDart, dim }: { rows: { mult: Multiplier; from:
   );
 }
 
-function SpecialRow({ disabled, onDart, onUndo, canUndo, after, isDimmed, undoLabel }: Omit<KeypadProps, 'layout'> & { after?: () => void }) {
+function BullText({ label, points, mode }: { label: string; points: number; mode: BullLabels }) {
+  if (mode === 'numbers') return <>{points}</>;
+  if (mode === 'words') return <>{label}</>;
+  return (
+    <span className="flex flex-col items-center">
+      {label}
+      <span className="text-xs opacity-80">({points})</span>
+    </span>
+  );
+}
+
+function SpecialRow({ disabled, onDart, onUndo, canUndo, after, isDimmed, undoLabel, bullLabels = 'both' }: Omit<KeypadProps, 'layout'> & { after?: () => void }) {
   const hit = (seg: number, mult: Multiplier) => {
     onDart(seg, mult);
     after?.();
   };
   return (
     <div className="grid grid-cols-10 gap-1.5">
-      <button type="button" disabled={disabled} onClick={() => hit(25, 1)} aria-label="Outer bull 25" className={`${KEY} col-span-2 border-border-subtle bg-bg-elevated text-lg ${isDimmed?.(25, 1) ? DIM : ''}`}>
-        25
+      <button type="button" disabled={disabled} onClick={() => hit(25, 1)} aria-label="Single bull 25" className={`${KEY} col-span-2 border-border-subtle bg-bg-elevated leading-tight ${bullLabels === 'numbers' ? 'text-lg' : 'text-sm'} ${isDimmed?.(25, 1) ? DIM : ''}`}>
+        <BullText label="Single BULL" points={25} mode={bullLabels} />
       </button>
-      <button type="button" disabled={disabled} onClick={() => hit(50, 1)} aria-label="Bullseye 50" className={`${KEY} col-span-2 border-accent-gold bg-accent-gold/25 text-lg text-text-primary ${isDimmed?.(50, 1) ? DIM : ''}`}>
-        BULL
+      <button type="button" disabled={disabled} onClick={() => hit(50, 1)} aria-label="Double bull 50" className={`${KEY} col-span-2 leading-tight ${TONE[2]} ${bullLabels === 'numbers' ? 'text-lg' : 'text-sm'} ${isDimmed?.(50, 1) ? DIM : ''}`}>
+        <BullText label="Double BULL" points={50} mode={bullLabels} />
       </button>
       <button type="button" disabled={disabled} onClick={() => hit(0, 0)} aria-label="Miss" className={`${KEY} col-span-3 border-border-strong bg-bg-primary text-lg text-text-muted`}>
         MISS 0

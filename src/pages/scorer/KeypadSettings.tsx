@@ -1,12 +1,15 @@
 import { Check, Dumbbell } from 'lucide-react';
 import { KEYPAD_LABEL } from '../../components/admin/labels.ts';
-import { Button, Toggle } from '../../components/ui.tsx';
-import { KEYPAD_LAYOUTS, type KeypadLayout } from '../../engine/types.ts';
+import { Button, SegmentedControl, Toggle } from '../../components/ui.tsx';
+import { BULL_OPTIONS } from '../../components/admin/labels.ts';
+import { KEYPAD_LAYOUTS, type BullLabels, type KeypadLayout } from '../../engine/types.ts';
 import type { KeypadPrefs } from '../../services/keypadPrefs.ts';
 
 export interface KeypadControl {
   prefs: KeypadPrefs;
   layout: KeypadLayout;
+  /** Effective value: this tablet's choice, else the tournament default. */
+  bullLabels: BullLabels;
   update: (patch: Partial<KeypadPrefs>) => void;
 }
 
@@ -56,6 +59,11 @@ export function KeypadSettings({ keypad, tournamentDefault, onPractice }: { keyp
           onChange={(stickyModifier) => update({ stickyModifier })}
         />
       )}
+      <div className="space-y-1">
+        <p className="text-sm font-medium">Bull keys</p>
+        <SegmentedControl ariaLabel="Bull key text" value={keypad.bullLabels} options={BULL_OPTIONS} onChange={(bullLabels) => update({ bullLabels })} />
+        <p className="text-xs text-text-muted">Double BULL is colored like the other doubles.</p>
+      </div>
       <p className="text-xs text-text-muted">Saved on this tablet only.</p>
       {onPractice && (
         <Button icon={Dumbbell} onClick={onPractice}>

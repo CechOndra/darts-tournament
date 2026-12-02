@@ -340,9 +340,15 @@ export const KEYPAD_LAYOUTS: KeypadLayout[] = ['MODIFIER', 'STACKED_ROWS', 'COLU
 export type ScorerDutyRule = 'LOSER_SCORES_NEXT' | 'WINNER_SCORES_NEXT' | 'ON_DECK_TEAM' | 'ADMIN_ALWAYS';
 export const SCORER_DUTY_RULES: ScorerDutyRule[] = ['LOSER_SCORES_NEXT', 'WINNER_SCORES_NEXT', 'ON_DECK_TEAM', 'ADMIN_ALWAYS'];
 
+/** words = "Single BULL" / "Double BULL", both = words with (25) / (50) underneath, numbers = just 25 / 50. */
+export type BullLabels = 'words' | 'both' | 'numbers';
+export const BULL_LABELS: BullLabels[] = ['words', 'both', 'numbers'];
+
 export interface TableSettings {
   dutyRule: ScorerDutyRule;
   defaultKeypad: KeypadLayout;
+  /** Tablet bull keys (tablets can override). Missing = 'both'. */
+  defaultBullLabels?: BullLabels;
 }
 
 export interface TournamentSettings {

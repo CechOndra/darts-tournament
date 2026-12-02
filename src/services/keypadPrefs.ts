@@ -1,13 +1,15 @@
-import { KEYPAD_LAYOUTS, type KeypadLayout } from '../engine/types.ts';
+import { BULL_LABELS, KEYPAD_LAYOUTS, type BullLabels, type KeypadLayout } from '../engine/types.ts';
 
 /** Per-tablet keypad preference (null layout = follow the tournament default). */
 export interface KeypadPrefs {
   layout: KeypadLayout | null;
   stickyModifier: boolean;
+  /** Bull keys spelled out ("Single BULL" / "Double BULL") instead of just 25 / 50. */
+  bullLabels: BullLabels | null;
 }
 
 const KEY = 'darts.keypadPrefs.v1';
-export const DEFAULT_KEYPAD_PREFS: KeypadPrefs = { layout: null, stickyModifier: false };
+export const DEFAULT_KEYPAD_PREFS: KeypadPrefs = { layout: null, stickyModifier: false, bullLabels: null };
 
 export function loadKeypadPrefs(): KeypadPrefs {
   try {
@@ -16,6 +18,7 @@ export function loadKeypadPrefs(): KeypadPrefs {
     return {
       layout: raw.layout && KEYPAD_LAYOUTS.includes(raw.layout) ? raw.layout : null,
       stickyModifier: raw.stickyModifier === true,
+      bullLabels: raw.bullLabels && BULL_LABELS.includes(raw.bullLabels) ? raw.bullLabels : null,
     };
   } catch {
     return DEFAULT_KEYPAD_PREFS;

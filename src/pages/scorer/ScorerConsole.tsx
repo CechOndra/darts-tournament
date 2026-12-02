@@ -39,7 +39,7 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
   const scorers = countActiveScorers(peers);
   const phase = state.live?.phase ?? 'UP_NEXT';
   const tournamentDefault = state.settings.table.defaultKeypad;
-  const keypad = useKeypadPrefs(tournamentDefault);
+  const keypad = useKeypadPrefs(tournamentDefault, state.settings.table.defaultBullLabels);
   const [practice, setPractice] = useState(false);
   const [keypadOpen, setKeypadOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -304,6 +304,7 @@ function InProgressPhase({ keypad }: { keypad: KeypadControl }) {
         <DartKeypad
           layout={keypad.layout}
           stickyModifier={keypad.prefs.stickyModifier}
+          bullLabels={keypad.bullLabels}
           onDart={onDart}
           onUndo={() => void undoDart(transport)}
           disabled={!turn}

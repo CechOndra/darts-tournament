@@ -1,6 +1,6 @@
 import { KEYPAD_LAYOUTS, SCORER_DUTY_RULES, type TableSettings } from '../../engine/types.ts';
-import { Field, Select } from '../ui.tsx';
-import { DUTY_RULE_LABEL, KEYPAD_LABEL } from './labels.ts';
+import { Field, SegmentedControl, Select } from '../ui.tsx';
+import { BULL_OPTIONS, DUTY_RULE_LABEL, KEYPAD_LABEL } from './labels.ts';
 
 /** Who keeps score + default tablet keypad. Used by the setup wizard and the Settings tab. */
 export function TableSettingsForm({ value, onPatch }: { value: TableSettings; onPatch: (patch: Partial<TableSettings>) => void }) {
@@ -27,6 +27,9 @@ export function TableSettingsForm({ value, onPatch }: { value: TableSettings; on
             ))}
           </Select>
         )}
+      </Field>
+      <Field label="Bull keys on the tablet" hint="Default text of the two bull keys. Each tablet can change it under Keypad.">
+        {() => <SegmentedControl ariaLabel="Bull key text" value={value.defaultBullLabels ?? 'both'} options={BULL_OPTIONS} onChange={(defaultBullLabels) => onPatch({ defaultBullLabels })} />}
       </Field>
     </div>
   );

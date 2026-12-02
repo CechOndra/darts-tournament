@@ -1,8 +1,8 @@
 import { LogOut, RotateCcw } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { KEYPAD_LABEL } from '../../components/admin/labels.ts';
+import { BULL_OPTIONS, KEYPAD_LABEL } from '../../components/admin/labels.ts';
 import { DartKeypad } from '../../components/match/DartKeypad.tsx';
-import { Button, Toggle } from '../../components/ui.tsx';
+import { Button, SegmentedControl, Toggle } from '../../components/ui.tsx';
 import { newPractice, practiceThrow, practiceUndo, practiceView } from '../../engine/practice.ts';
 import { dartLabel } from '../../engine/scoring.ts';
 import type { TournamentState } from '../../engine/state.ts';
@@ -71,6 +71,7 @@ export function PracticePanel({ state, keypad, onExit }: { state: TournamentStat
               </button>
             ))}
           </div>
+          <SegmentedControl ariaLabel="Bull key text" value={keypad.bullLabels} options={BULL_OPTIONS} onChange={(bullLabels) => keypad.update({ bullLabels })} />
           {keypad.layout === 'MODIFIER' && (
             <Toggle label="Keep DOUBLE / TRIPLE switched on" checked={keypad.prefs.stickyModifier} onChange={(stickyModifier) => keypad.update({ stickyModifier })} />
           )}
@@ -80,6 +81,7 @@ export function PracticePanel({ state, keypad, onExit }: { state: TournamentStat
         <DartKeypad
           layout={keypad.layout}
           stickyModifier={keypad.prefs.stickyModifier}
+          bullLabels={keypad.bullLabels}
           onDart={(segment, multiplier) => setPractice((p) => practiceThrow(p, { segment, multiplier }))}
           onUndo={() => setPractice(practiceUndo)}
           disabled={view.finished}
