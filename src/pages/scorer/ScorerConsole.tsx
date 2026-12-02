@@ -293,7 +293,7 @@ function InProgressPhase({ keypad }: { keypad: KeypadControl }) {
             <p className="min-w-0 truncate text-sm text-text-muted">
               Throwing: <span className="font-semibold text-text-primary">{thrower?.name}</span> ({teamName(state, turn.teamId)}) · Leg {view.currentLegIndex + 1}
             </p>
-            <VisitSlots view={view} size="md" style={state.settings.theme?.dartSlots} />
+            <VisitSlots view={view} size="md" style={state.settings.theme?.dartSlots} total={state.settings.visibility.visitTotal} />
           </div>
         )}
       </Panel>

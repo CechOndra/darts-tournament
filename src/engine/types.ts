@@ -210,6 +210,8 @@ export interface VisibilitySettings {
   showUltimateTeam?: boolean;
   /** Stage: small join QR code between matches. Missing = on. */
   showJoinQr?: boolean;
+  /** Stage + tablet: "= total" of the darts thrown so far this visit, after the dart slots. Missing = off. */
+  visitTotal?: boolean;
   /** Standings: show a team checkout % column. Missing = on. */
   showCheckoutPct?: boolean;
   /** Standings: what the checkout % is measured against. Missing = darts at a double. */

@@ -19,6 +19,12 @@ export function VisibilitySection({ state }: { state: TournamentState }) {
         checked={v.stageVisitHistory}
         onChange={(stageVisitHistory) => set({ stageVisitHistory })}
       />
+      <Toggle
+        label="Stage + tablet: visit total"
+        description='Adds "= 60" after the dart slots: the sum of the darts thrown so far this visit.'
+        checked={v.visitTotal === true}
+        onChange={(visitTotal) => set({ visitTotal })}
+      />
       <div className="space-y-2 py-3">
         <Toggle
           label="Standings: team checkout %"

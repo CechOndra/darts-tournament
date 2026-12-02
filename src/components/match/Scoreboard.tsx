@@ -1,5 +1,5 @@
 import type { MatchView, VisitView } from '../../engine/match.ts';
-import { dartLabel } from '../../engine/scoring.ts';
+import { dartLabel, dartPoints } from '../../engine/scoring.ts';
 import { playersOfTeam, teamName } from '../../engine/selectors.ts';
 import { usePlayerLabel } from '../../hooks/PlayerNames.tsx';
 import type { TournamentState } from '../../engine/state.ts';
@@ -22,7 +22,7 @@ function LegPips({ won, target, size }: { won: number; target: number; size: Siz
   );
 }
 
-export function VisitSlots({ view, size, style = 'remaining' }: { view: MatchView; size: Size; style?: DartSlotStyle }) {
+export function VisitSlots({ view, size, style = 'remaining', total = false }: { view: MatchView; size: Size; style?: DartSlotStyle; total?: boolean }) {
   const turn = view.turn;
   if (!turn) return null;
   const big = size === 'xl';
@@ -51,6 +51,11 @@ export function VisitSlots({ view, size, style = 'remaining' }: { view: MatchVie
           </span>
         );
       })}
+      {total && turn.darts.length > 0 && (
+        <span className={`flex items-center font-display font-bold tabular-nums ${big ? 'px-2 text-5xl' : 'px-1 text-2xl'}`} aria-label="Thrown this visit">
+          = {turn.darts.reduce((n, d) => n + dartPoints(d), 0)}
+        </span>
+      )}
     </div>
   );
 }
