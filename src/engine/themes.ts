@@ -30,7 +30,12 @@ export interface ThemeSettings {
   secondary?: string | null;
   /** Optional page background (hex). Surfaces and text colors are derived from it. Missing = theme default. */
   background?: string | null;
+  /** Dart slots under the score: 'remaining' = dart icon on unthrown darts, number on thrown (default); 'icons' = icon on every slot; 'plain' = numbers only. */
+  dartSlots?: DartSlotStyle;
 }
+
+export type DartSlotStyle = 'remaining' | 'icons' | 'plain';
+export const DART_SLOT_STYLES: DartSlotStyle[] = ['remaining', 'icons', 'plain'];
 
 export const DEFAULT_THEME: ThemeSettings = { preset: 'pop', accent: '#60c5f1', secondary: null, background: null };
 

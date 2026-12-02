@@ -9,7 +9,7 @@ import {
   restructureTournament,
   teamPlaceholderName,
 } from './tournament.ts';
-import { isHexColor, THEME_BY_ID } from './themes.ts';
+import { DART_SLOT_STYLES, isHexColor, THEME_BY_ID } from './themes.ts';
 import type { GameRules, Match } from './types.ts';
 
 const MAX_NAME = 40;
@@ -197,7 +197,7 @@ export function tournamentReducer(input: TournamentState, action: EngineAction):
       const accent = isHexColor(action.theme.accent) ? action.theme.accent : null;
       const secondary = isHexColor(action.theme.secondary) ? action.theme.secondary : null;
       const background = isHexColor(action.theme.background) ? action.theme.background : null;
-      return { ...state, settings: { ...state.settings, theme: { preset: action.theme.preset, accent, secondary, background } } };
+      return { ...state, settings: { ...state.settings, theme: { preset: action.theme.preset, accent, secondary, background, dartSlots: DART_SLOT_STYLES.includes(action.theme.dartSlots!) ? action.theme.dartSlots : undefined } } };
     }
 
     case 'UPDATE_MEME_SETTINGS':

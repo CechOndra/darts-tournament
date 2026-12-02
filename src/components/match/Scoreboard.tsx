@@ -5,6 +5,8 @@ import { usePlayerLabel } from '../../hooks/PlayerNames.tsx';
 import type { TournamentState } from '../../engine/state.ts';
 import type { Side } from '../../engine/types.ts';
 import { Avatar, TeamLogo } from '../ui.tsx';
+import { DartIcon } from '../DartIcon.tsx';
+import type { DartSlotStyle } from '../../engine/themes.ts';
 
 type Size = 'md' | 'xl';
 
@@ -20,10 +22,11 @@ function LegPips({ won, target, size }: { won: number; target: number; size: Siz
   );
 }
 
-export function VisitSlots({ view, size }: { view: MatchView; size: Size }) {
+export function VisitSlots({ view, size, style = 'remaining' }: { view: MatchView; size: Size; style?: DartSlotStyle }) {
   const turn = view.turn;
   if (!turn) return null;
   const big = size === 'xl';
+  const icon = big ? 'h-10 w-10' : 'h-6 w-6';
   return (
     <div className="flex gap-2">
       {Array.from({ length: turn.maxDarts }, (_, i) => {
@@ -31,11 +34,20 @@ export function VisitSlots({ view, size }: { view: MatchView; size: Size }) {
         return (
           <span
             key={i}
-            className={`flex items-center justify-center rounded-md border font-mono font-bold ${big ? 'h-16 w-28 text-3xl' : 'h-10 w-16 text-lg'} ${
+            className={`flex items-center justify-center gap-2 rounded-md border font-mono font-bold ${big ? 'h-16 w-28 text-3xl' : 'h-10 w-16 text-lg'} ${
               d ? 'border-accent-gold/70 bg-accent-gold/10 text-text-primary' : 'border-dashed border-border-strong text-text-muted'
             }`}
           >
-            {d ? dartLabel(d) : i + 1}
+            {d ? (
+              <>
+                {style === 'icons' && <DartIcon className={icon} />}
+                {dartLabel(d)}
+              </>
+            ) : style === 'plain' ? (
+              i + 1
+            ) : (
+              <DartIcon className={icon} />
+            )}
           </span>
         );
       })}

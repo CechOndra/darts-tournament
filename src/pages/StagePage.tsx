@@ -235,7 +235,7 @@ function InProgressStage({ state, view }: { state: TournamentState; view: MatchV
             <LegResult state={state} view={view} />
           )}
         </div>
-        <VisitSlots view={view} size="xl" />
+        <VisitSlots view={view} size="xl" style={state.settings.theme?.dartSlots} />
       </div>
       <VisitFlash view={view} />
     </div>

@@ -1,11 +1,17 @@
 import { Check, RotateCcw } from 'lucide-react';
 import { Button } from '../../../components/ui.tsx';
 import type { TournamentState } from '../../../engine/state.ts';
-import { DEFAULT_THEME, THEMES, type ThemeSettings } from '../../../engine/themes.ts';
+import { DEFAULT_THEME, THEMES, type DartSlotStyle, type ThemeSettings } from '../../../engine/themes.ts';
 import { useDispatch } from '../../../hooks/TransportProvider.tsx';
 
 const SWATCHES = ['#60c5f1', '#ffd60a', '#f59e0b', '#f97316', '#e11d48', '#ec4899', '#8b5cf6', '#3b82f6', '#22c55e'];
 const BG_SWATCHES = ['#fffbef', '#ffffff', '#f3f5f9', '#e8f4fb', '#fde8ef', '#0b0f17', '#0d1c14'];
+
+const DART_SLOT_OPTIONS: [DartSlotStyle, string][] = [
+  ['remaining', 'Icon on darts left (default)'],
+  ['icons', 'Icon on every slot'],
+  ['plain', 'Numbers only'],
+];
 
 type ColorKey = 'accent' | 'secondary' | 'background';
 
@@ -50,6 +56,18 @@ export function ThemeSection({ state }: { state: TournamentState }) {
       <ColorRow label="Primary color" hint="Highlights and the main button color. Text on it switches between black and white automatically." value={theme.accent} swatches={SWATCHES} onChange={color('accent')} />
       <ColorRow label="Secondary color" hint="Second highlight, e.g. the Double button and success-style badges." value={theme.secondary} swatches={['#1f9d55', '#10b981', '#06b6d4', '#8b5cf6', '#ec4899', '#f97316']} onChange={color('secondary')} />
       <ColorRow label="Background color" hint="Page background. Panels and text colors adjust to it (light or dark). Pick colors with decent contrast, nothing stops dark on dark." value={theme.background} swatches={BG_SWATCHES} onChange={color('background')} />
+
+      <div className="space-y-2">
+        <p className="text-xs font-medium tracking-wide text-text-muted uppercase">Dart slots (the boxes under the score)</p>
+        <div role="radiogroup" aria-label="Dart slots" className="flex flex-wrap gap-2">
+          {DART_SLOT_OPTIONS.map(([id, label]) => (
+            <Button key={id} size="sm" variant={(theme.dartSlots ?? 'remaining') === id ? 'primary' : 'secondary'} onClick={() => set({ dartSlots: id })}>
+              {label}
+            </Button>
+          ))}
+        </div>
+        <p className="text-xs text-text-muted">Darts left show a dart icon, thrown darts show their score, so you see at a glance how many darts remain.</p>
+      </div>
 
       <div role="radiogroup" aria-label="Theme" className="grid gap-3 sm:grid-cols-2">
         {THEMES.map((t) => {

@@ -1,0 +1,17 @@
+/**
+ * Single dart (diagonal, flight top-left). Artwork: SVG Repo (svgrepo.com, "single dart colorful", used under its license).
+ * Flight colors follow the theme's primary color so the dart matches the Primary color setting.
+ */
+export function DartIcon({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 512 512" className={className} aria-hidden>
+      <path fill="color-mix(in srgb, var(--accent-primary) 70%, black)" d="M176.559,176.557l-92.05,0.012c-8.692,0.001-16.831-4.263-21.778-11.409L1.746,77.059c-4.464-6.45,0.151-15.258,7.995-15.258h52.062V9.742c0-7.844,8.811-12.46,15.259-7.994l88.09,60.996c7.144,4.947,11.406,13.083,11.406,21.772v92.041H176.559z" />
+      <path fill="#AFB9D2" d="M510.083,510.081c-2.471,2.471-6.446,2.565-9.033,0.215l-92.483-84.076l17.655-17.655l84.076,92.483C512.649,503.635,512.554,507.611,510.083,510.081z" />
+      <path fill="#C7CFE2" d="M388.416,432.552l44.137-44.137l19.591,26.123c3.954,5.271,3.429,12.649-1.23,17.307l-19.069,19.068c-4.66,4.66-12.036,5.184-17.307,1.23L388.416,432.552z" />
+      <polygon fill="#FFD782" points="169.111,192.847 388.416,432.552 432.553,388.415 192.848,169.11" />
+      <polygon fill="#AFB9D2" points="432.553,388.415 388.416,432.552 398.514,440.125 440.126,398.512" />
+      <path fill="color-mix(in srgb, var(--accent-primary) 50%, black)" d="M165.182,143.812L22.27,13.065c-2.575-2.356-6.551-2.268-9.019,0.201c-2.468,2.469-2.557,6.444-0.201,9.019l130.748,142.911l25.305,27.658l23.737-23.737L165.182,143.812z" />
+      <path fill="#FFC36E" d="M178.986,203.641c7.287-7.737,15.722-16.622,24.029-25.229l-10.167-9.302l-23.737,23.738L178.986,203.641z" />
+    </svg>
+  );
+}
