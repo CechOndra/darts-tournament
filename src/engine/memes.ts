@@ -49,9 +49,11 @@ export interface MemeSettings {
   seconds: number;
   /** Read the caption aloud with the browser's speech voice (when no meme mp3 exists). */
   speech: boolean;
+  /** Show the caption text under the image. */
+  caption: boolean;
 }
 
-export const DEFAULT_MEMES: MemeSettings = { enabled: true, off: [], seconds: 5, speech: false };
+export const DEFAULT_MEMES: MemeSettings = { enabled: true, off: [], seconds: 5, speech: false, caption: true };
 export const memeSettings = (state: TournamentState): MemeSettings => ({ ...DEFAULT_MEMES, ...state.settings.memes });
 
 /** The meme moment of a just-finished visit (highest priority first), or null. */

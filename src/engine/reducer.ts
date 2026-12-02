@@ -195,7 +195,9 @@ export function tournamentReducer(input: TournamentState, action: EngineAction):
     case 'SET_THEME': {
       if (!THEME_BY_ID[action.theme.preset]) return state;
       const accent = isHexColor(action.theme.accent) ? action.theme.accent : null;
-      return { ...state, settings: { ...state.settings, theme: { preset: action.theme.preset, accent } } };
+      const secondary = isHexColor(action.theme.secondary) ? action.theme.secondary : null;
+      const background = isHexColor(action.theme.background) ? action.theme.background : null;
+      return { ...state, settings: { ...state.settings, theme: { preset: action.theme.preset, accent, secondary, background } } };
     }
 
     case 'UPDATE_MEME_SETTINGS':

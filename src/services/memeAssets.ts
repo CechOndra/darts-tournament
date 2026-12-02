@@ -3,7 +3,6 @@ import { isAudioUnlocked, isMuted } from './audio/sound.ts';
 
 /** Meme files in public/memes/: user images win over the shipped .svg placeholders. */
 const IMAGE_EXTS = ['png', 'jpg', 'gif', 'webp', 'svg'];
-const imageCache = new Map<string, Promise<string | null>>();
 const soundCache = new Map<string, Promise<string | null>>();
 
 async function exists(url: string, kind: 'image' | 'audio'): Promise<boolean> {
@@ -15,19 +14,13 @@ async function exists(url: string, kind: 'image' | 'audio'): Promise<boolean> {
   }
 }
 
-export function memeImage(file: string): Promise<string | null> {
-  let p = imageCache.get(file);
-  if (!p) {
-    p = (async () => {
-      for (const ext of IMAGE_EXTS) {
-        const url = `${import.meta.env.BASE_URL}memes/${file}.${ext}`;
-        if (await exists(url, 'image')) return url;
-      }
-      return null;
-    })();
-    imageCache.set(file, p);
+/** Not cached: a stage tab left open must pick up images added or renamed later (a few HEAD requests per meme). */
+export async function memeImage(file: string): Promise<string | null> {
+  for (const ext of IMAGE_EXTS) {
+    const url = `${import.meta.env.BASE_URL}memes/${file}.${ext}`;
+    if (await exists(url, 'image')) return url;
   }
-  return p;
+  return null;
 }
 
 function memeSound(file: string): Promise<string | null> {

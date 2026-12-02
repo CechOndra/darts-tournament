@@ -58,6 +58,24 @@ Measured values (fill in, then I rerun `npm run estimate` with them):
 - [ ] 3.21 Standings (stage, phones, admin Results) show a Chk% column. Admin > Visibility: switch it off, and try the three bases (Darts at a double, Visits from 170 or less, Legs played). Percentages need a completed match; "-" before any chance
 - [ ] 3.22 Admin > Rules > Checkout: "Single out (any dart finishes, a double is also fine)" is the old Straight out; with the double bonus switched on it gives "single out and/or double out" (double earns extra points). Tell me if you meant something else
 
+## 3b. Theme readability (default is now Pop + light blue; I only looked at the scorer keypad, admin and a dark background)
+
+Check each screen in Pop with the default light blue, then once with a custom background (Admin > Settings > Theme).
+Look for: text hard to read, buttons or tiles that vanish into the background, orange/dark leftovers from the old look.
+
+- [ ] 3b.1 Theme panel: the Primary / Secondary / Background rows at the top work, "Theme default" resets each, "Back to default" restores Pop + light blue. Check the panel scrolls fully when the window is not fullscreen
+- [ ] 3b.2 Scorer keypad, all four layouts (Admin > Settings > Scorer Tablet, or Keypad on the tablet): S/D/T tiles, Bull, Miss, Undo readable; the Double/Triple modifier buttons readable when pressed (I only saw the default rows layout)
+- [ ] 3b.3 Scorer PIN screen (before login): keypad tiles are pale cream with no outline, probably hard to read. Admin login also shows the old dark look until a tournament loads
+- [ ] 3b.4 Stage (projector): scoreboard, score caller, next match, standings, join QR, card events overlay
+- [ ] 3b.5 Stage memes: all 9 placeholders (Admin > Settings > Stage Memes > Test on stage) and your own images, frame and caption fit the box corners
+- [ ] 3b.6 Guest phone page: schedule, standings, soundboard, hand of cards, FUT cards
+- [ ] 3b.7 Power cards: card look, draw animations (reveal, case opening, wheel), active effects, rarity colors
+- [ ] 3b.8 Admin: every tab (Live, Results, Teams, Power Cards, Awards & FUT, Settings), modals, badges and warnings (red/yellow on cream)
+- [ ] 3b.9 Match screens: leg start panel, coin toss, checkout routes, duty banner, match summary, practice mode
+- [ ] 3b.10 Print cards page and board map (should not change, confirm)
+- [ ] 3b.11 Custom background: try one dark and one light, check text, panels and the header buttons on scorer, stage and admin. No automatic contrast check exists, so dark-on-dark is possible with unlucky picks
+- [ ] 3b.12 Existing tournaments that never had a theme saved now switch to Pop; ones with a saved theme keep it. Confirm on a real tournament
+
 ## 4. Older open items
 
 - [ ] 4.1 Supabase `supabase/schema.sql` re-run for the Admin PIN (Dashboard > SQL Editor > New query > paste > Run), then try the PIN on the tablet

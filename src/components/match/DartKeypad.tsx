@@ -19,8 +19,8 @@ export interface KeypadProps {
 
 const TONE: Record<number, string> = {
   1: 'bg-bg-elevated border-border-subtle hover:border-border-strong',
-  2: 'bg-accent-secondary/15 border-accent-secondary/50 text-accent-secondary',
-  3: 'bg-accent-primary/15 border-accent-primary/50 text-accent-primary',
+  2: 'bg-accent-secondary/25 border-accent-secondary text-text-primary',
+  3: 'bg-accent-primary/25 border-accent-primary text-text-primary',
 };
 const PREFIX: Record<number, string> = { 1: 'S', 2: 'D', 3: 'T' };
 const KEY = 'flex min-h-11 min-w-0 items-center justify-center rounded-md border font-mono font-bold transition active:scale-95 disabled:opacity-40';
@@ -67,13 +67,13 @@ function SpecialRow({ disabled, onDart, onUndo, canUndo, after, isDimmed, undoLa
       <button type="button" disabled={disabled} onClick={() => hit(25, 1)} aria-label="Outer bull 25" className={`${KEY} col-span-2 border-border-subtle bg-bg-elevated text-lg ${isDimmed?.(25, 1) ? DIM : ''}`}>
         25
       </button>
-      <button type="button" disabled={disabled} onClick={() => hit(50, 1)} aria-label="Bullseye 50" className={`${KEY} col-span-2 border-accent-gold/60 bg-accent-gold/15 text-lg text-accent-gold ${isDimmed?.(50, 1) ? DIM : ''}`}>
+      <button type="button" disabled={disabled} onClick={() => hit(50, 1)} aria-label="Bullseye 50" className={`${KEY} col-span-2 border-accent-gold bg-accent-gold/25 text-lg text-text-primary ${isDimmed?.(50, 1) ? DIM : ''}`}>
         BULL
       </button>
       <button type="button" disabled={disabled} onClick={() => hit(0, 0)} aria-label="Miss" className={`${KEY} col-span-3 border-border-strong bg-bg-primary text-lg text-text-muted`}>
         MISS 0
       </button>
-      <button type="button" disabled={!canUndo} onClick={onUndo} className={`${KEY} col-span-3 gap-2 border-accent-warning/60 bg-accent-warning/10 font-sans text-sm text-accent-warning`}>
+      <button type="button" disabled={!canUndo} onClick={onUndo} className={`${KEY} col-span-3 gap-2 border-accent-warning bg-accent-warning/20 font-sans text-sm text-text-primary`}>
         <Undo2 size={18} aria-hidden /> <span className="truncate">{undoLabel ?? 'Undo Last Dart'}</span>
       </button>
     </div>

@@ -434,21 +434,26 @@
 :root[data-theme='pop'] .btn {
   border-radius: 9999px;
   border-width: 2.5px;
-  border-color: #141414;
+  border-color: var(--border-strong);
   font-weight: 800;
-  box-shadow: 3px 3px 0 #141414;
+  box-shadow: 3px 3px 0 var(--border-strong);
 }
 :root[data-theme='pop'] .btn:active:not(:disabled) {
   transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 #141414;
+  box-shadow: 1px 1px 0 var(--border-strong);
 }
 :root[data-theme='pop'] .btn-ghost {
   border-color: transparent;
   box-shadow: none;
 }
 :root[data-theme='pop'] .btn-secondary {
-  background: #ffffff;
+  background: var(--bg-surface);
 }
 :root[data-theme='pop'] .font-display {
   font-weight: 900;
+}
+/* Pop: dart keypad tiles get the bold outline too, so they read on cream paper */
+:root[data-theme='pop'] [role='group'][aria-label='Dart keypad'] button:not(:disabled) {
+  border-width: 2px;
+  border-color: var(--border-strong);
 }

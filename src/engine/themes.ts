@@ -26,9 +26,13 @@ export interface ThemeSettings {
   preset: ThemeId;
   /** Optional main color (hex) replacing the theme's highlight + primary button color. */
   accent: string | null;
+  /** Optional secondary color (hex): the "double" / success-type highlights. Missing = theme default. */
+  secondary?: string | null;
+  /** Optional page background (hex). Surfaces and text colors are derived from it. Missing = theme default. */
+  background?: string | null;
 }
 
-export const DEFAULT_THEME: ThemeSettings = { preset: 'classic', accent: null };
+export const DEFAULT_THEME: ThemeSettings = { preset: 'pop', accent: '#60c5f1', secondary: null, background: null };
 
 /** Black or white text for a background color (WCAG relative luminance). */
 export function readableOn(hex: string): '#141414' | '#ffffff' {

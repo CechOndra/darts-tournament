@@ -1,22 +1,56 @@
-import { Check, Paintbrush, RotateCcw } from 'lucide-react';
-import { useState } from 'react';
+import { Check, RotateCcw } from 'lucide-react';
 import { Button } from '../../../components/ui.tsx';
 import type { TournamentState } from '../../../engine/state.ts';
-import { DEFAULT_THEME, THEMES, type ThemeId } from '../../../engine/themes.ts';
+import { DEFAULT_THEME, THEMES, type ThemeSettings } from '../../../engine/themes.ts';
 import { useDispatch } from '../../../hooks/TransportProvider.tsx';
 
-const SWATCHES = ['#ffd60a', '#f59e0b', '#f97316', '#e11d48', '#ec4899', '#8b5cf6', '#3b82f6', '#06b6d4', '#22c55e'];
+const SWATCHES = ['#60c5f1', '#ffd60a', '#f59e0b', '#f97316', '#e11d48', '#ec4899', '#8b5cf6', '#3b82f6', '#22c55e'];
+const BG_SWATCHES = ['#fffbef', '#ffffff', '#f3f5f9', '#e8f4fb', '#fde8ef', '#0b0f17', '#0d1c14'];
 
-/** Theme presets with live preview tiles + an optional main color. Applies to every device. */
+type ColorKey = 'accent' | 'secondary' | 'background';
+
+/** Swatches + custom picker + "theme default" for one optional color. */
+function ColorRow({ label, hint, value, swatches, onChange }: { label: string; hint: string; value: string | null | undefined; swatches: string[]; onChange: (c: string | null) => void }) {
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-medium tracking-wide text-text-muted uppercase">{label}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        {swatches.map((c) => (
+          <button
+            key={c}
+            type="button"
+            aria-label={`${label} ${c}`}
+            onClick={() => onChange(c)}
+            className={`h-9 w-9 rounded-full border-2 ${value === c ? 'border-text-primary ring-2 ring-accent-gold' : 'border-border-strong'}`}
+            style={{ background: c }}
+          />
+        ))}
+        <input type="color" value={value ?? swatches[0]} onChange={(e) => onChange(e.target.value)} className="h-9 w-12 cursor-pointer rounded border border-border-strong bg-transparent" aria-label={`Custom ${label}`} />
+        {value && (
+          <Button size="sm" variant="ghost" icon={RotateCcw} onClick={() => onChange(null)}>
+            Theme default
+          </Button>
+        )}
+      </div>
+      <p className="text-xs text-text-muted">{hint}</p>
+    </div>
+  );
+}
+
+/** Theme presets with live preview tiles + optional main / secondary / background colors. Applies to every device. */
 export function ThemeSection({ state }: { state: TournamentState }) {
   const dispatch = useDispatch();
-  const theme = state.settings.theme ?? DEFAULT_THEME;
-  const [custom, setCustom] = useState(theme.accent ?? '#ffd60a');
-  const set = (preset: ThemeId, accent: string | null) => void dispatch({ type: 'SET_THEME', theme: { preset, accent } }, { persist: 'immediate' });
+  const theme: ThemeSettings = state.settings.theme ?? DEFAULT_THEME;
+  const set = (patch: Partial<ThemeSettings>) => void dispatch({ type: 'SET_THEME', theme: { ...theme, ...patch } }, { persist: 'immediate' });
+  const color = (key: ColorKey) => (c: string | null) => set({ [key]: c });
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-text-muted">Changes colors on every screen (stage, tablet, phones, admin). Layout and game logic stay the same. Classic is the original look.</p>
+      <p className="text-sm text-text-muted">Changes colors on every screen (stage, tablet, phones, admin). Layout and game logic stay the same. Pop with light blue is the default.</p>
+      <ColorRow label="Primary color" hint="Highlights and the main button color. Text on it switches between black and white automatically." value={theme.accent} swatches={SWATCHES} onChange={color('accent')} />
+      <ColorRow label="Secondary color" hint="Second highlight, e.g. the Double button and success-style badges." value={theme.secondary} swatches={['#1f9d55', '#10b981', '#06b6d4', '#8b5cf6', '#ec4899', '#f97316']} onChange={color('secondary')} />
+      <ColorRow label="Background color" hint="Page background. Panels and text colors adjust to it (light or dark). Pick colors with decent contrast, nothing stops dark on dark." value={theme.background} swatches={BG_SWATCHES} onChange={color('background')} />
+
       <div role="radiogroup" aria-label="Theme" className="grid gap-3 sm:grid-cols-2">
         {THEMES.map((t) => {
           const [bg, surface, text, accent, primary] = t.preview;
@@ -27,11 +61,11 @@ export function ThemeSection({ state }: { state: TournamentState }) {
               type="button"
               role="radio"
               aria-checked={selected}
-              onClick={() => set(t.id, theme.accent)}
+              onClick={() => set({ preset: t.id })}
               className={`overflow-hidden rounded-lg border-2 text-left transition ${selected ? 'border-accent-gold' : 'border-border-subtle hover:border-border-strong'}`}
             >
               {/* Mini preview painted with the theme's own colors */}
-              <div className="flex h-20 items-center gap-2 p-3" style={{ background: bg }}>
+              <div className="flex h-20 items-center gap-2 p-3" style={{ background: theme.background ?? bg }}>
                 <div className="flex h-full flex-1 flex-col justify-center gap-1.5 rounded-md px-2" style={{ background: surface, border: t.id === 'pop' ? '2px solid #141414' : undefined }}>
                   <span className="block h-2 w-3/4 rounded" style={{ background: text }} />
                   <span className="block h-2 w-1/2 rounded" style={{ background: theme.accent ?? accent }} />
@@ -50,38 +84,9 @@ export function ThemeSection({ state }: { state: TournamentState }) {
         })}
       </div>
 
-      <div className="space-y-2">
-        <p className="text-xs font-medium tracking-wide text-text-muted uppercase">Main color (optional)</p>
-        <div className="flex flex-wrap items-center gap-2">
-          {SWATCHES.map((c) => (
-            <button
-              key={c}
-              type="button"
-              aria-label={`Main color ${c}`}
-              onClick={() => set(theme.preset, c)}
-              className={`h-9 w-9 rounded-full border-2 ${theme.accent === c ? 'border-text-primary ring-2 ring-accent-gold' : 'border-border-strong'}`}
-              style={{ background: c }}
-            />
-          ))}
-          <label className="flex items-center gap-2 text-sm">
-            <input type="color" value={custom} onChange={(e) => setCustom(e.target.value)} className="h-9 w-12 cursor-pointer rounded border border-border-strong bg-transparent" aria-label="Custom main color" />
-            <Button size="sm" icon={Paintbrush} onClick={() => set(theme.preset, custom)}>
-              Use this color
-            </Button>
-          </label>
-          {theme.accent && (
-            <Button size="sm" variant="ghost" icon={RotateCcw} onClick={() => set(theme.preset, null)}>
-              Theme default
-            </Button>
-          )}
-        </div>
-        <p className="text-xs text-text-muted">Replaces the theme's highlight and main button color. Text on it switches between black and white automatically.</p>
-      </div>
-      {(theme.preset !== 'classic' || theme.accent) && (
-        <Button icon={RotateCcw} onClick={() => set('classic', null)}>
-          Back to Classic
-        </Button>
-      )}
+      <Button icon={RotateCcw} onClick={() => void dispatch({ type: 'SET_THEME', theme: DEFAULT_THEME }, { persist: 'immediate' })}>
+        Back to default (Pop, light blue)
+      </Button>
     </div>
   );
 }

@@ -56,9 +56,13 @@ export function MemeOverlay({ state, view }: { state: TournamentState; view: Mat
   if (!shown) return null;
   const def = MEME_BY_ID[shown.id];
   return (
-    <div key={shown.key} className="pointer-events-none absolute right-6 bottom-24 z-30 w-[34rem] overflow-hidden rounded-xl border-2 border-accent-gold bg-bg-surface shadow-2xl">
-      {shown.url ? <img src={shown.url} alt={def.name} className="max-h-[26rem] w-full object-contain" /> : null}
-      <p className="px-4 py-2 text-center font-display text-3xl tracking-wide text-accent-gold uppercase">{def.caption}</p>
+    <div
+      key={shown.key}
+      className="pointer-events-none absolute right-6 bottom-24 z-30 w-[24rem] overflow-hidden border-[length:var(--line-width)] border-[color:var(--surface-border)] bg-bg-surface"
+      style={{ borderRadius: 'var(--radius-lg)', boxShadow: 'var(--surface-shadow, 0 20px 40px rgb(0 0 0 / 0.35))' }}
+    >
+      {shown.url ? <img src={shown.url} alt={def.name} className="aspect-square w-full object-cover" /> : null}
+      {settings.caption && <p className="px-4 py-3 text-center font-display text-3xl leading-tight tracking-wide text-text-primary uppercase">{def.caption}</p>}
     </div>
   );
 }

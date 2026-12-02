@@ -1,5 +1,6 @@
 # Stage memes (drop-in folder)
 
+Images: square, 800 x 800 px (at least 600 x 600). Everything is shown as a square, so other shapes get cropped.
 Each meme pops up on the stage after the visit that triggers it. The `.svg` files here are
 placeholders: put your own image next to them with the same name and it is used instead
 (`.png`, `.jpg`, `.gif` or `.webp`; the first one found wins, the placeholder is last).

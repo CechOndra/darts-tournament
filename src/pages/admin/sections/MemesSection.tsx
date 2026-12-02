@@ -15,7 +15,7 @@ function Thumb({ file }: { file: string }) {
       alive = false;
     };
   }, [file]);
-  return url ? <img src={url} alt="" className="h-14 w-20 shrink-0 rounded border border-border-subtle object-cover" /> : <span className="h-14 w-20 shrink-0 rounded bg-bg-primary" />;
+  return url ? <img src={url} alt="" className="h-14 w-14 shrink-0 rounded border border-border-subtle object-cover" /> : <span className="h-14 w-14 shrink-0 rounded bg-bg-primary" />;
 }
 
 /** Stage meme overlays: on/off, which memes, how long, spoken captions, and a test button. */
@@ -29,6 +29,7 @@ export function MemesSection({ state }: { state: TournamentState }) {
   return (
     <div className="space-y-3">
       <Toggle label="Memes on the stage" description="Pop up after the visit that triggers them (bottom right, the score stays visible)." checked={s.enabled} onChange={(enabled) => set({ enabled })} />
+      <Toggle label="Caption under the image" description="The short text below each meme (e.g. WHAT A FINISH!). Off = image only." checked={s.caption} onChange={(caption) => set({ caption })} />
       <Toggle label="Read captions aloud" description="Uses the stage browser's voice when a meme has no mp3 of its own." checked={s.speech} onChange={(speech) => set({ speech })} />
       <Field label="Seconds on screen">
         {(id) => (
@@ -61,7 +62,7 @@ export function MemesSection({ state }: { state: TournamentState }) {
         ))}
       </ul>
       <p className="text-xs text-text-muted">
-        Replace the placeholders by putting your images in <span className="font-mono">public/memes/</span> with the names above (png, jpg, gif or webp), or send them to me.
+        Replace the placeholders by putting your images in <span className="font-mono">public/memes/</span> with the names above (png, jpg, gif or webp). Best: square, 800 x 800 px (at least 600 x 600), under 500 KB.
       </p>
     </div>
   );
