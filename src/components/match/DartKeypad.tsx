@@ -83,10 +83,10 @@ function SpecialRow({ disabled, onDart, onUndo, canUndo, after, isDimmed, undoLa
       <button type="button" disabled={disabled} onClick={() => hit(50, 1)} aria-label="Double bull 50" className={`${KEY} col-span-2 leading-tight ${TONE[2]} ${bullLabels === 'numbers' ? 'text-lg' : 'text-sm'} ${isDimmed?.(50, 1) ? DIM : ''}`}>
         <BullText label="Double BULL" points={50} mode={bullLabels} />
       </button>
-      <button type="button" disabled={disabled} onClick={() => hit(0, 0)} aria-label="Miss" className={`${KEY} col-span-3 border-border-strong bg-bg-primary text-lg text-text-muted`}>
+      <button type="button" disabled={disabled} onClick={() => hit(0, 0)} aria-label="Miss" className={`${KEY} col-span-3 border-accent-danger bg-accent-danger/15 text-lg text-text-primary`}>
         MISS 0
       </button>
-      <button type="button" disabled={!canUndo} onClick={onUndo} className={`${KEY} col-span-3 gap-2 border-accent-warning bg-accent-warning/20 font-sans text-sm text-text-primary`}>
+      <button type="button" disabled={!canUndo} onClick={onUndo} className={`${KEY} col-span-3 gap-2 border-border-strong bg-text-muted/20 font-sans text-sm text-text-primary`}>
         <Undo2 size={18} aria-hidden /> <span className="truncate">{undoLabel ?? 'Undo Last Dart'}</span>
       </button>
     </div>
