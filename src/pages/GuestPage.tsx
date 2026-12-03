@@ -31,8 +31,8 @@ import { useProjection, useTournamentStats } from '../hooks/useStats.ts';
 import { usePresenceRole } from '../hooks/useTransport.ts';
 import { CROWD_EVENT, sendCrowdSound } from '../services/soundboardOps.ts';
 import { FutNameSwitch, GuestFutNamesProvider } from '../hooks/FutNames.tsx';
-import { FutGallery, StatsGuide, UltimateTeamView, FutDetail } from '../components/fut/FutViews.tsx';
-import { ultimateTeam } from '../engine/stats.ts';
+import { FutGallery, StatsGuide, UltimateTeamView, FutDetail, HeadToHead } from '../components/fut/FutViews.tsx';
+import { futUnlocked, ultimateTeam } from '../engine/stats.ts';
 
 type Tab = 'live' | 'schedule' | 'standings' | 'cards' | 'sound';
 
@@ -234,6 +234,7 @@ function GuestStatsInner({ state, follow }: { state: TournamentState; follow: st
   const [open, setOpen] = useState<string | null>(null);
   const v = state.settings.visibility;
   if (!stats) return null;
+  const unlocked = futUnlocked(state);
   const rows = [...stats.metrics].filter((m) => m.visits > 0).sort((a, b) => b.average - a.average);
   return (
     <div className="space-y-4">
@@ -281,10 +282,12 @@ function GuestStatsInner({ state, follow }: { state: TournamentState; follow: st
         <div className="space-y-2">
           <h3 className="font-display text-sm tracking-widest text-accent-gold uppercase">Ultimate Team</h3>
           <FutNameSwitch state={state} />
-          <UltimateTeamView state={state} team={ultimateTeam(state, stats.cards)} onOpen={setOpen} />
+          <UltimateTeamView state={state} team={ultimateTeam(state, stats.cards)} onOpen={unlocked ? setOpen : undefined} />
         </div>
       )}
-      {v.showPlayerFutCards && stats.cards.length > 0 && (
+      {(v.showPlayerFutCards || v.showHeadToHead) && !unlocked && <p className="surface p-3 text-xs text-text-muted">Player cards open once every team has played a match.</p>}
+      {v.showHeadToHead && unlocked && <HeadToHead state={state} cards={stats.cards} follow={follow} />}
+      {v.showPlayerFutCards && unlocked && stats.cards.length > 0 && (
         <div className="space-y-2">
           <h3 className="font-display text-sm tracking-widest text-text-muted uppercase">Player cards (tap for the radar chart)</h3>
           <FutNameSwitch state={state} />

@@ -22,7 +22,7 @@ describe('calloutKey', () => {
     expect(calloutKey({ ...v, checkout: true }, true)).toBe('gameshot-match');
   });
 });
-import { collectStats, frameFor, futCards, midRankPercentile, playerMetrics, toRating, ultimateTeam } from './stats.ts';
+import { collectStats, formatRaw, futUnlocked, headToHeadPair, radarFraction, statRanges, frameFor, futCards, midRankPercentile, playerMetrics, toRating, ultimateTeam } from './stats.ts';
 import type { TournamentState } from './state.ts';
 import { buildTournament } from './tournament.ts';
 
@@ -242,5 +242,45 @@ describe('score caller', () => {
     v = computeMatchView(s)!;
     expect(callerLines(s, v, v.lastCompletedVisit!)[0]).toBe('No score');
     expect(callerLines(s, v, v.lastCompletedVisit!)[1]).toMatch(/you require 121$/);
+  });
+});
+
+describe('radar scale and stats reference', () => {
+  it('draws the lowest at 0.2 and the best at 1', () => {
+    const r = statRanges([{ AVG: 40 }, { AVG: 60 }] as never);
+    expect(r.AVG).toEqual({ min: 40, max: 60 });
+    expect(radarFraction(40, r.AVG)).toBeCloseTo(0.2);
+    expect(radarFraction(60, r.AVG)).toBe(1);
+    expect(radarFraction(5, { min: 5, max: 5 })).toBe(1);
+    expect(formatRaw('CON', 84.6)).toBe('85%');
+    expect(formatRaw('PWR', 1.44)).toBe('1.4');
+  });
+  it('past players change ratings only when switched on', () => {
+    const s = playHomeWin(make());
+    const strong = Object.fromEntries(['AVG', 'PWR', 'STR', 'ACC', 'CON', 'FIN'].map((c) => [c, 1e6]));
+    const withPast = (statsReferenceRatings: boolean) =>
+      futCards({ ...s, settings: { ...s.settings, visibility: { ...s.settings.visibility, statsReference: { ids: ['x'], players: [strong as never] }, statsReferenceRatings } } });
+    expect(withPast(false)).toEqual(futCards(s));
+    expect(withPast(true).every((c) => c.ratings.every((r) => r.value < 99))).toBe(true);
+  });
+  it('locks phones until every team played, unless past stats are picked', () => {
+    const s = make();
+    expect(futUnlocked(s)).toBe(false);
+    expect(futUnlocked({ ...s, settings: { ...s.settings, visibility: { ...s.settings.visibility, statsReference: { ids: ['x'], players: [] } } } })).toBe(true);
+  });
+});
+
+describe('head to head pair', () => {
+  const card = (playerId: string, teamId: string, average: number) => ({ playerId, teamId, metrics: { average } }) as never;
+  const cards = [card('a1', 'A', 90), card('a2', 'A', 40), card('b1', 'B', 50), card('b2', 'B', 70)];
+  const ids = (follow: string | null, picked = {}) => {
+    const p = headToHeadPair(cards, follow, picked);
+    return [p.a?.playerId, p.b?.playerId];
+  };
+  it('defaults to the followed team, else the two best; a picked first player brings the teammate', () => {
+    expect(ids('B')).toEqual(['b2', 'b1']);
+    expect(ids(null)).toEqual(['a1', 'b2']);
+    expect(ids(null, { a: 'b2' })).toEqual(['b2', 'b1']);
+    expect(ids(null, { a: 'b2', b: 'a2' })).toEqual(['b2', 'a2']);
   });
 });

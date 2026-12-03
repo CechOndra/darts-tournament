@@ -59,6 +59,9 @@ export class LocalControlApi implements ControlApi {
   listTournaments() {
     return this.rpc<TournamentSummary[]>('listTournaments');
   }
+  getTournamentState(id: string) {
+    return this.rpc<unknown>('getTournamentState', { id });
+  }
   getActiveTournamentId() {
     return this.rpc<string | null>('getActiveTournamentId');
   }

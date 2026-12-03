@@ -267,6 +267,8 @@ export function frameFor(ovr: number): FutFrame {
 export function futCards(state: TournamentState, metrics: PlayerMetrics[] = playerMetrics(state)): FutCard[] {
   const attrs = state.settings.futCardAttributes;
   const active = metrics.filter((m) => m.visits > 0);
+  const { statsReference, statsReferenceRatings } = state.settings.visibility;
+  const field = [...active.map((m) => m.raw), ...((statsReferenceRatings && statsReference?.players) || [])];
   return active.map((m) => {
     const ratings = attrs.map((code) => ({
       code,
@@ -274,7 +276,7 @@ export function futCards(state: TournamentState, metrics: PlayerMetrics[] = play
       value: toRating(
         midRankPercentile(
           m.raw[code],
-          active.map((x) => x.raw[code]),
+          field.map((x) => x[code]),
         ),
       ),
     }));
@@ -282,6 +284,75 @@ export function futCards(state: TournamentState, metrics: PlayerMetrics[] = play
     const top = [...ratings].sort((a, b) => b.value - a.value)[0]!;
     return { playerId: m.playerId, teamId: m.teamId, ratings, ovr, frame: frameFor(ovr), playstyle: `${PLAYSTYLE[top.code]}+`, metrics: m };
   });
+}
+
+// ------------------------------------------------------------------ head to head
+
+export const byAverage = (cards: FutCard[]): FutCard[] => [...cards].sort((x, y) => y.metrics.average - x.metrics.average);
+
+/**
+ * The two compared players. Without a choice: the followed team's best two, else the two best overall.
+ * With only the first chosen, the second is that player's teammate (else the best other player).
+ */
+export function headToHeadPair(cards: FutCard[], follow: string | null | undefined, picked: { a?: string; b?: string }): { a?: FutCard; b?: FutCard } {
+  const ranked = byAverage(cards);
+  const a = ranked.find((c) => c.playerId === picked.a) ?? ranked.find((c) => c.teamId === follow) ?? ranked[0];
+  if (!a) return {};
+  const others = ranked.filter((c) => c.playerId !== a.playerId);
+  const chosen = others.find((c) => c.playerId === picked.b);
+  // Nothing chosen and no followed team: second best overall, not the leader's teammate.
+  const wantMate = picked.a !== undefined || a.teamId === follow;
+  return { a, b: chosen ?? (wantMate ? others.find((c) => c.teamId === a.teamId) : undefined) ?? others[0] };
+}
+
+// ------------------------------------------------------------------ radar scale
+
+export type StatRanges = Partial<Record<StatCode, { min: number; max: number }>>;
+
+/** Raw min / max per stat over the players. */
+export function statRanges(players: Record<StatCode, number>[]): StatRanges {
+  const out: StatRanges = {};
+  for (const raw of players) {
+    for (const code of STAT_CODES) {
+      const v = raw[code];
+      const r = out[code];
+      out[code] = r ? { min: Math.min(r.min, v), max: Math.max(r.max, v) } : { min: v, max: v };
+    }
+  }
+  return out;
+}
+
+/** Radar radius 0..1: the worst value sits at 0.2 so it stays visible, the best at 1. */
+export function radarFraction(value: number, range: StatRanges[StatCode]): number {
+  if (!range || range.max <= range.min) return 1;
+  return 0.2 + 0.8 * Math.min(1, Math.max(0, (value - range.min) / (range.max - range.min)));
+}
+
+export function formatRaw(code: StatCode, value: number): string {
+  if (code === 'PWR' || code === 'DBL') return value.toFixed(1);
+  return `${Math.round(value)}${code === 'ACC' || code === 'CON' ? '%' : ''}`;
+}
+
+/** Raw stats of past tournaments' players, counted with the current tournament's stat options. */
+export function referencePlayers(current: TournamentState, past: TournamentState[]): Record<StatCode, number>[] {
+  return past.flatMap((p) =>
+    playerMetrics({ ...p, settings: { ...p.settings, visibility: current.settings.visibility } })
+      .filter((m) => m.visits > 0)
+      .map((m) => m.raw),
+  );
+}
+
+/** Phones may show FUT cards / Head to head: past stats were picked, or every team has finished a match. */
+export function futUnlocked(state: TournamentState): boolean {
+  if (state.settings.visibility.statsReference?.ids.length) return true;
+  const played = new Set<string>();
+  for (const m of state.matches) {
+    if (m.status !== 'COMPLETED') continue;
+    const t = matchTeams(state, m);
+    if (t.home) played.add(t.home);
+    if (t.away) played.add(t.away);
+  }
+  return state.teams.length > 0 && state.teams.every((t) => played.has(t.id));
 }
 
 // ------------------------------------------------------------------ Ultimate Team

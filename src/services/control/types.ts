@@ -42,6 +42,8 @@ export interface ControlApi {
   validateSession(token: string, tournamentId: string | null): Promise<SessionInfo>;
 
   listTournaments(): Promise<TournamentSummary[]>;
+  /** Stored state of any tournament (read only), or null. */
+  getTournamentState(id: string): Promise<unknown>;
   getActiveTournamentId(): Promise<string | null>;
   subscribeActiveTournament(cb: (id: string | null) => void): Unsubscribe;
 

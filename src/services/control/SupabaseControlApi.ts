@@ -67,6 +67,12 @@ export class SupabaseControlApi implements ControlApi {
     }));
   }
 
+  async getTournamentState(id: string): Promise<unknown> {
+    const { data, error } = await this.client.from('tournaments').select('state').eq('id', id).maybeSingle();
+    if (error) throw toControlError(error);
+    return data?.state ?? null;
+  }
+
   async getActiveTournamentId(): Promise<string | null> {
     const { data, error } = await this.client.from('app_settings').select('active_tournament_id').maybeSingle();
     if (error) throw toControlError(error);

@@ -223,6 +223,8 @@ const rpc = {
       .map(([id, t]) => ({ id, name: t.name, archived: t.archived, createdAt: t.createdAt, updatedAt: t.updatedAt }))
       .sort((a, b) => b.updatedAt - a.updatedAt),
   getActiveTournamentId: () => control.activeId,
+  // Same data any client gets by joining the tournament.
+  getTournamentState: ({ id }) => (control.tournaments[safeId(id)] ? (load(safeId(id)).envelope?.state ?? null) : null),
   createTournament: ({ token, id, name, scorerPin, state, clientId }) => {
     requireHost(token);
     const tid = safeId(id);
@@ -292,7 +294,7 @@ const rpc = {
   },
 };
 
-const READ_ONLY_RPCS = new Set(['hostStatus', 'listTournaments', 'getActiveTournamentId', 'validateSession']);
+const READ_ONLY_RPCS = new Set(['hostStatus', 'listTournaments', 'getTournamentState', 'getActiveTournamentId', 'validateSession']);
 
 // ------------------------------------------------------------------ server
 const app = express();

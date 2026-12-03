@@ -64,6 +64,8 @@ export function StageOverlayView({ state }: { state: TournamentState }) {
       <FutCardFor state={state} card={card} className="h-full max-h-[52rem] w-auto" />
       <div className="flex flex-col items-center gap-4">
         <RadarChart
+          state={state}
+          cards={stats.cards}
           card={card}
           compare={mate}
           size={520}

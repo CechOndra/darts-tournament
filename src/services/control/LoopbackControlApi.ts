@@ -160,6 +160,11 @@ export class LoopbackControlApi implements ControlApi {
       .sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
+  async getTournamentState(id: string): Promise<unknown> {
+    const raw = globalThis.localStorage?.getItem(loopbackStateKey(id));
+    return raw ? (JSON.parse(raw) as StateEnvelope<unknown>).state : null;
+  }
+
   async getActiveTournamentId() {
     return read().activeId;
   }

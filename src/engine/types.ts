@@ -200,6 +200,16 @@ export interface VisibilitySettings {
   showMatchEtas: boolean;
   showAwardsPreview: boolean;
   showPlayerFutCards: boolean;
+  /** Guest phones: Head to head radar comparison. Missing = off. */
+  showHeadToHead?: boolean;
+  /** "Compare with" inside an opened FUT card. Missing = on. */
+  showCardCompare?: boolean;
+  /** Radar chart: raw values scaled min to max (default) or the classic 55-99 ratings. */
+  radarStyle?: 'RAW' | 'RATINGS';
+  /** Past tournaments picked as a stats reference: their players' raw stats (snapshot taken when picked). Missing = this tournament only. */
+  statsReference?: { ids: string[]; players: Record<StatCode, number>[] } | null;
+  /** FUT ratings are also ranked against the reference players. Missing = off. */
+  statsReferenceRatings?: boolean;
   statsScope: StatsScope;
   includeCardAffectedThrows: boolean;
   /** Stage: list every visit of the current leg under each team. */

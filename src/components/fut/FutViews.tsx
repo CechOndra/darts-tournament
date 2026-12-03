@@ -1,6 +1,6 @@
 import { Download, MonitorUp } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { STAT_CODES, STAT_HELP, STAT_LABEL, type FutCard as FutCardData, type UltimateSlot } from '../../engine/stats.ts';
+import { byAverage, headToHeadPair, STAT_CODES, STAT_HELP, STAT_LABEL, type FutCard as FutCardData, type UltimateSlot } from '../../engine/stats.ts';
 import type { TournamentState } from '../../engine/state.ts';
 import { FutNameSwitch, futName, useFutNames } from '../../hooks/FutNames.tsx';
 import { useDispatch } from '../../hooks/TransportProvider.tsx';
@@ -27,7 +27,7 @@ export function StatsGuide({ state }: { state: TournamentState }) {
         </ul>
         <div className="space-y-1 border-t border-border-subtle pt-3 text-xs text-text-muted">
           <p>
-            <span className="font-semibold text-text-primary">Ratings 55-99:</span> each stat is ranked against everyone else in the tournament. The best player gets 99,
+            <span className="font-semibold text-text-primary">Ratings 55-99:</span> each stat is ranked against everyone else in the tournament{state.settings.visibility.statsReferenceRatings && state.settings.visibility.statsReference ? ' and the players of past tournaments' : ''}. The best player gets 99,
             the lowest 55, the middle about 77.
           </p>
           <p>
@@ -35,6 +35,10 @@ export function StatsGuide({ state }: { state: TournamentState }) {
           </p>
           <p>
             <span className="font-semibold text-text-primary">Playstyle+:</span> named after the player's best stat.
+          </p>
+          <p>
+            <span className="font-semibold text-text-primary">Radar chart:</span>{' '}
+            {state.settings.visibility.radarStyle === 'RATINGS' ? 'shows the ratings.' : 'shows the real numbers. On each axis the best player reaches the edge and the lowest stays near the middle.'}
           </p>
           <p>Visits changed by a Power Card are left out unless the host includes them. Cards update after every visit.</p>
         </div>
@@ -51,17 +55,77 @@ export function FutCardFor({ state, card, className }: { state: TournamentState;
   return <FutCard card={card} name={p ? futName(p, mode) : ''} teamName={team?.name ?? ''} role={playerRole(state, card.playerId)} avatar={p?.futPhotoDataUrl ?? p?.avatarDataUrl ?? null} teamLogo={team?.logoDataUrl} className={className} />;
 }
 
-/** Big card + radar with "compare with" (teammate by default), PNG download, and (admin) Project to Stage. */
+/**
+ * Collapsed section: two players on one radar. Starts with the followed team's pair (best average first),
+ * else the two best averages. Picking the first team moves both sides there; the second side is free.
+ */
+export function HeadToHead({ state, cards, follow }: { state: TournamentState; cards: FutCardData[]; follow?: string | null }) {
+  const { mode } = useFutNames(state);
+  const [picked, setPicked] = useState<{ a?: string; b?: string; follow?: string | null }>({});
+  const { a, b } = headToHeadPair(cards, follow, picked.follow === follow ? picked : {});
+  if (!a || !b) return null;
+  const nameOf = (id: string) => (state.players[id] ? futName(state.players[id]!, mode) : '');
+  const teams = state.teams.filter((t) => cards.some((c) => c.teamId === t.id));
+  const pick = (nextA: string, nextB?: string) => setPicked({ a: nextA, b: nextB, follow });
+
+  const side = (label: string, card: FutCardData, onTeam: (teamId: string) => void, onPlayer: (playerId: string) => void) => (
+    <div className="min-w-0 space-y-1">
+      <p className="text-xs font-medium tracking-wide text-text-muted uppercase">{label}</p>
+      <Select aria-label={`${label}: team`} value={card.teamId} onChange={(e) => onTeam(e.target.value)}>
+        {teams.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.name}
+          </option>
+        ))}
+      </Select>
+      <Select aria-label={`${label}: player`} value={card.playerId} onChange={(e) => onPlayer(e.target.value)}>
+        {cards
+          .filter((c) => c.teamId === card.teamId)
+          .map((c) => (
+            <option key={c.playerId} value={c.playerId}>
+              {nameOf(c.playerId)}
+            </option>
+          ))}
+      </Select>
+    </div>
+  );
+
+  return (
+    <details className="surface p-3">
+      <summary className="cursor-pointer text-sm font-medium">Head to head</summary>
+      <div className="mt-2 space-y-2">
+        <div className="grid grid-cols-2 gap-2">
+          {side(
+            'Player',
+            a,
+            (teamId) => pick(byAverage(cards.filter((c) => c.teamId === teamId))[0]!.playerId),
+            (id) => pick(id, id === b.playerId ? a.playerId : b.playerId),
+          )}
+          {side(
+            'Against',
+            b,
+            (teamId) => pick(a.playerId, byAverage(cards.filter((c) => c.teamId === teamId && c.playerId !== a.playerId))[0]?.playerId),
+            (id) => (id === a.playerId ? pick(b.playerId, id) : pick(a.playerId, id)),
+          )}
+        </div>
+        <RadarChart state={state} cards={cards} card={a} compare={b} label={nameOf(a.playerId)} compareLabel={nameOf(b.playerId)} />
+      </div>
+    </details>
+  );
+}
+
+/** Big card + own radar (optionally compared, teammate by default), PNG download, and (admin) Project to Stage. */
 export function FutDetail({ state, card, cards, onClose, admin = false }: { state: TournamentState; card: FutCardData; cards: FutCardData[]; onClose: () => void; admin?: boolean }) {
   const dispatch = useDispatch();
   const { mode } = useFutNames(state);
   const nameOf = (id: string) => (state.players[id] ? futName(state.players[id]!, mode) : '');
   const svgRef = useRef<SVGSVGElement>(null);
   const team = state.teams.find((t) => t.id === card.teamId);
+  const name = nameOf(card.playerId);
+  const canCompare = state.settings.visibility.showCardCompare !== false;
   const mate = cards.find((c) => c.teamId === card.teamId && c.playerId !== card.playerId);
   const [compareId, setCompareId] = useState<string>(mate?.playerId ?? '');
-  const compare = cards.find((c) => c.playerId === compareId) ?? null;
-  const name = nameOf(card.playerId);
+  const compare = canCompare ? (cards.find((c) => c.playerId === compareId) ?? null) : null;
   return (
     <Modal title={`${name} · ${team?.name ?? ''}`} wide onClose={onClose}>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -77,21 +141,24 @@ export function FutDetail({ state, card, cards, onClose, admin = false }: { stat
         />
         <div className="min-w-0 space-y-3">
           <FutNameSwitch state={state} />
-          <Field label="Compare with">
-            {(id) => (
-              <Select id={id} value={compareId} onChange={(e) => setCompareId(e.target.value)}>
-                <option value="">Nobody</option>
-                {cards
-                  .filter((c) => c.playerId !== card.playerId)
-                  .map((c) => (
-                    <option key={c.playerId} value={c.playerId}>
-                      {nameOf(c.playerId)} ({state.teams.find((t) => t.id === c.teamId)?.name})
-                    </option>
-                  ))}
-              </Select>
-            )}
-          </Field>
-          <RadarChart card={card} compare={compare} label={name} compareLabel={compare ? nameOf(compare.playerId) : undefined} />
+          <p className="text-center font-display text-sm tracking-widest text-text-muted uppercase">Player stats</p>
+          {canCompare && (
+            <Field label="Compare with">
+              {(id) => (
+                <Select id={id} value={compareId} onChange={(e) => setCompareId(e.target.value)}>
+                  <option value="">Nobody</option>
+                  {cards
+                    .filter((c) => c.playerId !== card.playerId)
+                    .map((c) => (
+                      <option key={c.playerId} value={c.playerId}>
+                        {nameOf(c.playerId)} ({state.teams.find((t) => t.id === c.teamId)?.name})
+                      </option>
+                    ))}
+                </Select>
+              )}
+            </Field>
+          )}
+          <RadarChart state={state} cards={cards} card={card} compare={compare} label={name} compareLabel={compare ? nameOf(compare.playerId) : undefined} />
           <StatsGuide state={state} />
           <div className="flex flex-wrap gap-2">
             <Button icon={Download} onClick={() => svgRef.current && void downloadSvgAsPng(svgRef.current, `${name.replace(/\W+/g, '_') || 'player'}_fut.png`, 2)}>
