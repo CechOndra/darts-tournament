@@ -1,8 +1,8 @@
-import { CalendarClock, ClipboardList, Coffee, Layers, Megaphone, Radio, Star, Trophy, type LucideIcon } from 'lucide-react';
+import { ChevronDown, CalendarClock, ClipboardList, Coffee, Layers, Megaphone, Radio, Star, Trophy, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { ActiveEffects } from '../components/cards/ActiveEffects.tsx';
 import { GyroButton, ICON_CREDIT } from '../components/cards/GyroButton.tsx';
-import { CardIcon, PowerCard, RARITY_VAR } from '../components/cards/PowerCard.tsx';
+import { CardIcon, RARITY_VAR } from '../components/cards/PowerCard.tsx';
 import { AwardCard } from '../components/fut/AwardCard.tsx';
 import { CheckoutRoutes } from '../components/match/CheckoutRoutes.tsx';
 import { DutyBanner } from '../components/match/DutyBanner.tsx';
@@ -12,8 +12,8 @@ import { qualifiersPerGroup, StandingsTable } from '../components/match/Standing
 import { Matchup } from '../components/Matchup.tsx';
 import { NoTournament } from '../components/NoTournament.tsx';
 import { ConnectionBadge } from '../components/StatusIndicators.tsx';
-import { Select } from '../components/ui.tsx';
-import { CARD_TYPES, RARITY_LABEL } from '../engine/cardCatalog.ts';
+import { Button, Select } from '../components/ui.tsx';
+import { CARD_BY_ID, CARD_TYPES, RARITY_LABEL, type CardRarity, type CardTypeId } from '../engine/cardCatalog.ts';
 import { cardCost } from '../engine/cardConfig.ts';
 import { handOf } from '../engine/cardPool.ts';
 import { energyStatus } from '../engine/cards.ts';
@@ -32,6 +32,7 @@ import { usePresenceRole } from '../hooks/useTransport.ts';
 import { CROWD_EVENT, sendCrowdSound } from '../services/soundboardOps.ts';
 import { FutNameSwitch, GuestFutNamesProvider } from '../hooks/FutNames.tsx';
 import { FutGallery, StatsGuide, UltimateTeamView, FutDetail, HeadToHead } from '../components/fut/FutViews.tsx';
+import { ZoomCard } from '../components/cards/ZoomCard.tsx';
 import { futUnlocked, ultimateTeam } from '../engine/stats.ts';
 
 type Tab = 'live' | 'schedule' | 'standings' | 'cards' | 'sound';
@@ -173,6 +174,8 @@ function PlayoffList({ state }: { state: TournamentState }) {
 function GuestCards({ state, follow }: { state: TournamentState; follow: string | null }) {
   const rarityOf = useRarityOf();
   const matchView = useMatchView(state);
+  const [showAll, setShowAll] = useState(false);
+  const expandHands = state.settings.visibility.expandHands === true;
   if (state.settings.cards.mode === 'OFF') return <p className="text-sm text-text-muted">Power Cards are off for this tournament.</p>;
   const teams = [...state.teams].sort((a, b) => (a.id === follow ? -1 : b.id === follow ? 1 : 0));
   return (
@@ -182,22 +185,68 @@ function GuestCards({ state, follow }: { state: TournamentState; follow: string 
         {teams.map((t) => {
           const hand = handOf(state.cards, t.id);
           const energy = matchView ? energyStatus(state.settings.cards, matchView, t.id) : null;
+          const short = (id: CardTypeId) => !!energy && cardCost(state.settings.cards, id) > energy.left;
+          const title = <p className="truncate text-sm font-semibold">{t.name}</p>;
           return (
             <li key={t.id} className={`surface p-3 ${t.id === follow ? 'border-accent-gold' : ''}`}>
-              <p className="mb-2 truncate text-sm font-semibold">{t.name}</p>
               {hand.length === 0 ? (
-                <p className="text-xs text-text-muted">No cards</p>
+                <>
+                  {title}
+                  <p className="mt-1 text-xs text-text-muted">No cards</p>
+                </>
               ) : (
-                <div className="flex flex-wrap gap-2">
-                  {hand.map((i) => (
-                    <PowerCard key={i.instanceId} id={i.cardTypeId} size="md" short={!!energy && cardCost(state.settings.cards, i.cardTypeId) > energy.left} />
-                  ))}
-                </div>
+                // key: re-apply the admin's default when it changes
+                <details key={String(expandHands)} open={expandHands} className="group">
+                  <summary className="cursor-pointer list-none">
+                    <span className="flex items-center justify-between gap-2">
+                      {title}
+                      <ChevronDown size={18} className="shrink-0 text-text-muted transition group-open:rotate-180" aria-hidden />
+                    </span>
+                    <span className="mt-2 flex flex-wrap gap-1.5 group-open:hidden">
+                      {hand.map((i) => (
+                        <span key={i.instanceId} className={`flex items-center gap-1 rounded-md border border-border-subtle px-2 py-1 text-xs ${short(i.cardTypeId) ? 'opacity-50' : ''}`}>
+                          <span style={{ color: RARITY_VAR[rarityOf(i.cardTypeId)] }}>
+                            <CardIcon id={i.cardTypeId} size={14} />
+                          </span>
+                          {CARD_BY_ID[i.cardTypeId].name}
+                        </span>
+                      ))}
+                    </span>
+                  </summary>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {hand.map((i) => (
+                      <ZoomCard key={i.instanceId} id={i.cardTypeId} settings={state.settings.cards} size="md" short={short(i.cardTypeId)} />
+                    ))}
+                  </div>
+                </details>
               )}
             </li>
           );
         })}
       </ul>
+      <details className="surface p-3" onToggle={(e) => setShowAll(e.currentTarget.open)}>
+        <summary className="cursor-pointer text-sm font-medium">All Power Cards (tap one to see it big)</summary>
+        {showAll && (
+          <div className="mt-3 space-y-3">
+            {[...(Object.keys(RARITY_LABEL) as CardRarity[])].reverse().map((r) => {
+              const ids = CARD_TYPES.filter((c) => state.settings.cards.config[c.id]?.enabled !== false && rarityOf(c.id) === r);
+              if (!ids.length) return null;
+              return (
+                <div key={r} className="space-y-2">
+                  <h4 className="font-display text-xs tracking-widest uppercase" style={{ color: RARITY_VAR[r] }}>
+                    {RARITY_LABEL[r]}
+                  </h4>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {ids.map((c) => (
+                      <ZoomCard key={c.id} id={c.id} settings={state.settings.cards} />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </details>
       <details className="surface p-3">
         <summary className="cursor-pointer text-sm font-medium">What every card does</summary>
         <ul className="mt-3 space-y-3">
@@ -472,8 +521,13 @@ function GuestView() {
         )}
         {tab === 'cards' && (
           <div className="space-y-5">
+            <Button size="sm" icon={ChevronDown} onClick={() => document.getElementById('guest-stats')?.scrollIntoView({ behavior: 'smooth' })}>
+              Jump to stats
+            </Button>
             <GuestCards state={state} follow={follow} />
-            <GuestStats state={state} follow={follow} />
+            <div id="guest-stats" className="scroll-mt-36">
+              <GuestStats state={state} follow={follow} />
+            </div>
           </div>
         )}
         {tab === 'sound' && <Soundboard state={state} />}

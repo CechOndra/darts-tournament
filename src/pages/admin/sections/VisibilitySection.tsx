@@ -73,6 +73,12 @@ export function VisibilitySection({ state }: { state: TournamentState }) {
       <Toggle label="Awards preview" description="Keep OFF so winners stay secret until the ceremony." checked={v.showAwardsPreview} onChange={(showAwardsPreview) => set({ showAwardsPreview })} />
       <Toggle label="FUT player cards" description="Flip ON for the big reveal." checked={v.showPlayerFutCards} onChange={(showPlayerFutCards) => set({ showPlayerFutCards })} />
       <Toggle
+        label="Phones: team cards shown full size"
+        description="Off: each team's Power Cards show as icon and name, tap a team to open the cards."
+        checked={v.expandHands === true}
+        onChange={(expandHands) => set({ expandHands })}
+      />
+      <Toggle
         label="Head to head"
         description="Two players on one radar chart, on guest phones. Phones show it and FUT cards only once every team has played (or past stats are picked below)."
         checked={v.showHeadToHead === true}

@@ -2,6 +2,7 @@ import { ImageOff, RotateCcw, Save, Upload } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { CARD_TYPES, type CardTypeId } from '../../engine/cardCatalog.ts';
 import type { CardSettings, CardStyle } from '../../engine/types.ts';
+import { FX_LIST } from '../../powercards/fx.js';
 import { PRESET, renderCard } from '../../powercards/power-card.js';
 import { compressCardArt } from '../../services/media/photoCompressor.ts';
 import { renderData, resolveStyle, type RendererRarity } from '../cards/cardView.ts';
@@ -38,7 +39,7 @@ export function defaultStyle(): CardStyle {
 const complete = (s: CardStyle | null | undefined): CardStyle => {
   const d = defaultStyle();
   if (!s) return d;
-  return { look: s.look || d.look, colors: { ...d.colors, ...clone(s.colors) }, opts: { ...d.opts, ...clone(s.opts) }, back: s.back || d.back }; // same key order as the draft, so the dirty check is stable
+  return { look: s.look || d.look, colors: { ...d.colors, ...clone(s.colors) }, opts: { ...d.opts, ...clone(s.opts) }, back: s.back || d.back, anim: s.anim, fx: s.fx, fxK: s.fxK }; // same key order as the draft, so the dirty check is stable
 };
 
 // ---------------------------------------------------------------- option controls (ported from the playground)
@@ -211,6 +212,12 @@ export function CardStyleForm({ saved, onSave }: { saved: CardStyle | null | und
     <div className="space-y-4">
       <Preview style={draft} />
       <Pick label="Look" items={LOOKS} value={look} onChange={(v) => { edit((n) => { n.look = v; }); setScope('all'); }} />
+      <div className="space-y-3 rounded-lg border border-border-subtle p-3">
+        <p className="text-sm font-medium">Tapping a card on a phone</p>
+        <Pick label="Animation" items={[['reveal', 'Spin'], ['case', 'Case opening'], ['pack', 'Booster pack']]} value={draft.anim ?? 'reveal'} onChange={(v) => edit((n) => { n.anim = v as CardStyle['anim']; })} />
+        <Pick label="Effect" items={FX_LIST} value={draft.fx ?? 'sparks'} onChange={(v) => edit((n) => { n.fx = v; })} />
+        <Range label="Effect amount" min={0} max={200} value={Math.round((draft.fxK ?? 1) * 100)} onChange={(v) => edit((n) => { n.fxK = v / 100; })} />
+      </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-3 rounded-lg border border-border-subtle p-3">
           <Pick label="Colours for" items={Object.entries(TIER_LABEL)} value={scope} onChange={setScope} />

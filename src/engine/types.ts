@@ -202,6 +202,8 @@ export interface VisibilitySettings {
   showPlayerFutCards: boolean;
   /** Guest phones: Head to head radar comparison. Missing = off. */
   showHeadToHead?: boolean;
+  /** Guest phones: team hands start as full cards instead of icon + name. Missing = off. */
+  expandHands?: boolean;
   /** "Compare with" inside an opened FUT card. Missing = on. */
   showCardCompare?: boolean;
   /** Radar chart: raw values scaled min to max (default) or the classic 55-99 ratings. */
@@ -315,6 +317,10 @@ export interface CardStyle {
   colors: Record<string, Record<string, Record<string, unknown>>>;
   opts: Record<string, Record<string, unknown>>;
   back: string;
+  /** Animation when a card is tapped on a phone. Missing = reveal, sparks, 1. */
+  anim?: 'reveal' | 'case' | 'pack';
+  fx?: string;
+  fxK?: number;
 }
 
 export interface CardSettings {
