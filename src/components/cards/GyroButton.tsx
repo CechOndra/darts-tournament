@@ -6,13 +6,18 @@ import { Button } from '../ui.tsx';
 export function GyroButton() {
   const [on, setOn] = useState(false);
   const [msg, setMsg] = useState('');
-  const gyro = useMemo(() => createGyro({ onChange: setOn, onMessage: setMsg }), []);
+  const gyro = useMemo(() => createGyro({
+    // Only the card opened full screen tilts; tilting list cards made them flicker.
+    getActiveCard: () => document.querySelector<HTMLElement>('.pc-stage:not([hidden]) .pc-card'),
+    onChange: setOn,
+    onMessage: setMsg,
+  }), []);
   useEffect(() => () => gyro.stop(), [gyro]);
   if (!gyro.supported) return null;
   return (
     <div className="space-y-1">
       <Button size="sm" variant={on ? 'gold' : 'secondary'} onClick={gyro.toggle}>
-        {on ? 'Motion tilt: on' : 'Enable motion tilt'}
+        {on ? 'Motion tilt: on (tap a card)' : 'Enable motion tilt'}
       </Button>
       {msg && <p className="text-xs text-text-muted">{msg}</p>}
     </div>

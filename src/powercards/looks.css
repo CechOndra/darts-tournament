@@ -279,3 +279,9 @@
 .pc-look-flat.pc-r-legendary .pcf-title{color:#ffe7b8;text-shadow:0 0 .55em rgba(var(--pc-glow),.75),0 .06em 0 rgba(0,0,0,.5)}
 .pc-look-flat.pc-r-legendary .pcf-when{color:#ffc27a}
 @media (prefers-reduced-motion:reduce){.pc-r-legendary.pc-look-flat{animation:none}}
+
+/* The type badge is a bright fill, where the card-wide foil (color-dodge) barely shows: give it its own holo stripe. */
+.pc-card .pc2-kind{position:relative}
+.pc-card :is(.pc2-kind,.pcf-kind)::after{content:"";position:absolute;inset:0;border-radius:inherit;clip-path:inherit;pointer-events:none;
+  opacity:var(--pc-hover,0);transition:opacity .25s;background-size:260% 100%;background-position:var(--pc-mx,50%) 0;
+  background-image:linear-gradient(115deg,transparent 25%,rgba(255,90,210,.6) 40%,rgba(255,255,255,.75) 50%,rgba(60,210,255,.6) 60%,transparent 75%)}

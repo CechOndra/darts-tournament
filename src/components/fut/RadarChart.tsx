@@ -49,7 +49,8 @@ export function RadarChart({ state, cards, card, compare, size = 280, label, com
             <g key={rt.code}>
               <line x1={c} y1={c} x2={x} y2={y} stroke="var(--border-subtle)" />
               <text x={side ? x + side * 6 : lx} y={ly} textAnchor={side > 0 ? 'start' : side < 0 ? 'end' : 'middle'} dominantBaseline="middle" fill="var(--text-muted)" style={{ font: '600 12px var(--font-display)' }}>
-                {STAT_LABEL[rt.code].short} {shown(rt)}
+                {STAT_LABEL[rt.code].short}
+                {!compare && ` ${shown(rt)}`}
               </text>
             </g>
           );
