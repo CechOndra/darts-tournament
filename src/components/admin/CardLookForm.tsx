@@ -39,7 +39,7 @@ export function defaultStyle(): CardStyle {
 const complete = (s: CardStyle | null | undefined): CardStyle => {
   const d = defaultStyle();
   if (!s) return d;
-  return { look: s.look || d.look, colors: { ...d.colors, ...clone(s.colors) }, opts: { ...d.opts, ...clone(s.opts) }, back: s.back || d.back, anim: s.anim, fx: s.fx, fxK: s.fxK, smoke: s.smoke }; // same key order as the draft, so the dirty check is stable
+  return { look: s.look || d.look, colors: { ...d.colors, ...clone(s.colors) }, opts: { ...d.opts, ...clone(s.opts) }, back: s.back || d.back, anim: s.anim, fx: s.fx, fxK: s.fxK, smoke: s.smoke, stageFx: s.stageFx, stageFxK: s.stageFxK, stageSmoke: s.stageSmoke }; // same key order as the draft, so the dirty check is stable
 };
 
 // ---------------------------------------------------------------- option controls (ported from the playground)
@@ -218,6 +218,12 @@ export function CardStyleForm({ saved, onSave }: { saved: CardStyle | null | und
         <Pick label="Smoke puff" items={[['1', 'On'], ['0', 'Off']]} value={draft.smoke === false ? '0' : '1'} onChange={(v) => edit((n) => { n.smoke = v === '1'; })} />
         <Pick label="Effect" items={FX_LIST} value={draft.fx ?? 'none'} onChange={(v) => edit((n) => { n.fx = v; })} />
         <Range label="Effect amount" min={0} max={200} value={Math.round((draft.fxK ?? 1) * 100)} onChange={(v) => edit((n) => { n.fxK = v / 100; })} />
+      </div>
+      <div className="space-y-3 rounded-lg border border-border-subtle p-3">
+        <p className="text-sm font-medium">Card reveal on the stage</p>
+        <Pick label="Stage smoke puff" items={[['1', 'On'], ['0', 'Off']]} value={draft.stageSmoke === false ? '0' : '1'} onChange={(v) => edit((n) => { n.stageSmoke = v === '1'; })} />
+        <Pick label="Stage effect" items={FX_LIST} value={draft.stageFx ?? 'sparks'} onChange={(v) => edit((n) => { n.stageFx = v; })} />
+        <Range label="Stage effect amount" min={0} max={200} value={Math.round((draft.stageFxK ?? 1) * 100)} onChange={(v) => edit((n) => { n.stageFxK = v / 100; })} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-3 rounded-lg border border-border-subtle p-3">

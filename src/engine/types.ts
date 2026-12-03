@@ -323,6 +323,10 @@ export interface CardStyle {
   fxK?: number;
   /** Smoke puff when the card disappears. Missing = on. */
   smoke?: boolean;
+  /** The same three for the stage reveal. Missing = sparks, 1, puff on. */
+  stageFx?: string;
+  stageFxK?: number;
+  stageSmoke?: boolean;
 }
 
 export interface CardSettings {

@@ -68,7 +68,7 @@ export function CardEventsOverlay({ state }: { state: TournamentState }) {
     const id = event.kind === 'draw' ? event.draw.cardTypeId : event.play.effectCardTypeId;
     const { card, style: look } = cardFace(stateRef.current.settings.cards, id);
     const hold = ms.reveal / 1000;
-    const handle = playCardReveal(card, { look: look.look, colors: look.colors, options: look.options, backColor: look.back, gsap, hold, onDone: () => setEvent(null) });
+    const handle = playCardReveal(card, { look: look.look, colors: look.colors, options: look.options, backColor: look.back, fx: cards.style?.stageFx, fxK: cards.style?.stageFxK, smoke: cards.style?.stageSmoke, gsap, hold, onDone: () => setEvent(null) });
     const label = document.createElement('div');
     label.textContent = newTitle.current;
     label.style.cssText = 'position:absolute;top:5vh;left:0;right:0;text-align:center;color:#fff;font:400 clamp(28px,4.5vw,72px) var(--font-display,sans-serif);letter-spacing:.04em;text-transform:uppercase;pointer-events:none';
