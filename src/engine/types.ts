@@ -321,6 +321,8 @@ export interface CardStyle {
   anim?: 'reveal' | 'case' | 'pack';
   fx?: string;
   fxK?: number;
+  /** Smoke puff when the card disappears. Missing = on. */
+  smoke?: boolean;
 }
 
 export interface CardSettings {

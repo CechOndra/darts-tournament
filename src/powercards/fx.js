@@ -1,7 +1,7 @@
 // Particle / screen effects for the reveal animations. No dependencies. Everything is drawn on one full-screen canvas.
 // burst(canvas, cx, cy, radius, "r,g,b", { effect, tier, k })  -> plays once, clears itself.
 // effect: sparks | fire | confetti | pixels | stars | lightning | rings | mix | none.   k: intensity (1 = normal, 0 = off).
-// Every effect comes with a smoke puff; higher tiers only get a few more particles.
+// The smoke puff is its own switch (smoke), on top of any effect; higher tiers only get a few more particles.
 export const FX_LIST = [["sparks", "Sparks"], ["fire", "Fire"], ["confetti", "Confetti"], ["pixels", "Pixels"], ["stars", "Stars"], ["lightning", "Lightning"], ["rings", "Shockwave"], ["mix", "Mix"], ["none", "None"]];
 const TIER = { common: 0.6, uncommon: 1, rare: 1.8, legendary: 3 };
 const R = (a, b) => a + Math.random() * (b - a);
@@ -16,7 +16,6 @@ function puff(cx, cy, rad, rgb, ps) {
 function gen(effect, cx, cy, rad, rgb, n, ps) {
   const add = (o) => ps.push({ t: -(o.delay || 0), ...o });
   if (effect === "sparks") {
-    puff(cx, cy, rad, rgb, ps);
     for (let i = 0; i < 70 * n; i++) { const a = R(0, TAU), v = R(150, 680);
       add({ k: "spark", x: cx + R(-rad, rad) * 0.5, y: cy + R(-rad, rad) * 0.7, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, size: R(1.5, 4.5), life: R(0.6, 1.5) }); }
   } else if (effect === "fire") {
@@ -40,15 +39,16 @@ function gen(effect, cx, cy, rad, rgb, n, ps) {
   }
 }
 
-export function burst(fx, cx, cy, rad, rgb, { effect = "sparks", tier = "common", k = 1 } = {}) {
+export function burst(fx, cx, cy, rad, rgb, { effect = "sparks", tier = "common", k = 1, smoke = true } = {}) {
   const dpr = Math.min(devicePixelRatio || 1, 1.5);
   fx.width = innerWidth * dpr; fx.height = innerHeight * dpr;
   const ctx = fx.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (effect === "none" || k <= 0) { ctx.clearRect(0, 0, innerWidth, innerHeight); return; }
+  const extra = effect !== "none" && k > 0;
+  if (!extra && !smoke) { ctx.clearRect(0, 0, innerWidth, innerHeight); return; }
   const n = Math.min(TIER[tier] || 1, 1.5) * k, ps = [];
   const main = effect === "mix" ? ["sparks", "fire", "confetti", "stars"] : [effect];
-  main.forEach((e) => gen(e, cx, cy, rad, rgb, effect === "mix" ? n * 0.55 : n, ps));
-  if (effect !== "sparks") puff(cx, cy, rad, rgb, ps);
+  if (extra) main.forEach((e) => gen(e, cx, cy, rad, rgb, effect === "mix" ? n * 0.55 : n, ps));
+  if (smoke) puff(cx, cy, rad, rgb, ps);
   let last = performance.now();
   (function tick(now) {
     const dt = Math.min((now - last) / 1000, 0.05); last = now;

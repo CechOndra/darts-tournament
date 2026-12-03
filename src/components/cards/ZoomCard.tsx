@@ -22,8 +22,9 @@ export function ZoomCard({ id, settings, size = 'sm', short }: { id: CardTypeId;
       options: style.options,
       backColor: style.back,
       anim: settings.style?.anim,
-      fx: settings.style?.fx,
+      fx: settings.style?.fx ?? 'none',
       fxK: settings.style?.fxK,
+      smoke: settings.style?.smoke,
       pool: others.map((o) => o.card),
       styleFor: (c) => others.find((o) => o.card.name === c.name)?.style ?? {},
     });

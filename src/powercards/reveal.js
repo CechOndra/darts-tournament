@@ -47,7 +47,7 @@ function pickFrom(pool, weights) {
  * Tap the overlay to skip the wait and poof early. Returns { kill() }.
  */
 export function playReveal(card, { index = 0, total = 1, hold = 3.6, gsap = globalThis.gsap, onDone, look = "flat", colors, options, backColor,
-    anim = PRESET.draw?.anim ?? "reveal", fx = PRESET.draw?.fx ?? "sparks", fxK = PRESET.draw?.fxK ?? 1, pool, weights, styleFor } = {}) {
+    anim = PRESET.draw?.anim ?? "reveal", fx = PRESET.draw?.fx ?? "sparks", fxK = PRESET.draw?.fxK ?? 1, smoke = true, pool, weights, styleFor } = {}) {
   if (!gsap) throw new Error("playReveal needs GSAP: load it globally or pass { gsap }.");
   const u = ensureStage(), T = TIER[card.rarity] || TIER.common;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -56,7 +56,7 @@ export function playReveal(card, { index = 0, total = 1, hold = 3.6, gsap = glob
   let downAt = null;
   u.stage.onpointerdown = (e) => { downAt = [e.clientX, e.clientY]; };
   const dragged = (e) => !!downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 10;
-  const bang = (x, y, r, k = 1) => burst(u.fx, x, y, r, T.glow, { effect: fx, tier: card.rarity, k: fxK * k });
+  const bang = (x, y, r, k = 1) => burst(u.fx, x, y, r, T.glow, { effect: fx, tier: card.rarity, k: fxK * k, smoke });
 
   const h = Math.min(innerHeight * 0.66, innerWidth * 0.84 * 1.4), w = h / 1.4;
   u.wrap.style.width = w + "px"; u.wrap.style.height = h + "px";

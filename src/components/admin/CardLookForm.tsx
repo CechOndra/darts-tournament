@@ -39,7 +39,7 @@ export function defaultStyle(): CardStyle {
 const complete = (s: CardStyle | null | undefined): CardStyle => {
   const d = defaultStyle();
   if (!s) return d;
-  return { look: s.look || d.look, colors: { ...d.colors, ...clone(s.colors) }, opts: { ...d.opts, ...clone(s.opts) }, back: s.back || d.back, anim: s.anim, fx: s.fx, fxK: s.fxK }; // same key order as the draft, so the dirty check is stable
+  return { look: s.look || d.look, colors: { ...d.colors, ...clone(s.colors) }, opts: { ...d.opts, ...clone(s.opts) }, back: s.back || d.back, anim: s.anim, fx: s.fx, fxK: s.fxK, smoke: s.smoke }; // same key order as the draft, so the dirty check is stable
 };
 
 // ---------------------------------------------------------------- option controls (ported from the playground)
@@ -215,7 +215,8 @@ export function CardStyleForm({ saved, onSave }: { saved: CardStyle | null | und
       <div className="space-y-3 rounded-lg border border-border-subtle p-3">
         <p className="text-sm font-medium">Tapping a card on a phone</p>
         <Pick label="Animation" items={[['reveal', 'Spin'], ['case', 'Case opening'], ['pack', 'Booster pack']]} value={draft.anim ?? 'reveal'} onChange={(v) => edit((n) => { n.anim = v as CardStyle['anim']; })} />
-        <Pick label="Effect" items={FX_LIST} value={draft.fx ?? 'sparks'} onChange={(v) => edit((n) => { n.fx = v; })} />
+        <Pick label="Smoke puff" items={[['1', 'On'], ['0', 'Off']]} value={draft.smoke === false ? '0' : '1'} onChange={(v) => edit((n) => { n.smoke = v === '1'; })} />
+        <Pick label="Effect" items={FX_LIST} value={draft.fx ?? 'none'} onChange={(v) => edit((n) => { n.fx = v; })} />
         <Range label="Effect amount" min={0} max={200} value={Math.round((draft.fxK ?? 1) * 100)} onChange={(v) => edit((n) => { n.fxK = v / 100; })} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
