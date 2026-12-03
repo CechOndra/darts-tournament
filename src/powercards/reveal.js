@@ -23,7 +23,7 @@ function ensureStage() {
       <div class="pc-face pc-front"></div>
     </div></div>
     <canvas class="pc-fx"></canvas>
-    <div class="pc-stage-hint">TAP TO CONTINUE</div>`;
+    <div class="pc-stage-hint">TAP TO CLOSE THE CARD</div>`;
   document.body.appendChild(stage);
   ui = { stage, wrap: stage.querySelector(".pc-wrap"), spin: stage.querySelector(".pc-spin"), glow: stage.querySelector(".pc-glow"),
          fx: stage.querySelector(".pc-fx"), front: stage.querySelector(".pc-front"), backFace: stage.querySelector(".pc-back"), tl: null };
@@ -44,7 +44,7 @@ function pickFrom(pool, weights) {
  * anim "case": CS2-style horizontal roulette strip that lands on the card (pool = cards that fill the strip, weights = odds).
  * anim "pack": a foil booster pack shakes, tears open and the card comes out.
  * fx / fxK: particle effect and intensity (fx "none" or fxK 0 = no particles). styleFor(card) -> { colors, options } styles the strip cards.
- * Tap the overlay to skip the wait and poof early. Returns { kill() }.
+ * Once the card has landed, a tap closes it; earlier taps are ignored. Returns { kill() }.
  */
 export function playReveal(card, { index = 0, total = 1, hold = 3.6, gsap = globalThis.gsap, onDone, look = "flat", colors, options, backColor,
     anim = PRESET.draw?.anim ?? "reveal", fx = PRESET.draw?.fx ?? "sparks", fxK = PRESET.draw?.fxK ?? 1, smoke = true, pool, weights, styleFor } = {}) {
@@ -56,6 +56,8 @@ export function playReveal(card, { index = 0, total = 1, hold = 3.6, gsap = glob
   let downAt = null;
   u.stage.onpointerdown = (e) => { downAt = [e.clientX, e.clientY]; };
   const dragged = (e) => !!downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 10;
+  const hint = u.stage.querySelector(".pc-stage-hint");
+  hint.style.visibility = "hidden";
   const bang = (x, y, r, k = 1) => burst(u.fx, x, y, r, T.glow, { effect: fx, tier: card.rarity, k: fxK * k, smoke });
 
   const h = Math.min(innerHeight * 0.66, innerWidth * 0.84 * 1.4), w = h / 1.4;
@@ -78,9 +80,9 @@ export function playReveal(card, { index = 0, total = 1, hold = 3.6, gsap = glob
 
   if (reduced) {                                                // no spin / particles
     gsap.set(u.spin, { rotationY: 180 }); gsap.set(u.wrap, { y: 0, scale: 1 });
-    tl.from(u.stage, { opacity: 0, duration: 0.2 }).set(u.wrap, { pointerEvents: "auto" }).to({}, { duration: hold })
+    tl.from(u.stage, { opacity: 0, duration: 0.2 }).set(u.wrap, { pointerEvents: "auto" }).set(hint, { visibility: "visible" }).addLabel("landedUp").to({}, { duration: hold })
       .addLabel("poof").to(u.stage, { opacity: 0, duration: 0.3 });
-    u.stage.onclick = (e) => { if (!dragged(e) && tl.time() < tl.labels.poof - 0.05) tl.seek(tl.labels.poof - 0.02, false); };
+    u.stage.onclick = (e) => { if (!dragged(e) && tl.time() >= tl.labels.landedUp && tl.time() < tl.labels.poof - 0.05) tl.seek(tl.labels.poof - 0.02, false); };
     return { kill() { tl.kill(); u.stage.hidden = true; } };
   }
 
@@ -152,12 +154,14 @@ export function playReveal(card, { index = 0, total = 1, hold = 3.6, gsap = glob
     tl.set(u.wrap, { pointerEvents: "auto" });
   }
   // ---------- shared ending: hold, then poof ----------
-  tl.to({}, { duration: hold })
+  tl.set(hint, { visibility: "visible" })
+    .addLabel("landedUp")
+    .to({}, { duration: hold })
     .addLabel("poof")
     .set(u.wrap, { pointerEvents: "none" })
     .call(() => { const r = u.wrap.getBoundingClientRect(); bang(r.left + r.width / 2, r.top + r.height / 2, r.width * 0.55); })
     .to(u.wrap, { scale: 1.18, opacity: 0, filter: "blur(10px)", duration: 0.28, ease: "power2.in" }, "poof")
     .to(u.stage, { opacity: 0, duration: 0.5 }, "poof+=1.2");
-  u.stage.onclick = (e) => { if (!dragged(e) && tl.time() < tl.labels.poof - 0.05) tl.seek(tl.labels.poof - 0.02, false); };
+  u.stage.onclick = (e) => { if (!dragged(e) && tl.time() >= tl.labels.landedUp && tl.time() < tl.labels.poof - 0.05) tl.seek(tl.labels.poof - 0.02, false); };
   return { kill() { tl.kill(); u.stage.hidden = true; u.extra && u.extra.remove(); u.extra = null; } };
 }

@@ -280,12 +280,7 @@
 .pc-look-flat.pc-r-legendary .pcf-when{color:#ffc27a}
 @media (prefers-reduced-motion:reduce){.pc-r-legendary.pc-look-flat{animation:none}}
 
-/* The card foil (color-dodge) barely shows on the badge's bright fill, so the badge repeats that card's own holo.
-   Strength follows --pc-foil: cards without holo (common, foil 0) get none. */
-.pc-card .pc2-kind{position:relative}
-.pc-card :is(.pc2-kind,.pcf-kind)::after{content:"";position:absolute;inset:0;border-radius:inherit;clip-path:inherit;pointer-events:none;
-  opacity:calc(var(--pc-foil,0) * var(--pc-hover,0));transition:opacity .25s;mix-blend-mode:color;
-  background:linear-gradient(105deg,rgb(var(--pc-glow-deep,40,110,255)),rgb(var(--pc-glow-mid,90,190,255)),rgb(var(--pc-glow-hi,150,235,255)),rgb(var(--pc-glow-mid,90,190,255)),rgb(var(--pc-glow-deep,40,110,255)));
-  background-size:300% 100%;background-position:var(--pc-mx,50%) 0}
-.pc-card.pc-r-legendary :is(.pc2-kind,.pcf-kind)::after{background:linear-gradient(115deg,#ff0080 8%,#ffbe00 24%,#00ff8a 40%,#00cfff 56%,#7a5cff 72%,#ff00c8 90%);
-  background-size:260% 260%;background-position:var(--pc-mx,50%) var(--pc-my,50%)}
+/* Holo cards: the foil (color-dodge) cannot brighten an already bright badge, so the badge looked one layer above it.
+   Darken the fill only while tilted (--pc-hover) and the card's own foil shows on it. At rest nothing changes. */
+.pc-card:is(.pc-r-uncommon,.pc-r-rare,.pc-r-legendary)[data-kcolor="fill"] :is(.pc2-kind,.pcf-kind,.pc-kind){
+  background:color-mix(in srgb,var(--pc-accent),#000 calc(var(--pc-hover,0) * 45%))}
