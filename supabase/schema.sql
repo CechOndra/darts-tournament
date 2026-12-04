@@ -580,6 +580,63 @@ begin
   return n;
 end $$;
 
+-- ---------------------------------------------------------------- player / team library (host only)
+create table if not exists public.library (
+  id         text primary key check (id ~ '^[A-Za-z0-9_-]{1,64}$'),
+  data       jsonb       not null,
+  updated_at timestamptz not null default now()
+);
+-- RLS with no policies + no grants: names and photos are only reachable through the RPCs below.
+alter table public.library enable row level security;
+revoke all on public.library from anon, authenticated;
+
+create or replace function public.library_list(p_token text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+begin
+  if (public._host_session(p_token)).token is null then
+    raise exception 'unauthorized' using errcode = 'P0001';
+  end if;
+  return coalesce((select jsonb_agg(data order by data->>'name') from public.library), '[]'::jsonb);
+end $$;
+
+create or replace function public.library_put(p_token text, p_items jsonb)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+begin
+  if (public._host_session(p_token)).token is null then
+    raise exception 'unauthorized' using errcode = 'P0001';
+  end if;
+  insert into public.library (id, data)
+  select i->>'id', i from jsonb_array_elements(p_items) as i where i ? 'id'
+  on conflict (id) do update set data = excluded.data, updated_at = now();
+  return true;
+end $$;
+
+create or replace function public.library_delete(p_token text, p_id text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+begin
+  if (public._host_session(p_token)).token is null then
+    raise exception 'unauthorized' using errcode = 'P0001';
+  end if;
+  delete from public.library where id = p_id;
+  return true;
+end $$;
+
+grant execute on function public.library_list(text)         to anon, authenticated;
+grant execute on function public.library_put(text, jsonb)   to anon, authenticated;
+grant execute on function public.library_delete(text, text) to anon, authenticated;
+
 -- ---------------------------------------------------------------- function grants
 revoke all on function public._host_session(text)        from public, anon, authenticated;
 revoke all on function public._session_for(text, text)   from public, anon, authenticated;

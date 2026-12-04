@@ -8,6 +8,7 @@ import { TournamentScope } from '../hooks/TransportProvider.tsx';
 import { AdminWorkspace } from './admin/AdminWorkspace.tsx';
 import { CreateTournamentWizard } from './admin/CreateTournamentWizard.tsx';
 import { HostGate } from './admin/HostGate.tsx';
+import { LibrarySection } from './admin/LibrarySection.tsx';
 import { TournamentList } from './admin/TournamentList.tsx';
 
 const SELECTED_KEY = 'darts.admin.selected';
@@ -118,14 +119,17 @@ function AdminConsole() {
             />
           </div>
         ) : (
-          <TournamentList
-            selectedId={selectedId}
-            onCreate={() => setView('create')}
-            onOpen={(id) => {
-              setSelectedId(id);
-              setView('manage');
-            }}
-          />
+          <>
+            <TournamentList
+              selectedId={selectedId}
+              onCreate={() => setView('create')}
+              onOpen={(id) => {
+                setSelectedId(id);
+                setView('manage');
+              }}
+            />
+            <LibrarySection />
+          </>
         )}
       </main>
     </div>

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { LibraryItem } from '../../engine/library.ts';
 import { getSupabaseClient } from '../supabase/client.ts';
 import type { Unsubscribe } from '../transport/types.ts';
 import { ControlError, toControlError, type ControlApi, type CreateTournamentInput, type SessionInfo, type TournamentSummary } from './types.ts';
@@ -116,6 +117,16 @@ export class SupabaseControlApi implements ControlApi {
   }
   async deleteTournament(token: string, id: string) {
     await this.rpc('delete_tournament', { p_token: token, p_id: id });
+  }
+
+  async listLibrary(token: string) {
+    return (await this.rpc<LibraryItem[] | null>('library_list', { p_token: token })) ?? [];
+  }
+  async saveLibrary(token: string, items: LibraryItem[]) {
+    await this.rpc('library_put', { p_token: token, p_items: items });
+  }
+  async deleteLibraryItem(token: string, id: string) {
+    await this.rpc('library_delete', { p_token: token, p_id: id });
   }
 
   scorerLogin(tournamentId: string, pin: string) {

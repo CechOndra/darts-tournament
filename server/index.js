@@ -272,6 +272,21 @@ const rpc = {
     if (control.activeId === tid) setActive(null);
     return true;
   },
+  listLibrary: ({ token }) => {
+    requireHost(token);
+    return Object.values(control.library ?? {});
+  },
+  saveLibrary: ({ token, items }) => {
+    requireHost(token);
+    control.library ??= {};
+    for (const item of Array.isArray(items) ? items : []) if (item?.id) control.library[safeId(item.id)] = item;
+    return true;
+  },
+  deleteLibraryItem: ({ token, id }) => {
+    requireHost(token);
+    delete control.library?.[safeId(id)];
+    return true;
+  },
   scorerLogin: async ({ tournamentId, pin }) => {
     const t = control.tournaments[safeId(tournamentId)];
     if (!t || !verifySecret(pin, t.pin)) {
@@ -294,7 +309,7 @@ const rpc = {
   },
 };
 
-const READ_ONLY_RPCS = new Set(['hostStatus', 'listTournaments', 'getTournamentState', 'getActiveTournamentId', 'validateSession']);
+const READ_ONLY_RPCS = new Set(['hostStatus', 'listTournaments', 'getTournamentState', 'getActiveTournamentId', 'validateSession', 'listLibrary']);
 
 // ------------------------------------------------------------------ server
 const app = express();

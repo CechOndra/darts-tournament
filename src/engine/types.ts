@@ -394,7 +394,9 @@ export interface RosterRow {
   playerNames: string[];
   /** Optional pictures (data URLs) set when the tournament is created, e.g. random placeholder icons. */
   logoDataUrl?: string;
-  avatarDataUrls?: string[];
+  avatarDataUrls?: (string | undefined)[];
+  nicknames?: string[];
+  futPhotoDataUrls?: (string | undefined)[];
 }
 
 /** Everything the Admin enters in the setup wizard. */

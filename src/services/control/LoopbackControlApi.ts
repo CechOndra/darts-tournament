@@ -1,3 +1,4 @@
+import type { LibraryItem } from '../../engine/library.ts';
 import { createId } from '../transport/ids.ts';
 import type { StateEnvelope, Unsubscribe } from '../transport/types.ts';
 import { ControlError, type ControlApi, type CreateTournamentInput, type SessionInfo, type TournamentSummary } from './types.ts';
@@ -16,6 +17,7 @@ interface Registry {
 }
 
 const REGISTRY_KEY = 'darts.loopback.control';
+const LIBRARY_KEY = 'darts.loopback.library';
 const SESSION_MS = 24 * 60 * 60 * 1000;
 export const loopbackStateKey = (id: string) => `darts.loopback.${id}`;
 
@@ -241,6 +243,23 @@ export class LoopbackControlApi implements ControlApi {
       /* ignore */
     }
     if (wasActive) this.notify(null, true);
+  }
+
+  async listLibrary(token: string): Promise<LibraryItem[]> {
+    this.requireHost(read(), token);
+    return JSON.parse(globalThis.localStorage?.getItem(LIBRARY_KEY) ?? '[]') as LibraryItem[];
+  }
+
+  async saveLibrary(token: string, items: LibraryItem[]) {
+    const all = new Map((await this.listLibrary(token)).map((i) => [i.id, i]));
+    for (const item of items) all.set(item.id, item);
+    // Not caught: a full localStorage must show up as an error, not as a silently lost photo.
+    globalThis.localStorage?.setItem(LIBRARY_KEY, JSON.stringify([...all.values()]));
+  }
+
+  async deleteLibraryItem(token: string, id: string) {
+    const left = (await this.listLibrary(token)).filter((i) => i.id !== id);
+    globalThis.localStorage?.setItem(LIBRARY_KEY, JSON.stringify(left));
   }
 
   async scorerLogin(tournamentId: string, pin: string) {

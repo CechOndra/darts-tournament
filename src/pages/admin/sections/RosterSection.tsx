@@ -1,13 +1,18 @@
-import { Camera, Dices, FileSpreadsheet, IdCard, ImagePlus, Shapes, Shield, Trash2 } from 'lucide-react';
+import { Camera, Dices, FileSpreadsheet, IdCard, ImagePlus, Save, Shapes, Shield, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
 import { IconPicker } from '../../../components/admin/IconPicker.tsx';
 import { Avatar, Badge, Button, Field, Notice, TeamLogo, TextInput } from '../../../components/ui.tsx';
 import { randomRosterRows } from '../../../engine/czechNames.ts';
+import { libraryFromState } from '../../../engine/library.ts';
 import { parseRosterText } from '../../../engine/roster.ts';
 import { groupLabel, placeholderCount } from '../../../engine/selectors.ts';
 import type { TournamentState } from '../../../engine/state.ts';
 import type { Player, Team } from '../../../engine/types.ts';
+import { useControl } from '../../../hooks/ControlProvider.tsx';
 import { useDispatch } from '../../../hooks/TransportProvider.tsx';
+import { useAsyncAction } from '../../../hooks/useTransport.ts';
+import { createId } from '../../../services/transport/ids.ts';
+import { describeLibraryError } from '../LibrarySection.tsx';
 import { compressAvatar, compressAvatarFromBust, compressFutPhoto, compressLogo, dataUrlBytes } from '../../../services/media/photoCompressor.ts';
 import { randomIconUrls } from '../../../services/media/placeholders.ts';
 
@@ -238,6 +243,18 @@ export function RosterSection({ state }: { state: TournamentState }) {
   const [csv, setCsv] = useState('');
   const [applied, setApplied] = useState<string | null>(null);
   const placeholders = placeholderCount(state);
+  const { api, hostToken } = useControl();
+  const library = useAsyncAction();
+  const [saved, setSaved] = useState<string | null>(null);
+
+  const saveToLibrary = () =>
+    void library.run(async () => {
+      if (!hostToken) return;
+      setSaved(null);
+      const items = libraryFromState(state, await api.listLibrary(hostToken), () => createId('lib'));
+      await api.saveLibrary(hostToken, items);
+      setSaved(`Saved ${items.length} players and teams to the library.`);
+    }, describeLibraryError);
 
   const applyCsv = async () => {
     const rows = parseRosterText(csv);
@@ -269,7 +286,12 @@ export function RosterSection({ state }: { state: TournamentState }) {
         <Button size="sm" icon={Shapes} onClick={() => void randomIcons()}>
           Random icons for everyone
         </Button>
+        <Button size="sm" icon={Save} busy={library.busy} onClick={saveToLibrary}>
+          Save roster to library
+        </Button>
       </div>
+      {saved && <Notice tone="success">{saved}</Notice>}
+      {library.error && <Notice tone="danger">{library.error}</Notice>}
       <Field label="Tournament name">
         {(id) => (
           <CommitInput

@@ -1,3 +1,4 @@
+import type { LibraryItem } from '../../engine/library.ts';
 import type { TransportMode, Unsubscribe } from '../transport/types.ts';
 
 export interface TournamentSummary {
@@ -51,6 +52,11 @@ export interface ControlApi {
   updateTournamentMeta(token: string, id: string, patch: { name?: string; archived?: boolean }): Promise<void>;
   setActiveTournament(token: string, id: string | null): Promise<void>;
   deleteTournament(token: string, id: string): Promise<void>;
+
+  /** Saved players and teams. Host only: unlike tournaments it is not publicly readable. */
+  listLibrary(token: string): Promise<LibraryItem[]>;
+  saveLibrary(token: string, items: LibraryItem[]): Promise<void>;
+  deleteLibraryItem(token: string, id: string): Promise<void>;
 
   scorerLogin(tournamentId: string, pin: string): Promise<{ token: string; pinVersion: number }>;
   rotateScorerPin(token: string, tournamentId: string, newPin: string): Promise<number>;

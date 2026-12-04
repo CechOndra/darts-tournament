@@ -1,3 +1,4 @@
+import type { LibraryItem } from '../../engine/library.ts';
 import { io, type Socket } from 'socket.io-client';
 import { SOCKET_EVENTS } from '../transport/protocol.ts';
 import type { Unsubscribe } from '../transport/types.ts';
@@ -80,6 +81,15 @@ export class LocalControlApi implements ControlApi {
   }
   async deleteTournament(token: string, id: string) {
     await this.rpc('deleteTournament', { token, id });
+  }
+  listLibrary(token: string) {
+    return this.rpc<LibraryItem[]>('listLibrary', { token });
+  }
+  async saveLibrary(token: string, items: LibraryItem[]) {
+    await this.rpc('saveLibrary', { token, items });
+  }
+  async deleteLibraryItem(token: string, id: string) {
+    await this.rpc('deleteLibraryItem', { token, id });
   }
   scorerLogin(tournamentId: string, pin: string) {
     return this.rpc<{ token: string; pinVersion: number }>('scorerLogin', { tournamentId, pin });

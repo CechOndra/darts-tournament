@@ -98,6 +98,8 @@ Read this first, then `SPEC.md` (the original specification). Last updated 2026-
   .svg; same-name png/jpg/gif/webp replaces; optional mp3), `public/sounds/` (crowd mp3s),
   `public/custom-cards/` (Canva FUT frames and card faces), `public/audio/game-win.mp3`.
 
+- Player / team library: `src/engine/library.ts`, host-only RPCs `library_list/put/delete` (table `public.library`, needs `supabase/schema.sql` re-run). Admin tournament list manages it, Teams has "Save roster to library", the create wizard seats players by hand or by random draw. Tournaments get a copy; editing the library does not change them.
+
 ## Open follow-ups (owner flagged, not urgent)
 
 - Shot Clock card needs a remake.

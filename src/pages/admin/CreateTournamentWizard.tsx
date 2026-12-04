@@ -1,5 +1,5 @@
 import { Dices, FileSpreadsheet, Plus } from 'lucide-react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { RulesForm } from '../../components/admin/RulesForm.tsx';
 import { StructureForm } from '../../components/admin/StructureForm.tsx';
 import { CardBasicsForm } from '../../components/admin/CardSettingsForm.tsx';
@@ -7,6 +7,7 @@ import { TableSettingsForm } from '../../components/admin/TableSettingsForm.tsx'
 import { Button, Field, Notice, TextInput, Toggle } from '../../components/ui.tsx';
 import { DEFAULT_CARDS, DEFAULT_RULES, DEFAULT_STRUCTURE, DEFAULT_TABLE, LIMITS } from '../../engine/defaults.ts';
 import { randomRosterRows, rosterRowsToText } from '../../engine/czechNames.ts';
+import { emptySlots, slotsToRoster, type LibraryItem, type TeamSlot } from '../../engine/library.ts';
 import { mergeRules } from '../../engine/reducer.ts';
 import { maxPlayersInRoster, parseRosterText } from '../../engine/roster.ts';
 import { makeTournamentId, validateStructure } from '../../engine/tournament.ts';
@@ -17,6 +18,8 @@ import { describeControlError } from '../../services/control/index.ts';
 import { createId, getClientId } from '../../services/transport/ids.ts';
 import { randomIconUrls } from '../../services/media/placeholders.ts';
 import { createTournamentFromSetup } from '../../services/tournamentOps.ts';
+import { LibraryPicker } from './LibraryPicker.tsx';
+import { describeLibraryError } from './LibrarySection.tsx';
 
 const randomPin = () => {
   const n = new Uint32Array(1);
@@ -42,6 +45,13 @@ export function CreateTournamentWizard({ onCreated, onCancel, hasLive }: { onCre
 
   const roster = useMemo(() => parseRosterText(csv), [csv]);
   const errors = validateStructure(structure);
+  const [library, setLibrary] = useState<LibraryItem[]>([]);
+  const [libraryError, setLibraryError] = useState<string | null>(null);
+  const [picks, setPicks] = useState<TeamSlot[]>([]);
+  const slots = emptySlots(picks, clamp(structure.teamCount || 0, 0, LIMITS.teamCount.max), structure.playersPerTeam);
+  useEffect(() => {
+    if (hostToken) api.listLibrary(hostToken).then(setLibrary, (err) => setLibraryError(describeLibraryError(err)));
+  }, [api, hostToken]);
   const pinValid = /^[0-9]{4}$/.test(pin);
 
   const importRoster = () => {
@@ -60,16 +70,20 @@ export function CreateTournamentWizard({ onCreated, onCancel, hasLive }: { onCre
     const tournamentName = name.trim() || 'Darts Tournament';
     const id = makeTournamentId(tournamentName, createId().slice(0, 6));
     const done = await run(async () => {
-      let rows = roster;
+      const usesLibrary = slots.some((s) => s.teamId || s.playerIds.some(Boolean));
+      let rows = usesLibrary ? slotsToRoster(slots, library, roster) : roster;
       if (randomIcons) {
         const n = structure.teamCount;
         const per = structure.playersPerTeam;
         const [logos, avatars] = await Promise.all([randomIconUrls('team', n), randomIconUrls('player', n * per)]);
+        // Pictures from the library win over the random icons.
+        const named = rows;
         rows = Array.from({ length: n }, (_, i) => ({
-          teamName: roster[i]?.teamName ?? '',
-          playerNames: roster[i]?.playerNames ?? [],
-          logoDataUrl: logos[i],
-          avatarDataUrls: avatars.slice(i * per, (i + 1) * per),
+          ...named[i],
+          teamName: named[i]?.teamName ?? '',
+          playerNames: named[i]?.playerNames ?? [],
+          logoDataUrl: named[i]?.logoDataUrl ?? logos[i],
+          avatarDataUrls: Array.from({ length: per }, (_, p) => named[i]?.avatarDataUrls?.[p] ?? avatars[i * per + p]),
         }));
       }
       await createTournamentFromSetup(
@@ -153,6 +167,13 @@ export function CreateTournamentWizard({ onCreated, onCancel, hasLive }: { onCre
         <legend className="mb-2 font-display text-sm tracking-widest text-text-muted uppercase">Format</legend>
         <StructureForm value={structure} onChange={setStructure} />
       </fieldset>
+
+      {(library.length > 0 || libraryError) && (
+        <fieldset className="space-y-3">
+          <legend className="mb-2 font-display text-sm tracking-widest text-text-muted uppercase">Players from the library</legend>
+          {libraryError ? <Notice>{libraryError}</Notice> : <LibraryPicker library={library} slots={slots} onChange={setPicks} />}
+        </fieldset>
+      )}
 
       <fieldset className="space-y-3">
         <legend className="mb-2 font-display text-sm tracking-widest text-text-muted uppercase">Game rules</legend>
