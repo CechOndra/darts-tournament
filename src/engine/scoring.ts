@@ -40,6 +40,8 @@ export function isValidFinishDart(d: DartInput, scoreBeforeDart: number, mode: C
   switch (mode) {
     case 'STRAIGHT_OUT':
       return true;
+    case 'SINGLE_DOUBLE_OUT':
+      return !isTripleDart(d);
     case 'DOUBLE_OUT':
       return isDoubleDart(d);
     case 'MASTER_OUT':
@@ -52,7 +54,7 @@ export function isValidFinishDart(d: DartInput, scoreBeforeDart: number, mode: C
 /** Lowest remaining score that can still be checked out under the mode (1 is dead for double/master). */
 function deadScore(remaining: number, scoreBeforeDart: number, mode: CheckoutMode): boolean {
   if (remaining !== 1) return false;
-  if (mode === 'STRAIGHT_OUT') return false;
+  if (mode === 'STRAIGHT_OUT' || mode === 'SINGLE_DOUBLE_OUT') return false; // S1 finishes it
   if (mode === 'HYBRID_SUB_50') return scoreBeforeDart <= 50; // leaving 1 from >50 is legal (but dead later)
   return true;
 }

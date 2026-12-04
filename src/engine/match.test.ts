@@ -43,6 +43,15 @@ describe('scoring rules', () => {
     expect(evaluateDart({ segment: 50, multiplier: 1 }, 50, 'DOUBLE_OUT').outcome).toBe('CHECKOUT');
     expect(evaluateDart({ segment: 20, multiplier: 3 }, 40, 'DOUBLE_OUT').outcome).toBe('BUST');
   });
+  it('single or double out: trebles cannot finish, 1 left stays playable', () => {
+    const out = (segment: number, multiplier: Multiplier, left: number) => evaluateDart({ segment, multiplier }, left, 'SINGLE_DOUBLE_OUT').outcome;
+    expect(out(7, 1, 7)).toBe('CHECKOUT');
+    expect(out(20, 2, 40)).toBe('CHECKOUT');
+    expect(out(3, 3, 9)).toBe('BUST');
+    expect(out(5, 1, 6)).toBe('SCORE');
+    expect(bestCheckout(1, 1, 'SINGLE_DOUBLE_OUT')?.labels).toEqual(['S1']);
+    expect(bestCheckout(57, 1, 'SINGLE_DOUBLE_OUT')).toBeNull(); // only T19 reaches 57
+  });
   it('handles straight, master and hybrid outs', () => {
     expect(evaluateDart({ segment: 7, multiplier: 1 }, 7, 'STRAIGHT_OUT').outcome).toBe('CHECKOUT');
     expect(evaluateDart({ segment: 5, multiplier: 1 }, 6, 'STRAIGHT_OUT').outcome).toBe('SCORE'); // 1 left is fine

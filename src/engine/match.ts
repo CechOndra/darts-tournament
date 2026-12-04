@@ -120,7 +120,7 @@ export function replayLeg(index: number, throws: DartThrow[], teamIds: Record<Si
   const leg = emptyLeg(index, rules.startingScore);
   let cap = rules.specialRules.visitCap.enabled ? Math.max(1, rules.specialRules.visitCap.maxVisits) : Infinity;
   const visitCount: Record<Side, number> = { home: 0, away: 0 };
-  const strictDouble = rules.checkoutMode !== 'STRAIGHT_OUT';
+  const strictDouble = rules.checkoutMode !== 'STRAIGHT_OUT' && rules.checkoutMode !== 'SINGLE_DOUBLE_OUT';
 
   for (const t of throws) {
     if (leg.winner) break;

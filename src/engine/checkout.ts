@@ -59,7 +59,7 @@ function passesFilter(d: DartInput, filter: FinishFilter): boolean {
 
 /** Cheapest route that finishes exactly `score` within `dartsLeft` darts. */
 export function bestCheckout(score: number, dartsLeft: number, mode: CheckoutMode, filter: FinishFilter = 'ANY'): CheckoutRoute | null {
-  if (score < 2 && mode !== 'STRAIGHT_OUT') return null;
+  if (score < 2 && mode !== 'STRAIGHT_OUT' && mode !== 'SINGLE_DOUBLE_OUT') return null;
   if (score < 1 || score > 180 || dartsLeft < 1) return null;
   const key = `${score}|${dartsLeft}|${mode}|${filter}`;
   if (cache.has(key)) return cache.get(key)!;
@@ -93,6 +93,7 @@ export function bestCheckout(score: number, dartsLeft: number, mode: CheckoutMod
 
 const SAFE_LABEL: Record<CheckoutMode, string> = {
   STRAIGHT_OUT: 'SAFE STRAIGHT-OUT',
+  SINGLE_DOUBLE_OUT: 'SINGLE / DOUBLE OUT',
   DOUBLE_OUT: 'DOUBLE OUT',
   MASTER_OUT: 'MASTER OUT',
   HYBRID_SUB_50: 'CHECKOUT',

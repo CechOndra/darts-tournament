@@ -16,7 +16,7 @@ export const PLAYOFF_ROUNDS: PlayoffRound[] = ['QF', 'SF', 'THIRD_PLACE', 'FINAL
 export type BracketSize = 2 | 4 | 8;
 
 export type StartingScore = 301 | 501;
-export type CheckoutMode = 'STRAIGHT_OUT' | 'DOUBLE_OUT' | 'MASTER_OUT' | 'HYBRID_SUB_50';
+export type CheckoutMode = 'STRAIGHT_OUT' | 'SINGLE_DOUBLE_OUT' | 'DOUBLE_OUT' | 'MASTER_OUT' | 'HYBRID_SUB_50';
 export type FirstThrowRule =
   | 'LOWER_SEED_FIRST'
   | 'CLOSEST_TO_BULL_1P'

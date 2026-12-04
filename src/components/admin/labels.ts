@@ -17,7 +17,8 @@ export const MODE_LABEL: Record<TournamentMode, string> = {
 };
 
 export const CHECKOUT_LABEL: Record<CheckoutMode, string> = {
-  STRAIGHT_OUT: 'Single out (any dart finishes, a double is also fine)',
+  STRAIGHT_OUT: 'Straight out (any dart finishes, trebles too)',
+  SINGLE_DOUBLE_OUT: 'Single or double out (no treble finish)',
   DOUBLE_OUT: 'Double out (double or bull only)',
   MASTER_OUT: 'Master out (double or triple)',
   HYBRID_SUB_50: 'Hybrid (straight out above 50, double below)',

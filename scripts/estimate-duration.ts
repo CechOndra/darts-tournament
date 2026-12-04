@@ -45,7 +45,7 @@ if (v.help) {
   console.log(`Options (all optional):
   Tournament   --teams 8 --groups 2 --players 2 --playoff 4   or   --backup file.json (rules + format)
   Format       --group-format BO1 --playoff-format BO3 (quarter + semi) --final-format BO5 --third-place
-               --score 301|501 --checkout STRAIGHT_OUT|DOUBLE_OUT|MASTER_OUT|HYBRID_SUB_50
+               --score 301|501 --checkout STRAIGHT_OUT|SINGLE_DOUBLE_OUT|DOUBLE_OUT|MASTER_OUT|HYBRID_SUB_50
                (the rules are one setting for the whole tournament: groups and playoffs always share them)
                Example, 8 teams in one big group, all into the playoffs:  --groups 1 --playoff 8
   Skill        --avg 40  (3-dart average of the average player)   --sd 8  (spread between players)
