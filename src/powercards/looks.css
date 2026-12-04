@@ -279,8 +279,3 @@
 .pc-look-flat.pc-r-legendary .pcf-title{color:#ffe7b8;text-shadow:0 0 .55em rgba(var(--pc-glow),.75),0 .06em 0 rgba(0,0,0,.5)}
 .pc-look-flat.pc-r-legendary .pcf-when{color:#ffc27a}
 @media (prefers-reduced-motion:reduce){.pc-r-legendary.pc-look-flat{animation:none}}
-
-/* Holo cards: the foil (color-dodge) cannot brighten an already bright badge, so the badge looked one layer above it.
-   Darken the fill only while tilted (--pc-hover) and the card's own foil shows on it. At rest nothing changes. */
-.pc-card:is(.pc-r-uncommon,.pc-r-rare,.pc-r-legendary)[data-kcolor="fill"] :is(.pc2-kind,.pcf-kind,.pc-kind){
-  background:color-mix(in srgb,var(--pc-accent),#000 calc(var(--pc-hover,0) * 45%))}
