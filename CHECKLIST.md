@@ -56,7 +56,7 @@ Measured values (fill in, then I rerun `npm run estimate` with them):
 - [ ] 3.19 Energy mode: the cost ball is red on a card the team cannot afford (guest page hand, scorer button), grey/white when it can
 - [ ] 3.20 Table duty banner (stage "next match", scorer, phones): reads as a title plus short lines ("Score on the tablet: 1 player", "Fetch Team F and Team B: 1 player"); check a 1-player team and an Admin duty too
 - [ ] 3.21 Standings (stage, phones, admin Results) show a Chk% column. Admin > Visibility: switch it off, and try the three bases (Darts at a double, Visits from 170 or less, Legs played). Percentages need a completed match; "-" before any chance
-- [ ] 3.22 Admin > Rules > Checkout: "Single out (any dart finishes, a double is also fine)" is the old Straight out; with the double bonus switched on it gives "single out and/or double out" (double earns extra points). Tell me if you meant something else
+- [ ] 3.22 Admin > Rules > Checkout: pick "Single or double out" and switch on the double checkout bonus; a treble that would finish is a bust, a double finish earns the extra points
 
 ## 3b. Theme readability (default is now Pop + light blue; I only looked at the scorer keypad, admin and a dark background)
 
@@ -78,10 +78,12 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 
 ## 4. Older open items
 
-- [ ] 4.1 Supabase `supabase/schema.sql` re-run for the Admin PIN (Dashboard > SQL Editor > New query > paste > Run), then try the PIN on the tablet
 - [ ] 4.2 All devices on the same app version (the "new version, tap to reload" banner clears after one tap)
 - [ ] 4.3 Full test night on tablet + PC stage + phones over Supabase, note everything that annoys you
 
 ## Done
 
 (ticked items move here with the date and your note)
+
+- [x] 4.1 Supabase `supabase/schema.sql` re-run for the Admin PIN (Dashboard > SQL Editor > New query > paste > Run), then try the PIN on the tablet
+  - 2026-12-04: done, user has been logging in to admin with the PIN for a while.
