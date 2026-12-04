@@ -500,7 +500,7 @@ function GuestView() {
                 <p className="text-center text-text-muted">All matches complete.</p>
               )}
             </div>
-            <DutyBanner state={state} duty={duty} match={dutyMatch} />
+            <DutyBanner state={state} duty={duty} match={dutyMatch} showMatch={phase === 'POST_MATCH'} />
             {(view?.match ?? next) &&
               visibleBreaks(state, (view?.match ?? next)!.id).map((b) => (
                 <div key={b.id} className="space-y-1">

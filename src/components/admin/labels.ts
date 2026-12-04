@@ -5,6 +5,7 @@ import type {
   FirstThrowTiebreak,
   KeypadLayout,
   ScorerDutyRule,
+  EndMatchLabel,
   PlayoffRound,
   StatsScope,
   TournamentMode,
@@ -64,6 +65,13 @@ export const DUTY_RULE_LABEL: Record<ScorerDutyRule, string> = {
   WINNER_SCORES_NEXT: 'Winner scores the next match',
   ON_DECK_TEAM: 'Team playing after the next match scores it',
   ADMIN_ALWAYS: 'Admin (Host) scores every match',
+};
+
+export const END_MATCH_LABEL: Record<EndMatchLabel, string> = {
+  SETUP_NEXT: 'End Game & Set Up Next Match',
+  END_SCOREKEEPING: 'End Your Scorekeeping',
+  END_MATCH_PASS: 'End Match & Pass Scorekeeping to Next Team',
+  END_SCOREKEEPING_PASS: 'End Your Scorekeeping & Pass It to Next Team',
 };
 
 export const KEYPAD_LABEL: Record<KeypadLayout, { name: string; description: string }> = {

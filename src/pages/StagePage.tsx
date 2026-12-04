@@ -184,7 +184,7 @@ function UpNextStage({ state }: { state: TournamentState }) {
       <p className="font-display text-3xl tracking-[0.4em] text-text-muted uppercase">Next Match</p>
       <Matchup state={state} match={match} size="xl" />
       <div className="w-full max-w-4xl">
-        <DutyBanner state={state} duty={duty} match={next} size="xl" />
+        <DutyBanner state={state} duty={duty} match={next} size="xl" showMatch={false} />
       </div>
     </div>
   );
@@ -207,7 +207,7 @@ function PreMatchStage({ state, view }: { state: TournamentState; view: MatchVie
         {setup?.firstTeam ? `${teamName(state, view.teamIds[setup.firstTeam])} throws first` : setup?.decision ? decisionText[setup.decision] : ''}
       </p>
       <div className="w-full max-w-4xl">
-        <DutyBanner state={state} duty={duty} match={next} size="xl" />
+        <DutyBanner state={state} duty={duty} match={next} size="xl" showMatch={false} />
       </div>
     </div>
   );

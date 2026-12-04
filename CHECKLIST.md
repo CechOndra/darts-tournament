@@ -54,7 +54,7 @@ Measured values (fill in, then I rerun `npm run estimate` with them):
 - [ ] 3.17 Admin > Cards > Card Settings > Draw shows (with Case opening or Spinning wheel): "Rarity, then reveal" (strip / wheel show only rarity names, then the card reveal animation) and "Rarity, then a pack" (pack in the rarity colour, click it on the stage; it opens by itself after 15 s). "The powers (as before)" also ends with the card reveal animation now. The card sways on its own for a few seconds after it lands
 - [ ] 3.18 Admin > Cards > Card Settings > "Same copies for every card of a rarity": type a number for Legendary, all Legendary cards get it; the per-card list below shows the same value
 - [ ] 3.19 Energy mode: the cost ball is red on a card the team cannot afford (guest page hand, scorer button), grey/white when it can
-- [ ] 3.20 Table duty banner (stage "next match", scorer, phones): reads as a title plus short lines ("Score on the tablet: 1 player", "Fetch Team F and Team B: 1 player"); check a 1-player team and an Admin duty too
+- [ ] 3.20 Score keeper text (stage, scorer, phones): "Score keeper: Team" (reason in brackets only with Admin > Settings > Scorer Tablet > "Say why a team keeps score"), with "Next game: X vs Y" only where the matchup is not already shown; check an Admin duty too. After a match, press the end-of-match button on the scorer (try each of the four texts under "End of match button"; the long ones must fit the tablet): the stage starts switching between next match and standings
 - [ ] 3.21 Standings (stage, phones, admin Results) show a Chk% column. Admin > Visibility: switch it off, and try the three bases (Darts at a double, Visits from 170 or less, Legs played). Percentages need a completed match; "-" before any chance
 - [ ] 3.22 Admin > Rules > Checkout: pick "Single or double out" and switch on the double checkout bonus; a treble that would finish is a bust, a double finish earns the extra points
 
@@ -75,6 +75,8 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 - [ ] 3b.10 Print cards page and board map (should not change, confirm)
 - [ ] 3b.11 Custom background: try one dark and one light, check text, panels and the header buttons on scorer, stage and admin. No automatic contrast check exists, so dark-on-dark is possible with unlucky picks
 - [ ] 3b.12 Existing tournaments that never had a theme saved now switch to Pop; ones with a saved theme keep it. Confirm on a real tournament
+
+- [ ] 3.23 Player library: re-run `supabase/schema.sql`, then add a player with a photo under Admin > All tournaments > Player and team library, create a tournament with "Draw teams randomly", check the photos on the stage and a phone, and that the library is the same on the other computer
 
 ## 4. Older open items
 

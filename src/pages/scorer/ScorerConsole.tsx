@@ -7,6 +7,7 @@ import { DartKeypad } from '../../components/match/DartKeypad.tsx';
 import { AdminPinGate } from '../../components/AdminPinGate.tsx';
 import { formatClock } from '../../engine/pace.ts';
 import { TableTools } from './TableTools.tsx';
+import { END_MATCH_LABEL } from '../../components/admin/labels.ts';
 import { DutyBanner } from '../../components/match/DutyBanner.tsx';
 import { MatchSummary } from '../../components/match/MatchSummary.tsx';
 import { Scoreboard, VisitSlots } from '../../components/match/Scoreboard.tsx';
@@ -153,7 +154,7 @@ function UpNextPhase({ onPractice }: { onPractice: () => void }) {
       <Panel className="justify-center">
         <h2 className="font-display text-sm tracking-widest text-text-muted uppercase">Next Match</h2>
         <Matchup state={state} match={match} />
-        <DutyBanner state={state} duty={duty} match={next} />
+        <DutyBanner state={state} duty={duty} match={next} showMatch={false} />
       </Panel>
       <Panel className="justify-center">
         {!teams && <Notice tone="info">Waiting for earlier results before this match can start.</Notice>}
@@ -227,7 +228,7 @@ function PreMatchPhase() {
     <>
       <Panel className="justify-center">
         <Matchup state={state} match={view.match} />
-        <DutyBanner state={state} duty={duty} match={next} />
+        <DutyBanner state={state} duty={duty} match={next} showMatch={false} />
         <CardHands state={state} view={view} only="PRE_MATCH" />
         {view.plays.length > 0 && (
           <Button icon={RotateCcw} className="border-accent-warning/60 text-accent-warning" onClick={() => void undoDart(transport)}>
@@ -360,7 +361,7 @@ function PostMatchPhase() {
       <Panel className="justify-center">
         <CardDrawPanel state={state} />
         <Button size="lg" variant="primary" icon={FastForward} className="min-h-24 text-2xl" disabled={!!state.cards.pendingDiscard} onClick={() => void dispatch({ type: 'CONTINUE_TO_NEXT' }, { persist: 'immediate' })}>
-          Continue to Next Match
+          {END_MATCH_LABEL[state.settings.table.endMatchLabel ?? 'END_SCOREKEEPING_PASS']}
         </Button>
         <Button size="lg" icon={RotateCcw} className="min-h-16 border-accent-warning/60 text-accent-warning" onClick={() => void undoDart(transport)}>
           Undo Last Dart (Reopen Match)

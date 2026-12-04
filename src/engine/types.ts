@@ -366,11 +366,19 @@ export const SCORER_DUTY_RULES: ScorerDutyRule[] = ['LOSER_SCORES_NEXT', 'WINNER
 export type BullLabels = 'words' | 'both' | 'numbers';
 export const BULL_LABELS: BullLabels[] = ['words', 'both', 'numbers'];
 
+/** Wording of the scorer's button that closes a finished match (texts in END_MATCH_LABEL). */
+export type EndMatchLabel = 'SETUP_NEXT' | 'END_SCOREKEEPING' | 'END_MATCH_PASS' | 'END_SCOREKEEPING_PASS';
+export const END_MATCH_LABELS: EndMatchLabel[] = ['SETUP_NEXT', 'END_SCOREKEEPING', 'END_MATCH_PASS', 'END_SCOREKEEPING_PASS'];
+
 export interface TableSettings {
   dutyRule: ScorerDutyRule;
   defaultKeypad: KeypadLayout;
   /** Tablet bull keys (tablets can override). Missing = 'both'. */
   defaultBullLabels?: BullLabels;
+  /** Missing = 'END_SCOREKEEPING_PASS'. */
+  endMatchLabel?: EndMatchLabel;
+  /** Add "(lost the last game)" and the like after the score keeper's name. Missing = off. */
+  showDutyReason?: boolean;
 }
 
 export interface TournamentSettings {
