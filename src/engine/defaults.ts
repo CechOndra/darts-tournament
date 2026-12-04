@@ -40,11 +40,11 @@ export const DEFAULT_STRUCTURE: StructureSettings = {
 
 export const DEFAULT_RULES: GameRules = {
   startingScore: 301,
-  checkoutMode: 'DOUBLE_OUT',
+  checkoutMode: 'SINGLE_DOUBLE_OUT',
   firstThrowRule: 'LOWER_SEED_FIRST',
   firstThrowTiebreak: 'VIRTUAL_COIN_TOSS',
   specialRules: {
-    doubleCheckoutBonus: { enabled: false, points: 1 },
+    doubleCheckoutBonus: { enabled: true, points: 1 },
     tripleCheckoutBonus: { enabled: false, points: 1 },
     visitCap: { enabled: false, maxVisits: 20 },
   },
