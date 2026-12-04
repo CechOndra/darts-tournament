@@ -15,6 +15,7 @@ import type { CardSettings, GameRules, StructureSettings, TableSettings } from '
 import { useControl } from '../../hooks/ControlProvider.tsx';
 import { useAsyncAction } from '../../hooks/useTransport.ts';
 import { describeControlError } from '../../services/control/index.ts';
+import { compressAvatarFromBust, compressFutPhoto } from '../../services/media/photoCompressor.ts';
 import { createId, getClientId } from '../../services/transport/ids.ts';
 import { randomIconUrls } from '../../services/media/placeholders.ts';
 import { createTournamentFromSetup } from '../../services/tournamentOps.ts';
@@ -42,6 +43,25 @@ export function CreateTournamentWizard({ onCreated, onCancel, hasLive }: { onCre
   const [randomIcons, setRandomIcons] = useState(false);
   const [isTest, setIsTest] = useState(false);
   const { busy, error, run } = useAsyncAction();
+
+  const addPlayer = async (playerName: string, photo: File | null) => {
+    if (!hostToken) return null;
+    setLibraryError(null);
+    try {
+      // Same name = same person: reuse the entry instead of making a second one.
+      const known = library.find((i) => i.kind === 'PLAYER' && i.name.toLocaleLowerCase() === playerName.toLocaleLowerCase());
+      const item: LibraryItem = {
+        ...(known ?? { id: createId('lib'), kind: 'PLAYER', name: playerName }),
+        ...(photo ? { futPhotoDataUrl: await compressFutPhoto(photo), avatarDataUrl: await compressAvatarFromBust(photo) } : {}),
+      };
+      await api.saveLibrary(hostToken, [item]);
+      setLibrary((all) => [...all.filter((i) => i.id !== item.id), item]);
+      return item.id;
+    } catch (err) {
+      setLibraryError(describeLibraryError(err));
+      return null;
+    }
+  };
 
   const roster = useMemo(() => parseRosterText(csv), [csv]);
   const errors = validateStructure(structure);
@@ -168,12 +188,11 @@ export function CreateTournamentWizard({ onCreated, onCancel, hasLive }: { onCre
         <StructureForm value={structure} onChange={setStructure} />
       </fieldset>
 
-      {(library.length > 0 || libraryError) && (
-        <fieldset className="space-y-3">
-          <legend className="mb-2 font-display text-sm tracking-widest text-text-muted uppercase">Players from the library</legend>
-          {libraryError ? <Notice>{libraryError}</Notice> : <LibraryPicker library={library} slots={slots} onChange={setPicks} />}
-        </fieldset>
-      )}
+      <fieldset className="space-y-3">
+        <legend className="mb-2 font-display text-sm tracking-widest text-text-muted uppercase">Players from the library</legend>
+        {libraryError && <Notice>{libraryError}</Notice>}
+        <LibraryPicker library={library} slots={slots} onChange={setPicks} onAdd={addPlayer} />
+      </fieldset>
 
       <fieldset className="space-y-3">
         <legend className="mb-2 font-display text-sm tracking-widest text-text-muted uppercase">Game rules</legend>

@@ -1,13 +1,40 @@
-import { Dices } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { Button, Notice } from '../../components/ui.tsx';
+import { Dices, IdCard, UserPlus } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Button, Notice, TextInput } from '../../components/ui.tsx';
 import { drawTeams, seatPlayer, type LibraryItem, type TeamSlot } from '../../engine/library.ts';
 
 const SELECT = 'min-h-11 w-full rounded-md border border-border-subtle bg-bg-primary px-2 text-sm';
 
 /** Build the teams from the library: by hand (one list per seat) or by a random draw of the ticked players. */
-export function LibraryPicker({ library, slots, onChange }: { library: LibraryItem[]; slots: TeamSlot[]; onChange: (slots: TeamSlot[]) => void }) {
+export function LibraryPicker({
+  library,
+  slots,
+  onChange,
+  onAdd,
+}: {
+  library: LibraryItem[];
+  slots: TeamSlot[];
+  onChange: (slots: TeamSlot[]) => void;
+  /** Save a new player to the library; resolves to its id, or null if it failed. */
+  onAdd: (name: string, photo: File | null) => Promise<string | null>;
+}) {
   const [picked, setPicked] = useState<string[]>([]);
+  const [name, setName] = useState('');
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [adding, setAdding] = useState(false);
+  const photoRef = useRef<HTMLInputElement>(null);
+
+  const add = async () => {
+    if (!name.trim() || adding) return;
+    setAdding(true);
+    const id = await onAdd(name.trim(), photo);
+    setAdding(false);
+    if (!id) return;
+    setPicked((p) => (p.includes(id) ? p : [...p, id]));
+    setName('');
+    setPhoto(null);
+    if (photoRef.current) photoRef.current.value = '';
+  };
   const sorted = [...library].sort((a, b) => a.name.localeCompare(b.name));
   const players = sorted.filter((i) => i.kind === 'PLAYER');
   const teams = sorted.filter((i) => i.kind === 'TEAM');
@@ -19,6 +46,28 @@ export function LibraryPicker({ library, slots, onChange }: { library: LibraryIt
 
   return (
     <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <TextInput
+          aria-label="New player name"
+          placeholder="New player: name"
+          maxLength={40}
+          className="w-56!"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault(); // Enter must add the player, not create the tournament.
+            void add();
+          }}
+        />
+        <Button size="sm" icon={IdCard} title="Player photo (head and shoulders), optional" className={photo ? 'text-accent-gold' : ''} onClick={() => photoRef.current?.click()}>
+          {photo ? 'Photo chosen' : 'Photo'}
+        </Button>
+        <Button size="sm" icon={UserPlus} busy={adding} disabled={!name.trim()} onClick={() => void add()}>
+          Add
+        </Button>
+        <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
+      </div>
       {players.length > 0 && (
         <div className="space-y-2">
           <p className="text-sm text-text-muted">Random draw: tick who is playing ({chosen.length} of {seats} seats).</p>
