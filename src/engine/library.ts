@@ -20,11 +20,21 @@ export interface TeamSlot {
 
 const key = (kind: LibraryItem['kind'], name: string) => `${kind}:${name.trim().toLocaleLowerCase()}`;
 
+/** `name`, or "name (2)", "name (3)"... so two different people never share a library name. */
+export function uniqueName(name: string, taken: string[]): string {
+  const used = new Set(taken.map((t) => t.trim().toLocaleLowerCase()));
+  let out = name.trim();
+  for (let n = 2; used.has(out.toLocaleLowerCase()); n++) out = `${name.trim().slice(0, 35)} (${n})`;
+  return out;
+}
+
 /** The roster of a tournament as library items. Same name = same entry; an empty field never erases a saved one. */
 export function libraryFromState(state: TournamentState, existing: LibraryItem[], makeId: () => string): LibraryItem[] {
   const saved = new Map(existing.map((i) => [key(i.kind, i.name), i]));
   const out = new Map<string, LibraryItem>();
-  const add = (kind: LibraryItem['kind'], name: string, fields: Partial<LibraryItem>) => {
+  const add = (kind: LibraryItem['kind'], rawName: string, fields: Partial<LibraryItem>) => {
+    // Two people with one name in the same tournament become "name" and "name (2)".
+    const name = uniqueName(rawName, [...out.values()].filter((i) => i.kind === kind).map((i) => i.name));
     const k = key(kind, name);
     const filled = Object.fromEntries(Object.entries(fields).filter(([, v]) => v));
     out.set(k, { ...(out.get(k) ?? saved.get(k) ?? { id: makeId() }), kind, name: name.trim(), ...filled });

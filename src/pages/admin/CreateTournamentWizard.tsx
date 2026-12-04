@@ -7,7 +7,7 @@ import { TableSettingsForm } from '../../components/admin/TableSettingsForm.tsx'
 import { Button, Field, Notice, TextInput, Toggle } from '../../components/ui.tsx';
 import { DEFAULT_CARDS, DEFAULT_RULES, DEFAULT_STRUCTURE, DEFAULT_TABLE, LIMITS } from '../../engine/defaults.ts';
 import { randomRosterRows, rosterRowsToText } from '../../engine/czechNames.ts';
-import { emptySlots, slotsToRoster, type LibraryItem, type TeamSlot } from '../../engine/library.ts';
+import { emptySlots, slotsToRoster, uniqueName, type LibraryItem, type TeamSlot } from '../../engine/library.ts';
 import { mergeRules } from '../../engine/reducer.ts';
 import { maxPlayersInRoster, parseRosterText } from '../../engine/roster.ts';
 import { makeTournamentId, validateStructure } from '../../engine/tournament.ts';
@@ -44,14 +44,13 @@ export function CreateTournamentWizard({ onCreated, onCancel, hasLive }: { onCre
   const [isTest, setIsTest] = useState(false);
   const { busy, error, run } = useAsyncAction();
 
-  const addPlayer = async (playerName: string, photo: File | null) => {
+  const addPlayer = async (playerName: string, photo: File | null, samePerson?: LibraryItem) => {
     if (!hostToken) return null;
     setLibraryError(null);
     try {
-      // Same name = same person: reuse the entry instead of making a second one.
-      const known = library.find((i) => i.kind === 'PLAYER' && i.name.toLocaleLowerCase() === playerName.toLocaleLowerCase());
+      const taken = library.filter((i) => i.kind === 'PLAYER').map((i) => i.name);
       const item: LibraryItem = {
-        ...(known ?? { id: createId('lib'), kind: 'PLAYER', name: playerName }),
+        ...(samePerson ?? { id: createId('lib'), kind: 'PLAYER', name: uniqueName(playerName, taken) }),
         ...(photo ? { futPhotoDataUrl: await compressFutPhoto(photo), avatarDataUrl: await compressAvatarFromBust(photo) } : {}),
       };
       await api.saveLibrary(hostToken, [item]);

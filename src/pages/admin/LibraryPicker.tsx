@@ -1,6 +1,6 @@
 import { Dices, IdCard, UserPlus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Button, Notice, TextInput } from '../../components/ui.tsx';
+import { Button, Modal, Notice, TextInput } from '../../components/ui.tsx';
 import { drawTeams, seatPlayer, type LibraryItem, type TeamSlot } from '../../engine/library.ts';
 
 const SELECT = 'min-h-11 w-full rounded-md border border-border-subtle bg-bg-primary px-2 text-sm';
@@ -16,7 +16,7 @@ export function LibraryPicker({
   slots: TeamSlot[];
   onChange: (slots: TeamSlot[]) => void;
   /** Save a new player to the library; resolves to its id, or null if it failed. */
-  onAdd: (name: string, photo: File | null) => Promise<string | null>;
+  onAdd: (name: string, photo: File | null, samePerson?: LibraryItem) => Promise<string | null>;
 }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [name, setName] = useState('');
@@ -24,10 +24,15 @@ export function LibraryPicker({
   const [adding, setAdding] = useState(false);
   const photoRef = useRef<HTMLInputElement>(null);
 
-  const add = async () => {
+  const [clash, setClash] = useState<LibraryItem | null>(null);
+
+  const add = async (answer?: 'same' | 'other') => {
     if (!name.trim() || adding) return;
+    const known = library.find((i) => i.kind === 'PLAYER' && i.name.toLocaleLowerCase() === name.trim().toLocaleLowerCase());
+    if (known && !answer) return setClash(known); // ask first: a photo must never land on the wrong person
+    setClash(null);
     setAdding(true);
-    const id = await onAdd(name.trim(), photo);
+    const id = await onAdd(name.trim(), photo, answer === 'same' ? known : undefined);
     setAdding(false);
     if (!id) return;
     setPicked((p) => (p.includes(id) ? p : [...p, id]));
@@ -66,6 +71,20 @@ export function LibraryPicker({
         <Button size="sm" icon={UserPlus} busy={adding} disabled={!name.trim()} onClick={() => void add()}>
           Add
         </Button>
+        {clash && (
+          <Modal
+            title="This name is already in the library"
+            onClose={() => setClash(null)}
+            footer={
+              <>
+                <Button onClick={() => void add('same')}>Same person{photo ? ' (replace photo)' : ''}</Button>
+                <Button variant="primary" onClick={() => void add('other')}>Someone else</Button>
+              </>
+            }
+          >
+            <p>Is the new "{clash.name}" the same person, or someone else with the same name? Someone else is saved with a number after the name, which you can change in the library.</p>
+          </Modal>
+        )}
         <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
       </div>
       {players.length > 0 && (

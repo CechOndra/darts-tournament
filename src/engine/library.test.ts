@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drawTeams, emptySlots, libraryFromState, seatPlayer, slotsToRoster, type LibraryItem } from './library.ts';
+import { drawTeams, emptySlots, libraryFromState, seatPlayer, slotsToRoster, uniqueName, type LibraryItem } from './library.ts';
 import { buildTournament } from './tournament.ts';
 import { DEFAULT_RULES, DEFAULT_STRUCTURE } from './defaults.ts';
 
@@ -24,6 +24,16 @@ describe('library', () => {
     const saved = libraryFromState(state, [{ ...lib[0]!, name: 'anna ' }], () => 'new');
     expect(saved.find((i) => i.name === 'Anna')!.id).toBe('a');
     expect(saved.map((i) => i.name).sort()).toEqual(['Anna', 'Bulls']); // placeholders skipped
+  });
+
+  it('keeps two people with the same name apart', () => {
+    expect(uniqueName('Anna', ['anna', 'Anna (2)'])).toBe('Anna (3)');
+    const state = build();
+    const [first, second] = state.teams[0]!.playerIds;
+    state.players[second!] = { ...state.players[first!]!, id: second!, avatarDataUrl: 'data:other' };
+    const saved = libraryFromState(state, lib, () => 'n');
+    expect(saved.find((i) => i.name === 'Anna')!.avatarDataUrl).toBe('data:a');
+    expect(saved.find((i) => i.name === 'Anna (2)')!.avatarDataUrl).toBe('data:other');
   });
 
   it('keeps a saved photo when the tournament has none', () => {

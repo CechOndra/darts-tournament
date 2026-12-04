@@ -1,7 +1,7 @@
 import { IdCard, ImagePlus, Trash2, UserPlus, Users } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Avatar, Button, Notice, TeamLogo } from '../../components/ui.tsx';
-import type { LibraryItem } from '../../engine/library.ts';
+import { uniqueName, type LibraryItem } from '../../engine/library.ts';
 import { useControl } from '../../hooks/ControlProvider.tsx';
 import { useAsyncAction } from '../../hooks/useTransport.ts';
 import { describeControlError } from '../../services/control/index.ts';
@@ -69,7 +69,10 @@ export function LibrarySection() {
       setItems(await api.listLibrary(hostToken));
     }, describeLibraryError);
   };
-  const save = (item: LibraryItem) => act((t) => api.saveLibrary(t, [item]));
+  const save = (item: LibraryItem) => {
+    const taken = items.filter((i) => i.kind === item.kind && i.id !== item.id).map((i) => i.name);
+    act((t) => api.saveLibrary(t, [{ ...item, name: uniqueName(item.name, taken) }]));
+  };
   const byName = [...items].sort((a, b) => a.name.localeCompare(b.name));
 
   return (
