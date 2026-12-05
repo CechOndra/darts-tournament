@@ -5,6 +5,7 @@ export interface TournamentSummary {
   id: string;
   name: string;
   archived: boolean;
+  isTest?: boolean;
   createdAt: number;
   updatedAt: number;
 }

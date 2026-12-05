@@ -62,6 +62,7 @@ export function TournamentList({ selectedId, onOpen, onCreate }: { selectedId: s
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   {live && <Badge tone="success">LIVE</Badge>}
+                  {t.isTest && <Badge tone="gold">TEST</Badge>}
                   {t.archived && <Badge>Archived</Badge>}
                 </div>
               </div>

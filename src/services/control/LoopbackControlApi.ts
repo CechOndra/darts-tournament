@@ -158,7 +158,11 @@ export class LoopbackControlApi implements ControlApi {
 
   async listTournaments(): Promise<TournamentSummary[]> {
     return Object.entries(read().tournaments)
-      .map(([id, t]) => ({ id, name: t.name, archived: t.archived, createdAt: t.createdAt, updatedAt: t.updatedAt }))
+      .map(([id, t]) => {
+        const raw = globalThis.localStorage?.getItem(loopbackStateKey(id));
+        const state = raw ? (JSON.parse(raw) as StateEnvelope<{ meta?: { isTest?: boolean } }>).state : null;
+        return { id, name: t.name, archived: t.archived, isTest: !!state?.meta?.isTest, createdAt: t.createdAt, updatedAt: t.updatedAt };
+      })
       .sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
