@@ -98,6 +98,8 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 - [ ] 6.2 Play a match with cards and the stage open: card animations, Random Power and Shot Clock behave
 - [ ] 6.3 The same without the stage: it is clear on the tablet which card is active
 - [ ] 6.4 Checkout suggestions: three lines are readable from the oche with a straight-out match
+- [ ] 6.5 "Close card on stage" on the tablet closes the card on the real stage PC
+- [ ] 6.6 New memes on the stage (bust, 180, bed and breakfast, same score) animate smoothly, and the bust and ton-plus sounds are the right volume
 
 ## Done
 

@@ -23,6 +23,7 @@ import { teamsToChoose } from '../../engine/hands.ts';
 import { HandChooser } from './HandChooser.tsx';
 import { MatchOver } from '../../components/match/MatchOver.tsx';
 import { DeviceSound } from './DeviceSound.tsx';
+import { CloseStageCard } from './CloseStageCard.tsx';
 import { dartLabel, dartPoints } from '../../engine/scoring.ts';
 import type { MatchView } from '../../engine/match.ts';
 import type { TournamentState } from '../../engine/state.ts';
@@ -69,6 +70,7 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
         subtitle={`${state.meta?.name ?? ''} · ${phase.replace('_', ' ')}`}
         actions={
           <>
+            <CloseStageCard state={state} />
             <DeviceSound />
             <PingIndicator />
             <ConnectionBadge />

@@ -14,6 +14,8 @@ import type { CardDraw, CardPlay } from '../../engine/types.ts';
 import { playCardStinger, playReveal } from '../../services/audio/sound.ts';
 import { useRarityOf } from '../../hooks/useCardLook.ts';
 import { playReveal as playCardReveal } from '../../powercards/reveal.js';
+import { useTransportContext } from '../../hooks/TransportProvider.tsx';
+import { CARD_CLOSE_EVENT } from '../../services/stageOverlay.ts';
 import { DiscardPrompt } from '../scorer/CardDrawPanel.tsx';
 
 type StageEvent = { kind: 'draw'; draw: CardDraw } | { kind: 'play'; play: CardPlay };
@@ -58,6 +60,9 @@ export function CardEventsOverlay({ state }: { state: TournamentState }) {
       setEvent(null); // the play was undone
     }
   }, [lastDraw, lastPlay, plays, event]);
+
+  const { transport } = useTransportContext();
+  useEffect(() => transport.onLiveEvent((e) => e.type === CARD_CLOSE_EVENT && setEvent(null)), [transport]);
 
   // Card reveal: dartboard back, spin, face-up (sways on its own), hold, poof; then the overlay closes. Visuals only: the card is already in state.
   const stateRef = useRef(state);
