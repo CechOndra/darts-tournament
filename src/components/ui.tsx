@@ -250,7 +250,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
 
 // ---------------------------------------------------------------- Avatar
 export function Avatar({ name, src, size = 40 }: { name: string; src: string | null; size?: number }) {
-  return <img src={src ?? SILHOUETTE_AVATAR} alt={name} width={size} height={size} className="shrink-0 rounded-full border border-border-subtle object-cover" style={{ width: size, height: size }} />;
+  return <img src={src ?? SILHOUETTE_AVATAR} alt={name} width={size} height={size} className="shrink-0 rounded-full border border-border-subtle object-cover" style={{ width: size, height: size, background: 'var(--avatar-bg)' }} />;
 }
 
 // ---------------------------------------------------------------- Team logo

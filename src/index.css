@@ -13,6 +13,7 @@
   --bg-primary: #0b0f17;
   --bg-surface: #121826;
   --bg-elevated: #1b2334;
+  --avatar-bg: #64748b;
   --bg-overlay: rgb(5 8 14 / 0.82);
   --surface-gradient: linear-gradient(160deg, var(--bg-surface) 0%, var(--bg-primary) 100%);
 
@@ -294,6 +295,7 @@
   --bg-primary: #0d1c14;
   --bg-surface: #13281d;
   --bg-elevated: #1b3628;
+  --avatar-bg: #8a9a7b;
   --bg-overlay: rgb(7 16 11 / 0.86);
   --text-primary: #f3efe2;
   --text-muted: #a9b9a6;
@@ -319,6 +321,7 @@
   --bg-primary: #050507;
   --bg-surface: #0d0d15;
   --bg-elevated: #171726;
+  --avatar-bg: #6d6a9c;
   --bg-overlay: rgb(3 3 6 / 0.88);
   --text-primary: #ffffff;
   --text-muted: #a5a5c8;
@@ -346,6 +349,7 @@
   --bg-primary: #f3f5f9;
   --bg-surface: #ffffff;
   --bg-elevated: #eaeef4;
+  --avatar-bg: #b8c4d6;
   --bg-overlay: rgb(243 245 249 / 0.93);
   --text-primary: #0f172a;
   --text-muted: #4b5568;
@@ -376,6 +380,7 @@
   --bg-primary: #000000;
   --bg-surface: #000000;
   --bg-elevated: #141414;
+  --avatar-bg: #8c8c8c;
   --bg-overlay: rgb(0 0 0 / 0.94);
   --text-primary: #ffffff;
   --text-muted: #e6e6e6;
@@ -401,6 +406,7 @@
   --bg-primary: #fffbef;
   --bg-surface: #ffffff;
   --bg-elevated: #fff6d6;
+  --avatar-bg: #8fd3f4;
   --bg-overlay: rgb(255 251 239 / 0.94);
   --text-primary: #141414;
   --text-muted: #4a4a4a;
