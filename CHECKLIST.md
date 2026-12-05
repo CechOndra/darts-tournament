@@ -83,6 +83,14 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 - [ ] 4.2 All devices on the same app version (the "new version, tap to reload" banner clears after one tap)
 - [ ] 4.3 Full test night on tablet + PC stage + phones over Supabase, note everything that annoys you
 
+## 5. One-off matches (branch `one-off-matches`)
+
+- [ ] 5.1 Start a match against real Supabase (admin > New match), play it on the tablet with the stage open
+- [ ] 5.2 Scan the QR code with a phone or tablet on the published site and unlock with the PIN
+- [ ] 5.3 Send the scorer link to another network (friend or mobile data): enter darts and see them appear on your screen
+- [ ] 5.4 "Sound on" on the tablet without the stage: win song and score caller are audible
+- [ ] 5.5 Add a new player with a photo taken on the phone
+
 ## Done
 
 (ticked items move here with the date and your note)
