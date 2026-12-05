@@ -1,11 +1,11 @@
-import { IdCard, ImagePlus, Trash2, UserPlus, Users } from 'lucide-react';
+import { Camera, IdCard, ImagePlus, RotateCcw, Trash2, UserPlus, Users } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Avatar, Button, Notice, TeamLogo } from '../../components/ui.tsx';
 import { uniqueName, type LibraryItem } from '../../engine/library.ts';
 import { useControl } from '../../hooks/ControlProvider.tsx';
 import { useAsyncAction } from '../../hooks/useTransport.ts';
 import { describeControlError } from '../../services/control/index.ts';
-import { compressAvatarFromBust, compressFutPhoto, compressLogo } from '../../services/media/photoCompressor.ts';
+import { compressAvatar, compressAvatarFromBust, compressFutPhoto, compressLogo } from '../../services/media/photoCompressor.ts';
 import { createId } from '../../services/transport/ids.ts';
 import { PhotoHelp } from './PhotoHelp.tsx';
 import { CommitInput } from './sections/RosterSection.tsx';
@@ -18,6 +18,17 @@ export const describeLibraryError = (err: unknown) => {
 function ItemRow({ item, onSave, onDelete, onError }: { item: LibraryItem; onSave: (i: LibraryItem) => void; onDelete: () => void; onError: (m: string) => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const isTeam = item.kind === 'TEAM';
+  const profileRef = useRef<HTMLInputElement>(null);
+
+  const change = async (next: () => Promise<Partial<LibraryItem>>) => {
+    try {
+      onSave({ ...item, ...(await next()) });
+    } catch (err) {
+      onError(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (profileRef.current) profileRef.current.value = '';
+    }
+  };
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
@@ -25,7 +36,7 @@ function ItemRow({ item, onSave, onDelete, onError }: { item: LibraryItem; onSav
       onSave(
         isTeam
           ? { ...item, logoDataUrl: await compressLogo(file) }
-          : { ...item, futPhotoDataUrl: await compressFutPhoto(file), avatarDataUrl: await compressAvatarFromBust(file) },
+          : { ...item, futPhotoDataUrl: await compressFutPhoto(file), ...(item.ownProfile ? {} : { avatarDataUrl: await compressAvatarFromBust(file) }) },
       );
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
@@ -35,7 +46,7 @@ function ItemRow({ item, onSave, onDelete, onError }: { item: LibraryItem; onSav
   };
 
   return (
-    <li className="surface-elevated flex items-center gap-2 p-2">
+    <li className="surface-elevated flex flex-wrap items-center gap-2 p-2">
       {isTeam ? <TeamLogo name={item.name} src={item.logoDataUrl ?? null} size={44} /> : <Avatar name={item.name} src={item.avatarDataUrl ?? null} size={44} />}
       <div className="min-w-0 flex-1 space-y-1">
         <CommitInput aria-label={`Name of ${item.name}`} value={item.name} maxLength={40} className="min-h-9!" onCommit={(name) => name.trim() && onSave({ ...item, name: name.trim() })} />
@@ -48,6 +59,39 @@ function ItemRow({ item, onSave, onDelete, onError }: { item: LibraryItem; onSav
       </Button>
       <Button size="sm" variant="ghost" icon={Trash2} aria-label={`Delete ${item.name} from the library`} onClick={() => window.confirm(`Delete ${item.name} from the library? Tournaments keep their copy.`) && onDelete()} />
       <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
+      {!isTeam && (
+        <div className="flex w-full flex-wrap justify-end gap-2">
+          <Button size="sm" variant="ghost" icon={Camera} title="A different picture for the round profile only" onClick={() => profileRef.current?.click()}>
+            {item.ownProfile ? 'Own profile picture' : 'Separate profile picture'}
+          </Button>
+          {item.ownProfile && (
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={RotateCcw}
+              title="Go back to the profile picture cut from the player photo"
+              onClick={() =>
+                void change(async () => ({
+                  ownProfile: false,
+                  avatarDataUrl: item.futPhotoDataUrl ? await compressAvatarFromBust(await (await fetch(item.futPhotoDataUrl)).blob()) : null,
+                }))
+              }
+            >
+              Cut from photo
+            </Button>
+          )}
+          <input
+            ref={profileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void change(async () => ({ ownProfile: true, avatarDataUrl: await compressAvatar(file) }));
+            }}
+          />
+        </div>
+      )}
     </li>
   );
 }

@@ -10,6 +10,8 @@ export interface LibraryItem {
   avatarDataUrl?: string | null;
   futPhotoDataUrl?: string | null;
   logoDataUrl?: string | null;
+  /** The profile picture was uploaded separately: a new player photo must not replace it. */
+  ownProfile?: boolean;
 }
 
 /** One team being put together in the wizard: library ids, '' = empty seat. */

@@ -51,7 +51,8 @@ export function CreateTournamentWizard({ onCreated, onCancel, hasLive }: { onCre
       const taken = library.filter((i) => i.kind === 'PLAYER').map((i) => i.name);
       const item: LibraryItem = {
         ...(samePerson ?? { id: createId('lib'), kind: 'PLAYER', name: uniqueName(playerName, taken) }),
-        ...(photo ? { futPhotoDataUrl: await compressFutPhoto(photo), avatarDataUrl: await compressAvatarFromBust(photo) } : {}),
+        ...(photo ? { futPhotoDataUrl: await compressFutPhoto(photo) } : {}),
+        ...(photo && !samePerson?.ownProfile ? { avatarDataUrl: await compressAvatarFromBust(photo) } : {}),
       };
       await api.saveLibrary(hostToken, [item]);
       setLibrary((all) => [...all.filter((i) => i.id !== item.id), item]);

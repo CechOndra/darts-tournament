@@ -25,7 +25,8 @@ export function PhotoHelp() {
                 <li>Head and shoulders, 1070 x 1000 px (ratio 1.07 : 1).</li>
                 <li>Face centred, eyes about 35 % from the top, shoulders to the side and bottom edges.</li>
                 <li>Best as a PNG with transparent background. A normal JPG works too and shows as a rectangle.</li>
-                <li>The round profile picture is cut from it automatically.</li>
+                <li>The round profile picture is cut from it automatically. For a different one use "Separate profile picture" in the library (square, 1024 x 1024 px).</li>
+                <li>File names do not matter.</li>
               </ul>
               {link('player-photo-template.png', 'Download player template')}
             </section>
