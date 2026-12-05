@@ -220,7 +220,7 @@ const rpc = {
   },
   listTournaments: () =>
     Object.entries(control.tournaments)
-      .map(([id, t]) => ({ id, name: t.name, archived: t.archived, isTest: !!load(id).envelope?.state?.meta?.isTest, createdAt: t.createdAt, updatedAt: t.updatedAt }))
+      .map(([id, t]) => ({ id, name: t.name, archived: t.archived, isTest: !!load(id).envelope?.state?.meta?.isTest, isMatch: load(id).envelope?.state?.meta?.kind === 'MATCH', ranked: !!load(id).envelope?.state?.meta?.ranked, createdAt: t.createdAt, updatedAt: t.updatedAt }))
       .sort((a, b) => b.updatedAt - a.updatedAt),
   getActiveTournamentId: () => control.activeId,
   // Same data any client gets by joining the tournament.

@@ -97,6 +97,7 @@ export function slotsToRoster(slots: TeamSlot[], library: LibraryItem[], text: R
       avatarDataUrls: players.map((p) => p?.avatarDataUrl ?? undefined),
       futPhotoDataUrls: players.map((p) => p?.futPhotoDataUrl ?? undefined),
       ownProfiles: players.map((p) => !!p?.ownProfile),
+      libraryIds: players.map((p) => p?.id ?? ''),
     };
   });
 }

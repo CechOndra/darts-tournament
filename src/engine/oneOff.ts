@@ -1,0 +1,69 @@
+/**
+ * One-off match: stored as a two-team, one-match tournament marked `meta.kind = 'MATCH'`,
+ * so the scorer, stage and guest screens run it unchanged.
+ */
+import { emptyCards, syncInstances } from './cardPool.ts';
+import { DEFAULT_CARDS, DEFAULT_RULES, DEFAULT_STRUCTURE } from './defaults.ts';
+import { slotsToRoster, type LibraryItem, type TeamSlot } from './library.ts';
+import { buildSchedule } from './schedule.ts';
+import { createEmptyState, type TournamentState } from './state.ts';
+import type { GameRules, MatchFormat, TournamentSetup } from './types.ts';
+
+export const isOneOff = (state: TournamentState | null | undefined): boolean => state?.meta?.kind === 'MATCH';
+
+/** Seeds mean nothing between two friends, so the default is a coin toss. */
+export const MATCH_RULES: GameRules = {
+  ...DEFAULT_RULES,
+  startingScore: 501,
+  firstThrowRule: 'VIRTUAL_COIN_TOSS',
+  // Bonus points only break ties in standings, which a single match does not have.
+  specialRules: { ...DEFAULT_RULES.specialRules, doubleCheckoutBonus: { enabled: false, points: 1 } },
+};
+
+export interface OneOffInput {
+  id: string;
+  createdAt: number;
+  /** Two sides of library player ids; every seat filled. */
+  sides: TeamSlot[];
+  library: LibraryItem[];
+  format: MatchFormat;
+  rules: GameRules;
+  ranked: boolean;
+}
+
+export function oneOffSetup({ id, createdAt, sides, library, format, rules, ranked }: OneOffInput): TournamentSetup {
+  const seats = sides.flatMap((s) => s.playerIds);
+  const known = new Set(library.filter((i) => i.kind === 'PLAYER').map((i) => i.id));
+  if (sides.length !== 2 || !seats.every((p) => known.has(p))) throw new Error('Pick a player for every seat.');
+  if (new Set(seats).size !== seats.length) throw new Error('A player can only sit in one seat.');
+  // The large card photo is left out: every match keeps its own copy of the pictures.
+  const roster = slotsToRoster(sides, library, []).map(({ futPhotoDataUrls: _large, ...row }) => ({ ...row, teamName: row.playerNames.join(' & ') }));
+  return {
+    id,
+    name: roster.map((r) => r.teamName).join(' vs '),
+    createdAt,
+    structure: { ...structuredClone(DEFAULT_STRUCTURE), teamCount: 2, playersPerTeam: sides[0]!.playerIds.length as 1 | 2 | 3, mode: 'GROUPS_ONLY', groupCount: 1, groupFormat: format },
+    rules,
+    table: { dutyRule: 'ADMIN_ALWAYS' },
+    cards: { ...structuredClone(DEFAULT_CARDS), mode: 'OFF' },
+    roster,
+    match: { ranked },
+  };
+}
+
+/** Same players and settings, no darts. */
+export function rematchState(state: TournamentState, id: string, createdAt: number): TournamentState {
+  if (!isOneOff(state)) throw new Error('Only a one-off match can be replayed.');
+  const { settings, teams, players } = state;
+  const matches = buildSchedule(settings.structure, teams);
+  return {
+    ...createEmptyState(),
+    meta: { ...state.meta!, id, createdAt },
+    settings,
+    teams,
+    players,
+    matches,
+    queue: matches.map((m) => m.id),
+    cards: syncInstances(emptyCards(), settings.cards),
+  };
+}

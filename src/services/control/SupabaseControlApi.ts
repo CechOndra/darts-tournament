@@ -9,6 +9,8 @@ interface TournamentListRow {
   name: string;
   archived: boolean;
   is_test: boolean | null;
+  kind: string | null;
+  ranked: boolean | null;
   created_at: string;
   updated_at: string;
 }
@@ -57,7 +59,7 @@ export class SupabaseControlApi implements ControlApi {
   async listTournaments(): Promise<TournamentSummary[]> {
     const { data, error } = await this.client
       .from('tournaments')
-      .select('id, name, archived, created_at, updated_at, is_test:state->meta->isTest')
+      .select('id, name, archived, created_at, updated_at, is_test:state->meta->isTest, kind:state->meta->kind, ranked:state->meta->ranked')
       .order('updated_at', { ascending: false });
     if (error) throw toControlError(error);
     return (data as TournamentListRow[]).map((r) => ({
@@ -65,6 +67,8 @@ export class SupabaseControlApi implements ControlApi {
       name: r.name,
       archived: r.archived,
       isTest: !!r.is_test,
+      isMatch: r.kind === 'MATCH',
+      ranked: !!r.ranked,
       createdAt: Date.parse(r.created_at),
       updatedAt: Date.parse(r.updated_at),
     }));

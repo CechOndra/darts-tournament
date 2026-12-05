@@ -6,6 +6,7 @@ import { SettingsDraft } from '../../../components/admin/SettingsDraft.tsx';
 import { mergeRules } from '../../../engine/reducer.ts';
 import { RoundFormatPicker, StructureForm } from '../../../components/admin/StructureForm.tsx';
 import { Button, Modal, Notice } from '../../../components/ui.tsx';
+import { isOneOff } from '../../../engine/oneOff.ts';
 import { hasStarted } from '../../../engine/selectors.ts';
 import type { TournamentState } from '../../../engine/state.ts';
 import { validateStructure } from '../../../engine/tournament.ts';
@@ -26,9 +27,11 @@ export function RulesSection({ state }: { state: TournamentState }) {
   const [draft, setDraft] = useState<StructureSettings | null>(null);
   const draftErrors = draft ? validateStructure(draft) : [];
   const started = hasStarted(state);
+  const oneOff = isOneOff(state);
 
   return (
     <div className="space-y-5">
+      {!oneOff && (
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm">
           <span className="font-semibold">{s.teamCount} teams</span> · {s.playersPerTeam === 1 ? 'singles' : s.playersPerTeam === 2 ? 'doubles' : 'triples'} ·{' '}
@@ -40,6 +43,7 @@ export function RulesSection({ state }: { state: TournamentState }) {
           Change teams / groups
         </Button>
       </div>
+      )}
 
       <SettingsDraft<RulesDraft>
         value={{ groupFormat: s.groupFormat, playoffFormats: s.playoff.formats, rules: state.settings.rules }}
@@ -67,7 +71,7 @@ export function RulesSection({ state }: { state: TournamentState }) {
                 onRoundFormat={(round, format) => set({ ...d, playoffFormats: { ...d.playoffFormats, [round]: format } })}
               />
             </div>
-            <RulesForm value={d.rules} onPatch={(patch) => set({ ...d, rules: mergeRules(d.rules, patch) })} />
+            <RulesForm noSeeds={oneOff} value={d.rules} onPatch={(patch) => set({ ...d, rules: mergeRules(d.rules, patch) })} />
           </>
         )}
       </SettingsDraft>

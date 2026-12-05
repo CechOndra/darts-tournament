@@ -6,6 +6,9 @@ export interface TournamentSummary {
   name: string;
   archived: boolean;
   isTest?: boolean;
+  /** One-off match (listed apart from tournaments). */
+  isMatch?: boolean;
+  ranked?: boolean;
   createdAt: number;
   updatedAt: number;
 }

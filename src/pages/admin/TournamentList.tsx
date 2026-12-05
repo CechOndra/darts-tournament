@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, FolderOpen, Plus, Radio, RefreshCw, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, FolderOpen, Plus, Radio, RefreshCw, Repeat, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Modal, Notice, TextInput, Toggle } from '../../components/ui.tsx';
 import { useControl } from '../../hooks/ControlProvider.tsx';
@@ -8,7 +8,20 @@ import { describeControlError, type TournamentSummary } from '../../services/con
 const fmt = (ms: number) =>
   Number.isFinite(ms) ? new Date(ms).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
 
-export function TournamentList({ selectedId, onOpen, onCreate }: { selectedId: string | null; onOpen: (id: string) => void; onCreate: () => void }) {
+export function TournamentList({
+  selectedId,
+  onOpen,
+  onCreate,
+  onRematch,
+}: {
+  selectedId: string | null;
+  onOpen: (id: string) => void;
+  onCreate: () => void;
+  /** Given = the list of one-off matches instead of tournaments. */
+  onRematch?: (id: string) => Promise<void>;
+}) {
+  const matches = !!onRematch;
+  const noun = matches ? 'match' : 'tournament';
   const { api, hostToken, activeTournamentId, refreshActive } = useControl();
   const [items, setItems] = useState<TournamentSummary[] | null>(null);
   const [showArchived, setShowArchived] = useState(false);
@@ -29,16 +42,16 @@ export function TournamentList({ selectedId, onOpen, onCreate }: { selectedId: s
     load();
   };
 
-  const visible = (items ?? []).filter((t) => showArchived || !t.archived || t.id === activeTournamentId);
+  const visible = (items ?? []).filter((t) => !!t.isMatch === matches && (showArchived || !t.archived || t.id === activeTournamentId));
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-lg tracking-wide uppercase">Tournaments</h2>
+        <h2 className="font-display text-lg tracking-wide uppercase">{matches ? 'Matches' : 'Tournaments'}</h2>
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" icon={RefreshCw} onClick={load} busy={busy} aria-label="Refresh list" />
           <Button size="sm" variant="primary" icon={Plus} onClick={onCreate}>
-            New Tournament
+            {matches ? 'New match' : 'New Tournament'}
           </Button>
         </div>
       </div>
@@ -46,7 +59,7 @@ export function TournamentList({ selectedId, onOpen, onCreate }: { selectedId: s
       <Toggle label="Show archived" checked={showArchived} onChange={setShowArchived} />
       {error && <Notice tone="danger">{error}</Notice>}
       {items && visible.length === 0 && (
-        <div className="surface p-6 text-center text-sm text-text-muted">No tournaments yet. Create your first one to get started.</div>
+        <div className="surface p-6 text-center text-sm text-text-muted">No {matches ? 'matches' : 'tournaments'} yet.</div>
       )}
 
       <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -57,12 +70,13 @@ export function TournamentList({ selectedId, onOpen, onCreate }: { selectedId: s
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="truncate font-display text-lg">{t.name}</p>
-                  <p className="truncate font-mono text-xs text-text-muted">{t.id}</p>
+                  {!matches && <p className="truncate font-mono text-xs text-text-muted">{t.id}</p>}
                   <p className="text-xs text-text-muted">Updated {fmt(t.updatedAt)}</p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   {live && <Badge tone="success">LIVE</Badge>}
                   {t.isTest && <Badge tone="gold">TEST</Badge>}
+                  {matches && <Badge tone={t.ranked ? 'gold' : undefined}>{t.ranked ? 'Ranked' : 'Fun'}</Badge>}
                   {t.archived && <Badge>Archived</Badge>}
                 </div>
               </div>
@@ -70,6 +84,11 @@ export function TournamentList({ selectedId, onOpen, onCreate }: { selectedId: s
                 <Button size="sm" variant="gold" icon={FolderOpen} onClick={() => onOpen(t.id)}>
                   Manage
                 </Button>
+                {onRematch && (
+                  <Button size="sm" icon={Repeat} busy={busy} onClick={() => act(() => onRematch(t.id))}>
+                    Rematch
+                  </Button>
+                )}
                 {live ? (
                   <Button size="sm" icon={Radio} onClick={() => act(() => api.setActiveTournament(hostToken!, null))}>
                     Stop Live
@@ -96,7 +115,7 @@ export function TournamentList({ selectedId, onOpen, onCreate }: { selectedId: s
 
       {confirmDelete && (
         <Modal
-          title="Delete tournament"
+          title={`Delete ${noun}`}
           onClose={() => setConfirmDelete(null)}
           footer={
             <>
@@ -104,7 +123,7 @@ export function TournamentList({ selectedId, onOpen, onCreate }: { selectedId: s
               <Button
                 variant="danger"
                 icon={Trash2}
-                disabled={typed.trim() !== confirmDelete.name}
+                disabled={!matches && typed.trim() !== confirmDelete.name}
                 busy={busy}
                 onClick={async () => {
                   await act(() => api.deleteTournament(hostToken!, confirmDelete.id));
@@ -121,7 +140,7 @@ export function TournamentList({ selectedId, onOpen, onCreate }: { selectedId: s
             This permanently deletes <strong>{confirmDelete.name}</strong> including all scores, rosters and photos. Archive it instead if
             you might want it back.
           </p>
-          <TextInput aria-label="Type the tournament name to confirm" placeholder={confirmDelete.name} value={typed} onChange={(e) => setTyped(e.target.value)} />
+          {!matches && <TextInput aria-label="Type the tournament name to confirm" placeholder={confirmDelete.name} value={typed} onChange={(e) => setTyped(e.target.value)} />}
         </Modal>
       )}
     </div>

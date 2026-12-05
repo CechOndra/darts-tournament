@@ -12,6 +12,8 @@ import { NoTournament } from '../components/NoTournament.tsx';
 import { FullscreenButton } from '../components/StatusIndicators.tsx';
 import type { MatchView } from '../engine/match.ts';
 import { dartLabel } from '../engine/scoring.ts';
+import { isOneOff } from '../engine/oneOff.ts';
+import { MatchOver } from '../components/match/MatchOver.tsx';
 import { matchLabel, playersOfTeam, teamName, upNextMatch } from '../engine/selectors.ts';
 import { allGroupStandings } from '../engine/standings.ts';
 import type { TournamentState } from '../engine/state.ts';
@@ -166,6 +168,7 @@ function UpNextStage({ state }: { state: TournamentState }) {
     return () => clearInterval(t);
   }, [hasResults]);
 
+  if (!match && isOneOff(state)) return <div className="m-auto"><MatchOver state={state} size="xl" /></div>;
   if (!match) return <p className="m-auto font-display text-6xl uppercase">All matches complete</p>;
   if (showTables) {
     return (
@@ -181,7 +184,7 @@ function UpNextStage({ state }: { state: TournamentState }) {
   }
   return (
     <div className="m-auto flex w-full max-w-[104rem] flex-col items-center gap-8">
-      <p className="font-display text-3xl tracking-[0.4em] text-text-muted uppercase">Next Match</p>
+      <p className="font-display text-3xl tracking-[0.4em] text-text-muted uppercase">{isOneOff(state) ? 'Coming up' : 'Next Match'}</p>
       <Matchup state={state} match={match} size="xl" />
       <div className="w-full max-w-4xl">
         <DutyBanner state={state} duty={duty} match={next} size="xl" showMatch={false} />

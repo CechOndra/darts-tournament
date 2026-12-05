@@ -4,7 +4,7 @@ import { Field, SegmentedControl, Select, TextInput, Toggle } from '../ui.tsx';
 import { CHECKOUT_LABEL, FIRST_THROW_LABEL, TIEBREAK_LABEL } from './labels.ts';
 
 /** Controlled editor for game rules; emits partial patches (works for wizard + live edits). */
-export function RulesForm({ value, onPatch }: { value: GameRules; onPatch: (patch: RulesPatch) => void }) {
+export function RulesForm({ value, onPatch, noSeeds }: { value: GameRules; onPatch: (patch: RulesPatch) => void; noSeeds?: boolean }) {
   const sr = value.specialRules;
   const num = (v: string, fallback: number) => {
     const n = Number(v);
@@ -36,7 +36,7 @@ export function RulesForm({ value, onPatch }: { value: GameRules; onPatch: (patc
         <Field label="Who throws first" hint="Alternates each leg in BO3+, re-applied on the deciding leg.">
           {(id) => (
             <Select id={id} value={value.firstThrowRule} onChange={(e) => onPatch({ firstThrowRule: e.target.value as FirstThrowRule })}>
-              {(Object.keys(FIRST_THROW_LABEL) as FirstThrowRule[]).map((m) => (
+              {(Object.keys(FIRST_THROW_LABEL) as FirstThrowRule[]).filter((m) => !noSeeds || m !== 'LOWER_SEED_FIRST').map((m) => (
                 <option key={m} value={m}>{FIRST_THROW_LABEL[m]}</option>
               ))}
             </Select>

@@ -1,13 +1,20 @@
 import { LayoutGrid, Lock, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { QrCode } from '../components/JoinQr.tsx';
 import { RouteHeader } from '../components/RouteHeader.tsx';
 import { ConnectionBadge } from '../components/StatusIndicators.tsx';
-import { Button, Notice } from '../components/ui.tsx';
+import { Button, Modal, Notice } from '../components/ui.tsx';
+import { rematchState } from '../engine/oneOff.ts';
+import { migrateState, type TournamentState } from '../engine/state.ts';
 import { useControl } from '../hooks/ControlProvider.tsx';
 import { TournamentScope } from '../hooks/TransportProvider.tsx';
 import { AdminWorkspace } from './admin/AdminWorkspace.tsx';
 import { CreateTournamentWizard } from './admin/CreateTournamentWizard.tsx';
 import { HostGate } from './admin/HostGate.tsx';
+import { MatchSetup } from './admin/MatchSetup.tsx';
+import { appUrl, openAppWindow } from '../services/links.ts';
+import { createId, getClientId } from '../services/transport/ids.ts';
+import { createLiveMatch, randomPin } from '../services/tournamentOps.ts';
 import { LibrarySection } from './admin/LibrarySection.tsx';
 import { TournamentList } from './admin/TournamentList.tsx';
 
@@ -25,10 +32,10 @@ export function AdminPage() {
   return hostToken ? <AdminConsole /> : <HostGate />;
 }
 
-type View = 'list' | 'create' | 'manage';
+type View = 'list' | 'create' | 'match' | 'manage';
 
 function AdminConsole() {
-  const { api, hostToken, setHostToken, activeTournamentId, env } = useControl();
+  const { api, hostToken, setHostToken, activeTournamentId, refreshActive, env } = useControl();
   const [selectedId, setSelectedIdState] = useState<string | null>(readSelected);
   const [view, setView] = useState<View>(() => (readSelected() ? 'manage' : 'list'));
 
@@ -59,6 +66,24 @@ function AdminConsole() {
     );
   }, [api, hostToken, setHostToken]);
 
+  // Scorer PIN of the match just started (the server only keeps its hash, so it is shown once).
+  const [started, setStarted] = useState<string | null>(null);
+  const openMatch = (id: string, pin: string) => {
+    void refreshActive();
+    setStarted(pin);
+    setSelectedId(id);
+    setView('manage');
+  };
+  const rematch = async (id: string) => {
+    if (!hostToken) return;
+    const previous = await api.getTournamentState(id);
+    if (!previous) return;
+    const next = rematchState(migrateState(previous as TournamentState), `match-${createId().slice(0, 8).toLowerCase()}`, Date.now());
+    const pin = randomPin();
+    await createLiveMatch(api, hostToken, next, pin, getClientId());
+    openMatch(next.meta!.id, pin);
+  };
+
   const lock = async () => {
     if (hostToken) await api.logout(hostToken).catch(() => undefined);
     setHostToken(null);
@@ -73,6 +98,21 @@ function AdminConsole() {
   if (view === 'manage' && selectedId) {
     return (
       <TournamentScope tournamentId={selectedId}>
+        {started && (
+          <Modal title="Match is live" onClose={() => setStarted(null)} footer={<Button variant="primary" onClick={() => setStarted(null)}>Done</Button>}>
+            <div className="flex flex-col items-center gap-3 text-center">
+              <p>
+                Scorer PIN: <strong className="font-mono text-3xl tracking-[0.3em] text-accent-gold">{started}</strong>
+              </p>
+              <QrCode url={appUrl('scorer')} size={180} label="QR code of the scorer screen" />
+              <p className="text-sm text-text-muted">Scan on the tablet or phone that will keep score, then enter the PIN.</p>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button onClick={() => openAppWindow('scorer')}>Open scorer here</Button>
+                <Button onClick={() => openAppWindow('stage')}>Open stage</Button>
+              </div>
+            </div>
+          </Modal>
+        )}
         <AdminWorkspace
           tournamentId={selectedId}
           onShowList={() => setView('list')}
@@ -91,7 +131,7 @@ function AdminConsole() {
       <RouteHeader
         icon={ShieldCheck}
         title="Admin Control"
-        subtitle={view === 'create' ? 'New tournament' : 'All tournaments'}
+        subtitle={view === 'create' ? 'New tournament' : view === 'match' ? 'New match' : 'Tournaments and matches'}
         actions={
           <>
             <ConnectionBadge />
@@ -118,11 +158,25 @@ function AdminConsole() {
               }}
             />
           </div>
+        ) : view === 'match' ? (
+          <div className="surface p-4 sm:p-6">
+            <h2 className="mb-4 font-display text-lg tracking-wide uppercase">New match</h2>
+            <MatchSetup onCancel={() => setView('list')} onStarted={openMatch} />
+          </div>
         ) : (
           <>
             <TournamentList
               selectedId={selectedId}
               onCreate={() => setView('create')}
+              onOpen={(id) => {
+                setSelectedId(id);
+                setView('manage');
+              }}
+            />
+            <TournamentList
+              selectedId={selectedId}
+              onCreate={() => setView('match')}
+              onRematch={rematch}
               onOpen={(id) => {
                 setSelectedId(id);
                 setView('manage');

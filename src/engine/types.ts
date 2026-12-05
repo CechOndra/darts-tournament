@@ -119,6 +119,8 @@ export interface Player {
   futPhotoDataUrl?: string;
   /** The profile picture was chosen by hand: a new player photo must not replace it. */
   ownProfile?: boolean;
+  /** Saved-player id: the permanent identity across matches and tournaments. */
+  libraryId?: string;
 }
 
 export interface DartThrow {
@@ -408,6 +410,7 @@ export interface RosterRow {
   nicknames?: string[];
   futPhotoDataUrls?: (string | undefined)[];
   ownProfiles?: boolean[];
+  libraryIds?: string[];
 }
 
 /** Everything the Admin enters in the setup wizard. */
@@ -421,6 +424,8 @@ export interface TournamentSetup {
   table?: Partial<TableSettings>;
   cards?: Partial<CardSettings>;
   roster: RosterRow[];
+  /** One-off match instead of a tournament. */
+  match?: { ranked: boolean };
   /** Create as a Test tournament (simulator controls on). */
   isTest?: boolean;
 }
