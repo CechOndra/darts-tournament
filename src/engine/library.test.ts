@@ -26,6 +26,13 @@ describe('library', () => {
     expect(saved.map((i) => i.name).sort()).toEqual(['Anna', 'Bulls']); // placeholders skipped
   });
 
+  it('carries the own-profile flag into the tournament and back', () => {
+    const own = lib.map((i) => (i.id === 'a' ? { ...i, ownProfile: true } : i));
+    const state = buildTournament({ id: 'y', name: 'y', createdAt: 0, rules: DEFAULT_RULES, structure: DEFAULT_STRUCTURE, roster: slotsToRoster([{ teamId: '', playerIds: ['a'] }], own, []) });
+    expect(Object.values(state.players).find((p) => p.name === 'Anna')!.ownProfile).toBe(true);
+    expect(libraryFromState(state, lib, () => 'n').find((i) => i.id === 'a')!.ownProfile).toBe(true);
+  });
+
   it('keeps two people with the same name apart', () => {
     expect(uniqueName('Anna', ['anna', 'Anna (2)'])).toBe('Anna (3)');
     const state = build();

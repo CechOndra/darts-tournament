@@ -30,7 +30,7 @@ export type EngineAction =
   | { type: 'SET_TEST_MODE'; value: boolean }
   | { type: 'SET_PLAYER_FUT_PHOTO'; playerId: string; futPhotoDataUrl: string | null }
   | { type: 'SET_PLAYER_NICKNAME'; playerId: string; nickname: string }
-  | { type: 'SET_PLAYER_AVATAR'; playerId: string; avatarDataUrl: string | null }
+  | { type: 'SET_PLAYER_AVATAR'; playerId: string; avatarDataUrl: string | null; own?: boolean }
   | { type: 'SET_TEAM_LOGO'; teamId: string; logoDataUrl: string | null }
   | { type: 'UPDATE_TABLE_SETTINGS'; patch: Partial<TableSettings> }
   | { type: 'APPLY_ROSTER_NAMES'; rows: RosterRow[] }

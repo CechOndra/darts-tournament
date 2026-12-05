@@ -117,6 +117,8 @@ export interface Player {
   nickname?: string;
   /** Photo for the FUT card (head and shoulders, ideally a cut-out). Missing = the profile picture is used. */
   futPhotoDataUrl?: string;
+  /** The profile picture was chosen by hand: a new player photo must not replace it. */
+  ownProfile?: boolean;
 }
 
 export interface DartThrow {
@@ -405,6 +407,7 @@ export interface RosterRow {
   avatarDataUrls?: (string | undefined)[];
   nicknames?: string[];
   futPhotoDataUrls?: (string | undefined)[];
+  ownProfiles?: boolean[];
 }
 
 /** Everything the Admin enters in the setup wizard. */

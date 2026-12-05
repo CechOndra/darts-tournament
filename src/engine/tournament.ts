@@ -68,6 +68,7 @@ export function buildRoster(
         name: pname || playerPlaceholderName(p),
         isPlaceholderName: !pname,
         avatarDataUrl: roster[i]?.avatarDataUrls?.[p] ?? prevPlayer?.avatarDataUrl ?? null,
+        ...(roster[i]?.ownProfiles?.[p] || prevPlayer?.ownProfile ? { ownProfile: true } : {}),
         ...(roster[i]?.nicknames?.[p] || prevPlayer?.nickname ? { nickname: roster[i]?.nicknames?.[p] || prevPlayer?.nickname } : {}),
         ...(roster[i]?.futPhotoDataUrls?.[p] || prevPlayer?.futPhotoDataUrl ? { futPhotoDataUrl: roster[i]?.futPhotoDataUrls?.[p] || prevPlayer?.futPhotoDataUrl } : {}),
       };

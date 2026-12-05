@@ -68,7 +68,7 @@ function PlayerRow({ player }: { player: Player }) {
     setError(null);
     try {
       const dataUrl = await compressAvatar(file);
-      await dispatch({ type: 'SET_PLAYER_AVATAR', playerId: player.id, avatarDataUrl: dataUrl }, { persist: 'immediate' });
+      await dispatch({ type: 'SET_PLAYER_AVATAR', playerId: player.id, avatarDataUrl: dataUrl, own: true }, { persist: 'immediate' });
       console.info(`[photo] ${player.id}: ${Math.round(dataUrlBytes(dataUrl) / 1024)} KB`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -84,9 +84,9 @@ function PlayerRow({ player }: { player: Player }) {
     setError(null);
     try {
       const futPhotoDataUrl = await compressFutPhoto(file);
-      await dispatch({ type: 'SET_PLAYER_FUT_PHOTO', playerId: player.id, futPhotoDataUrl });
-      // One photo is enough: the round profile picture is cut from it (the camera button overrides it).
-      await dispatch({ type: 'SET_PLAYER_AVATAR', playerId: player.id, avatarDataUrl: await compressAvatarFromBust(file) }, { persist: 'immediate' });
+      await dispatch({ type: 'SET_PLAYER_FUT_PHOTO', playerId: player.id, futPhotoDataUrl }, player.ownProfile ? { persist: 'immediate' } : undefined);
+      // One photo is enough: the round profile picture is cut from it (unless a profile picture was chosen by hand: camera or icon).
+      if (!player.ownProfile) await dispatch({ type: 'SET_PLAYER_AVATAR', playerId: player.id, avatarDataUrl: await compressAvatarFromBust(file) }, { persist: 'immediate' });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -126,7 +126,7 @@ function PlayerRow({ player }: { player: Player }) {
           onClick={() => futRef.current?.click()}
           className={`shrink-0 ${player.futPhotoDataUrl ? 'text-accent-gold' : ''}`}
         />
-        <IconPicker kind="player" label={`Pick an icon for ${player.name}`} onPick={(avatarDataUrl) => void dispatch({ type: 'SET_PLAYER_AVATAR', playerId: player.id, avatarDataUrl }, { persist: 'immediate' })} />
+        <IconPicker kind="player" label={`Pick an icon for ${player.name}`} onPick={(avatarDataUrl) => void dispatch({ type: 'SET_PLAYER_AVATAR', playerId: player.id, avatarDataUrl, own: true }, { persist: 'immediate' })} />
         {player.futPhotoDataUrl && (
           <Button
             size="sm"

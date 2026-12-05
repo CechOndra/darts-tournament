@@ -45,7 +45,11 @@ export function libraryFromState(state: TournamentState, existing: LibraryItem[]
     if (!t.isPlaceholderName) add('TEAM', t.name, { logoDataUrl: t.logoDataUrl });
   }
   for (const p of Object.values(state.players)) {
-    if (!p.isPlaceholderName) add('PLAYER', p.name, { nickname: p.nickname, avatarDataUrl: p.avatarDataUrl, futPhotoDataUrl: p.futPhotoDataUrl });
+    if (p.isPlaceholderName) continue;
+    add('PLAYER', p.name, { nickname: p.nickname, avatarDataUrl: p.avatarDataUrl, futPhotoDataUrl: p.futPhotoDataUrl });
+    // The flag travels with the picture it describes (false is meaningful, so not via the "filled only" merge).
+    const saveKey = [...out.keys()].at(-1)!;
+    if (p.avatarDataUrl) out.set(saveKey, { ...out.get(saveKey)!, ownProfile: !!p.ownProfile });
   }
   return [...out.values()];
 }
@@ -92,6 +96,7 @@ export function slotsToRoster(slots: TeamSlot[], library: LibraryItem[], text: R
       nicknames: players.map((p) => p?.nickname ?? ''),
       avatarDataUrls: players.map((p) => p?.avatarDataUrl ?? undefined),
       futPhotoDataUrls: players.map((p) => p?.futPhotoDataUrl ?? undefined),
+      ownProfiles: players.map((p) => !!p?.ownProfile),
     };
   });
 }

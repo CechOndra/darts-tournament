@@ -90,7 +90,9 @@ export function tournamentReducer(input: TournamentState, action: EngineAction):
     case 'SET_PLAYER_AVATAR': {
       const player = state.players[action.playerId];
       if (!player) return state;
-      return { ...state, players: { ...state.players, [player.id]: { ...player, avatarDataUrl: action.avatarDataUrl } } };
+      const { ownProfile: _old, ...rest } = player;
+      const next = { ...rest, avatarDataUrl: action.avatarDataUrl, ...(action.own ? { ownProfile: true } : {}) };
+      return { ...state, players: { ...state.players, [player.id]: next } };
     }
 
     case 'SET_TEAM_LOGO':
