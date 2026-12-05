@@ -13,6 +13,7 @@ import { useDispatch } from '../../../hooks/TransportProvider.tsx';
 import { useAsyncAction } from '../../../hooks/useTransport.ts';
 import { createId } from '../../../services/transport/ids.ts';
 import { describeLibraryError } from '../LibrarySection.tsx';
+import { PhotoHelp } from '../PhotoHelp.tsx';
 import { compressAvatar, compressAvatarFromBust, compressFutPhoto, compressLogo, dataUrlBytes } from '../../../services/media/photoCompressor.ts';
 import { randomIconUrls } from '../../../services/media/placeholders.ts';
 
@@ -289,6 +290,7 @@ export function RosterSection({ state }: { state: TournamentState }) {
         <Button size="sm" icon={Save} busy={library.busy} onClick={saveToLibrary}>
           Save roster to library
         </Button>
+        <PhotoHelp />
       </div>
       {saved && <Notice tone="success">{saved}</Notice>}
       {library.error && <Notice tone="danger">{library.error}</Notice>}

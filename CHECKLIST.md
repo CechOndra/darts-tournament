@@ -76,7 +76,7 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 - [ ] 3b.11 Custom background: try one dark and one light, check text, panels and the header buttons on scorer, stage and admin. No automatic contrast check exists, so dark-on-dark is possible with unlucky picks
 - [ ] 3b.12 Existing tournaments that never had a theme saved now switch to Pop; ones with a saved theme keep it. Confirm on a real tournament
 
-- [ ] 3.23 Player library: re-run `supabase/schema.sql`, then add a player with a photo under Admin > All tournaments > Player and team library, create a tournament with "Draw teams randomly", check the photos on the stage and a phone, and that the library is the same on the other computer
+- [ ] 3.24 "Photo guide" button (library, new tournament, Teams): download both templates on the live site, make one photo in Canva with them and check it on the FUT card
 
 ## 4. Older open items
 
@@ -89,3 +89,5 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 
 - [x] 4.1 Supabase `supabase/schema.sql` re-run for the Admin PIN (Dashboard > SQL Editor > New query > paste > Run), then try the PIN on the tablet
   - 2026-12-04: done, user has been logging in to admin with the PIN for a while.
+- [x] 3.23 Player library: re-run `supabase/schema.sql`, then add a player with a photo under Admin > All tournaments > Player and team library, create a tournament with "Draw teams randomly", check the photos on the stage and a phone, and that the library is the same on the other computer
+  - 2026-12-05: user reports it works.

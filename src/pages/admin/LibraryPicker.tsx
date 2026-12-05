@@ -2,6 +2,7 @@ import { Dices, IdCard, UserPlus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Modal, Notice, TextInput } from '../../components/ui.tsx';
 import { drawTeams, seatPlayer, type LibraryItem, type TeamSlot } from '../../engine/library.ts';
+import { PhotoHelp } from './PhotoHelp.tsx';
 
 const SELECT = 'min-h-11 w-full rounded-md border border-border-subtle bg-bg-primary px-2 text-sm';
 
@@ -85,6 +86,7 @@ export function LibraryPicker({
             <p>Is the new "{clash.name}" the same person, or someone else with the same name? Someone else is saved with a number after the name, which you can change in the library.</p>
           </Modal>
         )}
+        <PhotoHelp />
         <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
       </div>
       {players.length > 0 && (

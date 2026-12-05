@@ -7,6 +7,7 @@ import { useAsyncAction } from '../../hooks/useTransport.ts';
 import { describeControlError } from '../../services/control/index.ts';
 import { compressAvatarFromBust, compressFutPhoto, compressLogo } from '../../services/media/photoCompressor.ts';
 import { createId } from '../../services/transport/ids.ts';
+import { PhotoHelp } from './PhotoHelp.tsx';
 import { CommitInput } from './sections/RosterSection.tsx';
 
 export const describeLibraryError = (err: unknown) => {
@@ -42,7 +43,9 @@ function ItemRow({ item, onSave, onDelete, onError }: { item: LibraryItem; onSav
           <CommitInput aria-label={`Nickname of ${item.name}`} value={item.nickname ?? ''} placeholder="Nickname" maxLength={16} className="min-h-9! text-sm" onCommit={(nickname) => onSave({ ...item, nickname: nickname.trim() })} />
         )}
       </div>
-      <Button size="sm" icon={isTeam ? ImagePlus : IdCard} aria-label={`Upload ${isTeam ? 'logo' : 'player photo'} for ${item.name}`} title={isTeam ? 'Upload logo' : 'Upload player photo (head and shoulders)'} onClick={() => fileRef.current?.click()} />
+      <Button size="sm" icon={isTeam ? ImagePlus : IdCard} aria-label={`Upload ${isTeam ? 'logo' : 'player photo'} for ${item.name}`} title={isTeam ? 'Upload logo' : 'Upload player photo (head and shoulders)'} onClick={() => fileRef.current?.click()}>
+        {isTeam ? 'Logo' : 'Photo'}
+      </Button>
       <Button size="sm" variant="ghost" icon={Trash2} aria-label={`Delete ${item.name} from the library`} onClick={() => window.confirm(`Delete ${item.name} from the library? Tournaments keep their copy.`) && onDelete()} />
       <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
     </li>
@@ -79,6 +82,7 @@ export function LibrarySection() {
     <details className="surface p-4">
       <summary className="cursor-pointer font-display text-lg tracking-wide uppercase">Player and team library ({items.length})</summary>
       <div className="mt-3 space-y-4">
+        <PhotoHelp />
         {(error || fileError) && <Notice tone="danger">{error || fileError}</Notice>}
         {(['PLAYER', 'TEAM'] as const).map((kind) => (
           <div key={kind} className="space-y-2">
