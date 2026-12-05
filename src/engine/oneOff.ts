@@ -58,7 +58,7 @@ export function rematchState(state: TournamentState, id: string, createdAt: numb
   const matches = buildSchedule(settings.structure, teams);
   return {
     ...createEmptyState(),
-    meta: { ...state.meta!, id, createdAt },
+    meta: { ...state.meta!, id, createdAt, trashedAt: undefined },
     settings,
     teams,
     players,

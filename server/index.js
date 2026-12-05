@@ -220,7 +220,7 @@ const rpc = {
   },
   listTournaments: () =>
     Object.entries(control.tournaments)
-      .map(([id, t]) => ({ id, name: t.name, archived: t.archived, isTest: !!load(id).envelope?.state?.meta?.isTest, isMatch: load(id).envelope?.state?.meta?.kind === 'MATCH', ranked: !!load(id).envelope?.state?.meta?.ranked, createdAt: t.createdAt, updatedAt: t.updatedAt }))
+      .map(([id, t]) => ({ id, name: t.name, archived: t.archived, isTest: !!load(id).envelope?.state?.meta?.isTest, isMatch: load(id).envelope?.state?.meta?.kind === 'MATCH', ranked: !!load(id).envelope?.state?.meta?.ranked, trashedAt: load(id).envelope?.state?.meta?.trashedAt ?? undefined, createdAt: t.createdAt, updatedAt: t.updatedAt }))
       .sort((a, b) => b.updatedAt - a.updatedAt),
   getActiveTournamentId: () => control.activeId,
   // Same data any client gets by joining the tournament.
@@ -242,6 +242,20 @@ const rpc = {
     const record = load(tid);
     record.envelope = { tournamentId: tid, version: 1, updatedAt: now, originClientId: clientId ?? 'relay', state };
     record.throws = new Map();
+    schedulePersist(tid);
+    return true;
+  },
+  setMatchMeta: ({ token, id, patch }) => {
+    requireHost(token);
+    const tid = safeId(id);
+    if (!control.tournaments[tid]) fail('not_found');
+    const record = load(tid);
+    const envelope = record.envelope ?? fail('not_found');
+    const meta = { ...envelope.state.meta };
+    if (typeof patch?.ranked === 'boolean') meta.ranked = patch.ranked;
+    if (patch && 'trashedAt' in patch) meta.trashedAt = patch.trashedAt;
+    record.envelope = { ...envelope, state: { ...envelope.state, meta }, version: envelope.version + 1, updatedAt: Date.now() };
+    control.tournaments[tid].updatedAt = Date.now();
     schedulePersist(tid);
     return true;
   },

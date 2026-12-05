@@ -9,8 +9,14 @@ export interface TournamentSummary {
   /** One-off match (listed apart from tournaments). */
   isMatch?: boolean;
   ranked?: boolean;
+  trashedAt?: number;
   createdAt: number;
   updatedAt: number;
+}
+
+export interface MatchMetaPatch {
+  ranked?: boolean;
+  trashedAt?: number | null;
 }
 
 export interface SessionInfo {
@@ -47,6 +53,8 @@ export interface ControlApi {
   validateSession(token: string, tournamentId: string | null): Promise<SessionInfo>;
 
   listTournaments(): Promise<TournamentSummary[]>;
+  /** Host only: change a one-off match's ranked flag or move it into / out of the trash (null). */
+  setMatchMeta(token: string, id: string, patch: MatchMetaPatch): Promise<void>;
   /** Stored state of any tournament (read only), or null. */
   getTournamentState(id: string): Promise<unknown>;
   getActiveTournamentId(): Promise<string | null>;
