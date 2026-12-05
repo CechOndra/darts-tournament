@@ -5,6 +5,7 @@ import { ConnectionBadge, PingIndicator } from '../../components/StatusIndicator
 import { Badge, Button, Modal, Notice, Section, useMediaQuery } from '../../components/ui.tsx';
 import { SettingsDraft } from '../../components/admin/SettingsDraft.tsx';
 import { TableSettingsForm } from '../../components/admin/TableSettingsForm.tsx';
+import { isOneOff } from '../../engine/oneOff.ts';
 import { upNextMatch, describeSlot } from '../../engine/selectors.ts';
 import { useControl } from '../../hooks/ControlProvider.tsx';
 import { useDispatch, useTournamentState, useTransportContext } from '../../hooks/TransportProvider.tsx';
@@ -99,6 +100,9 @@ export function AdminWorkspace({
   }
 
   const next = upNextMatch(state);
+  // A one-off match has no schedule, standings, cards or awards.
+  const oneOff = isOneOff(state);
+  const tabs = oneOff ? TABS.filter((t) => t.id !== 'cards' && t.id !== 'awards') : TABS;
 
   return (
     <PlayerNamesScreen screen="admin">
@@ -106,7 +110,7 @@ export function AdminWorkspace({
       <RouteHeader
         icon={ShieldCheck}
         title={state.meta?.name ?? 'Tournament'}
-        subtitle={next ? `Up next: ${describeSlot(state, next.home)} vs ${describeSlot(state, next.away)}` : 'All matches played'}
+        subtitle={isOneOff(state) ? 'One-off match' : next ? `Up next: ${describeSlot(state, next.home)} vs ${describeSlot(state, next.away)}` : 'All matches played'}
         actions={
           <>
             {scorers > 1 && (
@@ -135,7 +139,7 @@ export function AdminWorkspace({
             <PingIndicator />
             <ConnectionBadge />
             <Button size="sm" icon={LayoutGrid} onClick={onShowList}>
-              <span className="hidden sm:inline">All tournaments</span>
+              <span className="hidden sm:inline">{oneOff ? 'All matches' : 'All tournaments'}</span>
             </Button>
             {lockButton}
           </>
@@ -147,8 +151,8 @@ export function AdminWorkspace({
         {!isLive && <Notice tone="info">Not live: stage, scorer and guest devices are showing {activeTournamentId ? 'another tournament' : 'nothing'}.</Notice>}
         {error && <Notice tone="danger">{error}</Notice>}
 
-        <nav aria-label="Admin sections" className="sticky top-0 z-30 -mx-4 grid grid-cols-6 gap-1 border-b border-border-subtle bg-bg-primary px-4 py-2 sm:flex">
-          {TABS.map(({ id, label, short, icon: Icon }) => (
+        <nav aria-label="Admin sections" className={`sticky top-0 z-30 -mx-4 grid ${oneOff ? 'grid-cols-4' : 'grid-cols-6'} gap-1 border-b border-border-subtle bg-bg-primary px-4 py-2 sm:flex`}>
+          {tabs.map(({ id, label, short, icon: Icon }) => (
             <button
               key={id}
               type="button"
@@ -184,16 +188,20 @@ export function AdminWorkspace({
                 badge={scorers > 1 ? <Badge tone="danger">{scorers} scorers</Badge> : undefined}>
                 <LiveOpsSection state={state} />
               </Section>
+              {!oneOff && (
               <Section id="section-test" title="Test Tournament" icon={FlaskConical} open={open.test} onToggle={() => toggle('test')} badge={state.meta?.isTest ? <Badge tone="gold">TEST</Badge> : undefined}>
                 <TestModeSection state={state} />
               </Section>
+              )}
               <Section id="section-adminpin" title="Admin PIN (tablet)" icon={Hash} open={open.adminpin} onToggle={() => toggle('adminpin')}>
                 <AdminPinCard />
               </Section>
             </div>
+            {!oneOff && (
             <Section id="section-schedule" title="Schedule Queue" icon={ListOrdered} open={open.schedule} onToggle={() => toggle('schedule')}>
               <ScheduleSection state={state} />
             </Section>
+            )}
           </div>
         )}
 
@@ -240,7 +248,7 @@ export function AdminWorkspace({
         )}
       </main>
 
-      {!desktop && (
+      {!desktop && !oneOff && (
         <nav
           aria-label="Quick actions"
           className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border-subtle bg-bg-surface"

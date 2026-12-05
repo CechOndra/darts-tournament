@@ -4,6 +4,7 @@ import { PlayerOrderTool } from '../../../components/match/PlayerOrderTool.tsx';
 import { Button, Modal } from '../../../components/ui.tsx';
 import { qualifiersPerGroup, StandingsTable } from '../../../components/match/StandingsTable.tsx';
 import { replayStoredMatch } from '../../../engine/match.ts';
+import { isOneOff } from '../../../engine/oneOff.ts';
 import { matchLabel, matchNumber, teamName } from '../../../engine/selectors.ts';
 import { allGroupStandings, matchTeams } from '../../../engine/standings.ts';
 import type { TournamentState } from '../../../engine/state.ts';
@@ -68,6 +69,7 @@ export function ResultsSection({ state }: { state: TournamentState }) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+      {!isOneOff(state) && (
       <div className="space-y-3">
         <h3 className="font-display text-sm tracking-widest text-text-muted uppercase">Standings</h3>
         {tables.length ? (
@@ -76,6 +78,7 @@ export function ResultsSection({ state }: { state: TournamentState }) {
           <p className="text-sm text-text-muted">No group stage in this format. The playoff bracket view arrives in Milestone 5.</p>
         )}
       </div>
+      )}
       <div className="space-y-3">
         <h3 className="font-display text-sm tracking-widest text-text-muted uppercase">Results ({completed.length})</h3>
         {completed.length ? (

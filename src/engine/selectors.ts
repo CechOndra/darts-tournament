@@ -51,6 +51,7 @@ export function describeSlot(state: TournamentState, slot: TeamSlot): string {
 }
 
 export function matchLabel(state: TournamentState, match: Match): string {
+  if (state.meta?.kind === 'MATCH') return 'Match';
   if (match.stage === 'PLAYOFF' && match.playoffRound) return PLAYOFF_ROUND_LABEL[match.playoffRound];
   const group = match.groupIndex !== null && state.settings.structure.groupCount > 1 ? `${groupLabel(match.groupIndex)} · ` : '';
   return `${group}Round ${match.groupRound ?? 1}`;

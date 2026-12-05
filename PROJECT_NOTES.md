@@ -138,3 +138,9 @@ Not wired yet: per-team walkout songs, multiple referee packs (GitHub Pages can'
 - Duration estimator (laptop only, not in the app): `npm run estimate -- --help`. `scripts/estimate-duration.ts` + `src/engine/durationModel.ts`; simulates tournaments for darts counts, then clock time over 1-3 dartboards (breaks, accidents, pace flags), prints median/5-95% finish times per board scenario. Needs Node 22.6+.
 - `CHECKLIST.md`: things only the owner can verify (audio, real timings, devices). Tick items only when the owner reports the result.
 - ffmpeg 9.1 is installed for the owner's Windows user (winget Gyan.FFmpeg, on the user PATH; new terminals only). Edit audio with it, e.g. fade: `ffmpeg -i in.mp3 -af afade=t=out:st=<start>:d=3 -c:a libmp3lame -b:a 128k out.mp3`.
+
+## One-off matches
+- Stored as a two-team, one-match tournament with `meta.kind = 'MATCH'` (`src/engine/oneOff.ts`). No SQL changes. `meta.ranked` and `Player.libraryId` are kept for the history / head-to-head step.
+- Each match copies the profile pictures (not the large card photos). Measured: a 501 BO3 1v1 state is about 48 KB plus 10-21 KB per picture. **Revisit (store pictures once) if Supabase storage fills up or pages get slow or laggy.**
+- History (Admin > Matches > History & stats): `src/engine/history.ts`, one-off matches and tournament games (tournament = ranked, test tournaments left out), normal and power never mixed. Tournaments can be unticked per device (`darts.history.excluded`). Players are joined across events only if picked from the library. Summaries are cached per device (`darts.history.v2`). Trash = `meta.trashedAt`, purged after 30 days when the admin opens the list; auto-trash of fun matches is off by default and per device. No SQL changes.
+- Planned next: power cards (pick / random / draft, off by default); practice; everyone-for-themselves; remote play. Every mode must work without the stage.

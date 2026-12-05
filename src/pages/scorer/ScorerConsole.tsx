@@ -18,6 +18,9 @@ import { Button, Modal, Notice } from '../../components/ui.tsx';
 import { restrictedPoints } from '../../engine/cardEffects.ts';
 import { CARD_BY_ID } from '../../engine/cardCatalog.ts';
 import { startableTeams } from '../../engine/matchReducer.ts';
+import { isOneOff } from '../../engine/oneOff.ts';
+import { MatchOver } from '../../components/match/MatchOver.tsx';
+import { DeviceSound } from './DeviceSound.tsx';
 import { dartLabel, dartPoints } from '../../engine/scoring.ts';
 import type { MatchView } from '../../engine/match.ts';
 import type { TournamentState } from '../../engine/state.ts';
@@ -64,6 +67,7 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
         subtitle={`${state.meta?.name ?? ''} · ${phase.replace('_', ' ')}`}
         actions={
           <>
+            <DeviceSound />
             <PingIndicator />
             <ConnectionBadge />
             {practiceAllowed && !inPractice && (
@@ -141,6 +145,14 @@ function UpNextPhase({ onPractice }: { onPractice: () => void }) {
   const teams = match ? startableTeams(state, match) : null;
   const canDefer = match ? state.queue.some((id) => id !== match.id && state.matches.find((m) => m.id === id)?.status === 'SCHEDULED') : false;
 
+  if (!match && isOneOff(state)) {
+    return (
+      <Panel className="col-span-2 items-center justify-center text-center">
+        <MatchOver state={state} />
+        <p className="text-text-muted">Start a rematch or a new match in Admin.</p>
+      </Panel>
+    );
+  }
   if (!match) {
     return (
       <Panel className="col-span-2 items-center justify-center text-center">
@@ -152,7 +164,7 @@ function UpNextPhase({ onPractice }: { onPractice: () => void }) {
   return (
     <>
       <Panel className="justify-center">
-        <h2 className="font-display text-sm tracking-widest text-text-muted uppercase">Next Match</h2>
+        <h2 className="font-display text-sm tracking-widest text-text-muted uppercase">{isOneOff(state) ? 'Match' : 'Next Match'}</h2>
         <Matchup state={state} match={match} />
         <DutyBanner state={state} duty={duty} match={next} showMatch={false} />
       </Panel>
@@ -200,6 +212,7 @@ function UpNextPhase({ onPractice }: { onPractice: () => void }) {
             The darts of the paused attempt are deleted and every Power Card played in it goes back to its team's hand.
           </AdminPinGate>
         )}
+        {!isOneOff(state) && (
         <Button
           size="lg"
           icon={SkipForward}
@@ -208,6 +221,7 @@ function UpNextPhase({ onPractice }: { onPractice: () => void }) {
         >
           Skip / Defer Match
         </Button>
+        )}
         <Button size="lg" icon={Dumbbell} onClick={onPractice}>
           Practice the Keypad (not counted)
         </Button>
@@ -361,7 +375,7 @@ function PostMatchPhase() {
       <Panel className="justify-center">
         <CardDrawPanel state={state} />
         <Button size="lg" variant="primary" icon={FastForward} className="min-h-24 text-2xl" disabled={!!state.cards.pendingDiscard} onClick={() => void dispatch({ type: 'CONTINUE_TO_NEXT' }, { persist: 'immediate' })}>
-          {END_MATCH_LABEL[state.settings.table.endMatchLabel ?? 'END_SCOREKEEPING_PASS']}
+          {isOneOff(state) ? 'Finish Match' : END_MATCH_LABEL[state.settings.table.endMatchLabel ?? 'END_SCOREKEEPING_PASS']}
         </Button>
         <Button size="lg" icon={RotateCcw} className="min-h-16 border-accent-warning/60 text-accent-warning" onClick={() => void undoDart(transport)}>
           Undo Last Dart (Reopen Match)

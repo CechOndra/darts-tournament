@@ -7,7 +7,7 @@ const DUTY_WHY = { LOSER: 'lost the last game', WINNER: 'won the last game', ON_
 
 /** Who keeps score, plus the next game unless the screen already shows it. */
 export function DutyBanner({ state, duty, match, size = 'md', showMatch = true }: { state: TournamentState; duty: ScorerDuty | null; match: Match | null; size?: 'md' | 'xl'; showMatch?: boolean }) {
-  if (!duty) return null;
+  if (!duty || state.meta?.kind === 'MATCH') return null;
   const xl = size === 'xl';
   const who = duty.kind === 'ADMIN' ? 'Admin (Host)' : teamName(state, duty.teamId);
   const why = duty.kind === 'TEAM' && state.settings.table.showDutyReason ? DUTY_WHY[duty.reason] : '';

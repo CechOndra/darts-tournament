@@ -44,7 +44,7 @@ export function LegStartPanel({ state, view, compact = false }: { state: Tournam
         <p className="font-display text-lg tracking-wide uppercase">{prompt.title}</p>
         {setup.decision === 'VIRTUAL_COIN_TOSS' ? (
           <Button size="lg" variant="gold" icon={Coins} className="w-full" onClick={() => void runCoinToss(transport, legIndex)}>
-            Flip Coin on Stage
+            Flip Coin
           </Button>
         ) : (
           <div className="grid grid-cols-2 gap-2">

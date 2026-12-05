@@ -23,6 +23,8 @@ import { CROWD_SOUNDS, GLOBAL_COOLDOWN_MS, PHONE_COOLDOWN_MS, soundboardLock, ty
 import { allGroupStandings, matchTeams } from '../engine/standings.ts';
 import type { TournamentState } from '../engine/state.ts';
 import type { Match, ScheduledBreak } from '../engine/types.ts';
+import { isOneOff } from '../engine/oneOff.ts';
+import { MatchOver } from '../components/match/MatchOver.tsx';
 import { useLiveTournamentId } from '../hooks/ControlProvider.tsx';
 import { TournamentScope, useTournamentState, useTransportContext } from '../hooks/TransportProvider.tsx';
 import { useRarityOf } from '../hooks/useCardLook.ts';
@@ -447,7 +449,8 @@ function GuestView() {
   const state = useTournamentState();
   const [tabSel, setTab] = useState<Tab>('live');
   const soundboardOn = state?.settings.visibility.soundboardFeature !== false;
-  const tabs = soundboardOn ? TABS : TABS.filter((t) => t.id !== 'sound');
+  const oneOff = isOneOff(state);
+  const tabs = TABS.filter((t) => (t.id !== 'sound' || soundboardOn) && (!oneOff || t.id === 'live' || t.id === 'sound'));
   const tab: Tab = !soundboardOn && tabSel === 'sound' ? 'live' : tabSel;
   const active = tabs.find((t) => t.id === tab) ?? tabs[0]!;
   const view = useMatchView(state);
@@ -496,6 +499,8 @@ function GuestView() {
                 <Matchup state={state} match={view.match} />
               ) : next ? (
                 <Matchup state={state} match={next} />
+              ) : isOneOff(state) ? (
+                <MatchOver state={state} />
               ) : (
                 <p className="text-center text-text-muted">All matches complete.</p>
               )}

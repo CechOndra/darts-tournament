@@ -2,13 +2,16 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { LibraryItem } from '../../engine/library.ts';
 import { getSupabaseClient } from '../supabase/client.ts';
 import type { Unsubscribe } from '../transport/types.ts';
-import { ControlError, toControlError, type ControlApi, type CreateTournamentInput, type SessionInfo, type TournamentSummary } from './types.ts';
+import { ControlError, toControlError, type ControlApi, type MatchMetaPatch, type CreateTournamentInput, type SessionInfo, type TournamentSummary } from './types.ts';
 
 interface TournamentListRow {
   id: string;
   name: string;
   archived: boolean;
   is_test: boolean | null;
+  kind: string | null;
+  trashed_at: number | null;
+  ranked: boolean | null;
   created_at: string;
   updated_at: string;
 }
@@ -57,7 +60,7 @@ export class SupabaseControlApi implements ControlApi {
   async listTournaments(): Promise<TournamentSummary[]> {
     const { data, error } = await this.client
       .from('tournaments')
-      .select('id, name, archived, created_at, updated_at, is_test:state->meta->isTest')
+      .select('id, name, archived, created_at, updated_at, is_test:state->meta->isTest, kind:state->meta->kind, ranked:state->meta->ranked, trashed_at:state->meta->trashedAt')
       .order('updated_at', { ascending: false });
     if (error) throw toControlError(error);
     return (data as TournamentListRow[]).map((r) => ({
@@ -65,6 +68,9 @@ export class SupabaseControlApi implements ControlApi {
       name: r.name,
       archived: r.archived,
       isTest: !!r.is_test,
+      isMatch: r.kind === 'MATCH',
+      ranked: !!r.ranked,
+      trashedAt: r.trashed_at ?? undefined,
       createdAt: Date.parse(r.created_at),
       updatedAt: Date.parse(r.updated_at),
     }));
@@ -106,6 +112,22 @@ export class SupabaseControlApi implements ControlApi {
       p_client_id: input.clientId,
     });
   }
+  // Stored inside the match itself and saved like any other change, so no database update is needed.
+  async setMatchMeta(token: string, id: string, patch: MatchMetaPatch) {
+    const { data, error } = await this.client.from('tournaments').select('state, version').eq('id', id).single();
+    if (error) throw toControlError(error);
+    const state = data.state as { meta: object };
+    const saved = await this.rpc<{ ok: boolean; reason?: string }>('save_tournament_state', {
+      p_token: token,
+      p_id: id,
+      p_state: { ...state, meta: { ...state.meta, ...patch } },
+      p_version: Number(data.version) + 1,
+      p_updated_at_ms: Date.now(),
+      p_client_id: 'admin-list',
+    });
+    if (!saved.ok) throw new Error(saved.reason === 'unauthorized' ? 'unauthorized' : 'The match changed meanwhile. Try again.');
+  }
+
   async updateTournamentMeta(token: string, id: string, patch: { name?: string; archived?: boolean }) {
     await this.rpc('update_tournament_meta', {
       p_token: token,

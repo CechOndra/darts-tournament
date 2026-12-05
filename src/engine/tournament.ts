@@ -13,11 +13,11 @@ export const teamPlaceholderName = (index: number) =>
 export const playerPlaceholderName = (slot: number) => `Player ${slot + 1}`;
 
 /** Validation messages for a structure (empty array = valid). */
-export function validateStructure(s: StructureSettings): string[] {
+export function validateStructure(s: StructureSettings, minTeams: number = LIMITS.teamCount.min): string[] {
   const errors: string[] = [];
   const { teamCount, groupCount, mode } = s;
-  if (teamCount < LIMITS.teamCount.min || teamCount > LIMITS.teamCount.max) {
-    errors.push(`Team count must be between ${LIMITS.teamCount.min} and ${LIMITS.teamCount.max}.`);
+  if (teamCount < minTeams || teamCount > LIMITS.teamCount.max) {
+    errors.push(`Team count must be between ${minTeams} and ${LIMITS.teamCount.max}.`);
   }
   if (!LIMITS.playersPerTeam.includes(s.playersPerTeam)) errors.push('Players per team must be 1, 2 or 3.');
   if (mode !== 'PLAYOFFS_ONLY') {
@@ -72,6 +72,8 @@ export function buildRoster(
         ...(roster[i]?.nicknames?.[p] || prevPlayer?.nickname ? { nickname: roster[i]?.nicknames?.[p] || prevPlayer?.nickname } : {}),
         ...(roster[i]?.futPhotoDataUrls?.[p] || prevPlayer?.futPhotoDataUrl ? { futPhotoDataUrl: roster[i]?.futPhotoDataUrls?.[p] || prevPlayer?.futPhotoDataUrl } : {}),
       };
+      const libraryId = roster[i]?.libraryIds?.[p] || prevPlayer?.libraryId;
+      if (libraryId) players[pid].libraryId = libraryId;
       playerIds.push(pid);
     }
     teams.push({
@@ -88,7 +90,8 @@ export function buildRoster(
 
 /** Pure: setup wizard input -> fresh tournament state. */
 export function buildTournament(setup: TournamentSetup): TournamentState {
-  const errors = validateStructure(setup.structure);
+  // A one-off match is the only thing allowed to have two teams.
+  const errors = validateStructure(setup.structure, setup.match ? 2 : undefined);
   if (errors.length) throw new Error(errors.join(' '));
   const base = createEmptyState();
   const settings = createDefaultSettings();
@@ -111,7 +114,7 @@ export function buildTournament(setup: TournamentSetup): TournamentState {
   return {
     ...base,
     cards,
-    meta: { id: setup.id, name: setup.name.trim() || 'Tournament', createdAt: setup.createdAt, ...(setup.isTest ? { isTest: true } : {}) },
+    meta: { id: setup.id, name: setup.name.trim() || 'Tournament', createdAt: setup.createdAt, ...(setup.isTest ? { isTest: true } : {}), ...(setup.match ? { kind: 'MATCH' as const, ranked: setup.match.ranked } : {}) },
     settings,
     teams,
     players,

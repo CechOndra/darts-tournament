@@ -24,6 +24,19 @@ export async function createTournamentFromSetup(
   return state;
 }
 
+export const randomPin = () => {
+  const n = new Uint32Array(1);
+  crypto.getRandomValues(n);
+  return String(n[0]! % 10000).padStart(4, '0');
+};
+
+/** Save a one-off match and put it on every screen. */
+export async function createLiveMatch(api: ControlApi, hostToken: string, state: TournamentState, scorerPin: string, clientId: string): Promise<void> {
+  const { id, name } = state.meta!;
+  await api.createTournament(hostToken, { id, name, scorerPin, state, clientId });
+  await api.setActiveTournament(hostToken, id);
+}
+
 /**
  * Rotate the Scorer PIN and kick every scorer: the server revokes sessions, the
  * snapshot's public pinVersion is bumped (persisted immediately) and a lock event

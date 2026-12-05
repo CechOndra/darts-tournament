@@ -18,15 +18,9 @@ import { describeControlError } from '../../services/control/index.ts';
 import { compressAvatarFromBust, compressFutPhoto } from '../../services/media/photoCompressor.ts';
 import { createId, getClientId } from '../../services/transport/ids.ts';
 import { randomIconUrls } from '../../services/media/placeholders.ts';
-import { createTournamentFromSetup } from '../../services/tournamentOps.ts';
+import { createTournamentFromSetup, randomPin } from '../../services/tournamentOps.ts';
 import { LibraryPicker } from './LibraryPicker.tsx';
 import { describeLibraryError } from './LibrarySection.tsx';
-
-const randomPin = () => {
-  const n = new Uint32Array(1);
-  crypto.getRandomValues(n);
-  return String(n[0]! % 10000).padStart(4, '0');
-};
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 

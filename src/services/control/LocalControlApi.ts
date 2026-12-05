@@ -2,7 +2,7 @@ import type { LibraryItem } from '../../engine/library.ts';
 import { io, type Socket } from 'socket.io-client';
 import { SOCKET_EVENTS } from '../transport/protocol.ts';
 import type { Unsubscribe } from '../transport/types.ts';
-import { ControlError, type ControlApi, type CreateTournamentInput, type SessionInfo, type TournamentSummary } from './types.ts';
+import { ControlError, type ControlApi, type MatchMetaPatch, type CreateTournamentInput, type SessionInfo, type TournamentSummary } from './types.ts';
 
 type RpcAck<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -72,6 +72,9 @@ export class LocalControlApi implements ControlApi {
   }
   async createTournament(token: string, input: CreateTournamentInput) {
     await this.rpc('createTournament', { token, ...input });
+  }
+  async setMatchMeta(token: string, id: string, patch: MatchMetaPatch) {
+    await this.rpc('setMatchMeta', { token, id, patch });
   }
   async updateTournamentMeta(token: string, id: string, patch: { name?: string; archived?: boolean }) {
     await this.rpc('updateTournamentMeta', { token, id, ...patch });

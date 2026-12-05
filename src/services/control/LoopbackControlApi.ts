@@ -1,7 +1,7 @@
 import type { LibraryItem } from '../../engine/library.ts';
 import { createId } from '../transport/ids.ts';
 import type { StateEnvelope, Unsubscribe } from '../transport/types.ts';
-import { ControlError, type ControlApi, type CreateTournamentInput, type SessionInfo, type TournamentSummary } from './types.ts';
+import { ControlError, type ControlApi, type MatchMetaPatch, type CreateTournamentInput, type SessionInfo, type TournamentSummary } from './types.ts';
 
 /**
  * Same-browser development backend (no Supabase configured). Mirrors the SQL RPC
@@ -160,8 +160,10 @@ export class LoopbackControlApi implements ControlApi {
     return Object.entries(read().tournaments)
       .map(([id, t]) => {
         const raw = globalThis.localStorage?.getItem(loopbackStateKey(id));
-        const state = raw ? (JSON.parse(raw) as StateEnvelope<{ meta?: { isTest?: boolean } }>).state : null;
-        return { id, name: t.name, archived: t.archived, isTest: !!state?.meta?.isTest, createdAt: t.createdAt, updatedAt: t.updatedAt };
+        const saved = raw ? (JSON.parse(raw) as StateEnvelope<{ meta?: { isTest?: boolean; kind?: string; ranked?: boolean; trashedAt?: number } }>) : null;
+        const meta = saved?.state?.meta;
+        const updatedAt = Math.max(t.updatedAt, saved?.updatedAt ?? 0);
+        return { id, name: t.name, archived: t.archived, isTest: !!meta?.isTest, isMatch: meta?.kind === 'MATCH', ranked: !!meta?.ranked, trashedAt: meta?.trashedAt ?? undefined, createdAt: t.createdAt, updatedAt };
       })
       .sort((a, b) => b.updatedAt - a.updatedAt);
   }
@@ -207,6 +209,15 @@ export class LoopbackControlApi implements ControlApi {
       /* ignore */
     }
     write(reg);
+  }
+
+  async setMatchMeta(token: string, id: string, patch: MatchMetaPatch) {
+    this.requireHost(read(), token);
+    const raw = globalThis.localStorage?.getItem(loopbackStateKey(id));
+    if (!raw) throw new ControlError('not_found');
+    const envelope = JSON.parse(raw) as StateEnvelope<{ meta: object }>;
+    const state = { ...envelope.state, meta: { ...envelope.state.meta, ...patch } };
+    globalThis.localStorage?.setItem(loopbackStateKey(id), JSON.stringify({ ...envelope, state, version: envelope.version + 1, updatedAt: Date.now() }));
   }
 
   async updateTournamentMeta(token: string, id: string, patch: { name?: string; archived?: boolean }) {
