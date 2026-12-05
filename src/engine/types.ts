@@ -95,6 +95,8 @@ export interface CardsState {
   pendingDiscard: { teamId: string; drawnInstanceId: string } | null;
   nextInstanceSeq: number;
   handsExpired: boolean;
+  /** Teams that have picked or drafted their hand. */
+  chosen?: string[];
 }
 
 export interface Team {
@@ -338,7 +340,17 @@ export interface CardStyle {
   stageSmoke?: boolean;
 }
 
+/** How the two sides of a one-off match get their cards. */
+export type HandSetup = { hidden: boolean } & (
+  | { method: 'RANDOM'; count: number }
+  | { method: 'DRAFT'; offer: number; keep: number }
+  | { method: 'PICK'; energy: number }
+  | { method: 'PICK'; perRarity: Record<import('./cardCatalog.ts').CardRarity, number> }
+);
+
 export interface CardSettings {
+  /** One-off matches only. Missing = tournament dealing rules. */
+  hand?: HandSetup;
   /** Visual only: card look, and an optional picture per power (data URL). */
   style?: CardStyle | null;
   images?: Partial<Record<CardTypeId, string>>;

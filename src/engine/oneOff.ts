@@ -2,12 +2,13 @@
  * One-off match: stored as a two-team, one-match tournament marked `meta.kind = 'MATCH'`,
  * so the scorer, stage and guest screens run it unchanged.
  */
-import { emptyCards, syncInstances } from './cardPool.ts';
-import { DEFAULT_CARDS, DEFAULT_RULES, DEFAULT_STRUCTURE } from './defaults.ts';
+import { dealStartingHands, emptyCards, hashString, syncInstances } from './cardPool.ts';
+import { matchCardSettings } from './hands.ts';
+import { DEFAULT_RULES, DEFAULT_STRUCTURE } from './defaults.ts';
 import { slotsToRoster, type LibraryItem, type TeamSlot } from './library.ts';
 import { buildSchedule } from './schedule.ts';
 import { createEmptyState, type TournamentState } from './state.ts';
-import type { GameRules, MatchFormat, TournamentSetup } from './types.ts';
+import type { GameRules, HandSetup, MatchFormat, TournamentSetup } from './types.ts';
 
 export const isOneOff = (state: TournamentState | null | undefined): boolean => state?.meta?.kind === 'MATCH';
 
@@ -29,9 +30,11 @@ export interface OneOffInput {
   format: MatchFormat;
   rules: GameRules;
   ranked: boolean;
+  /** Missing = no Power Cards. */
+  hand?: HandSetup;
 }
 
-export function oneOffSetup({ id, createdAt, sides, library, format, rules, ranked }: OneOffInput): TournamentSetup {
+export function oneOffSetup({ id, createdAt, sides, library, format, rules, ranked, hand }: OneOffInput): TournamentSetup {
   const seats = sides.flatMap((s) => s.playerIds);
   const known = new Set(library.filter((i) => i.kind === 'PLAYER').map((i) => i.id));
   if (sides.length !== 2 || !seats.every((p) => known.has(p))) throw new Error('Pick a player for every seat.');
@@ -45,7 +48,7 @@ export function oneOffSetup({ id, createdAt, sides, library, format, rules, rank
     structure: { ...structuredClone(DEFAULT_STRUCTURE), teamCount: 2, playersPerTeam: sides[0]!.playerIds.length as 1 | 2 | 3, mode: 'GROUPS_ONLY', groupCount: 1, groupFormat: format },
     rules,
     table: { dutyRule: 'ADMIN_ALWAYS' },
-    cards: { ...structuredClone(DEFAULT_CARDS), mode: 'OFF' },
+    cards: matchCardSettings(hand, sides[0]!.playerIds.length),
     roster,
     match: { ranked },
   };
@@ -64,6 +67,6 @@ export function rematchState(state: TournamentState, id: string, createdAt: numb
     players,
     matches,
     queue: matches.map((m) => m.id),
-    cards: syncInstances(emptyCards(), settings.cards),
+    cards: dealStartingHands(syncInstances(emptyCards(), settings.cards), teams.map((t) => t.id), settings.cards.hand?.method === 'RANDOM' ? settings.cards.startingHandSize : 0, hashString(id)),
   };
 }
