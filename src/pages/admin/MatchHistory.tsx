@@ -17,13 +17,22 @@ const STATS: { label: string; value: (t: PlayerTotals) => string | number }[] = 
   { label: 'Best checkout', value: (t) => t.highestCheckout || '-' },
 ];
 
+const EXCLUDED_KEY = 'darts.history.excluded';
+const readExcluded = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(EXCLUDED_KEY) ?? '[]') as string[];
+  } catch {
+    return [];
+  }
+};
+
 const date = (ms: number) => new Date(ms).toLocaleDateString([], { dateStyle: 'medium' });
 
-/** Statistics over the finished one-off matches that are not in the trash. */
+/** Statistics over finished tournament games and one-off matches that are not in the trash. */
 export function MatchHistory() {
   const { api } = useControl();
   const [records, setRecords] = useState<MatchRecord[] | null>(null);
-  const [filter, setFilter] = useState<HistoryFilter>({ days: 0, type: 'RANKED', power: false });
+  const [filter, setFilter] = useState<HistoryFilter>(() => ({ days: 0, type: 'RANKED', power: false, source: 'ALL', excluded: readExcluded() }));
   const [pair, setPair] = useState<[string, string]>(['', '']);
   const { error, run } = useAsyncAction();
 
@@ -34,6 +43,12 @@ export function MatchHistory() {
   if (error) return <Notice tone="danger">{error}</Notice>;
   if (!records) return <p className="text-sm text-text-muted">Loading matches...</p>;
 
+  const tournaments = [...new Map(records.flatMap((r) => (r.tournament ? [[r.tournament.id, r.tournament.name] as const] : [])))];
+  const toggleTournament = (id: string, counted: boolean) => {
+    const excluded = (filter.excluded ?? []).filter((x) => x !== id).concat(counted ? [] : [id]);
+    localStorage.setItem(EXCLUDED_KEY, JSON.stringify(excluded));
+    setFilter({ ...filter, excluded });
+  };
   const shown = filterRecords(records, filter, Date.now());
   const totals = playerTotals(shown);
   const known = (id: string) => (totals.some((t) => t.id === id) ? id : '');
@@ -49,7 +64,21 @@ export function MatchHistory() {
         <SegmentedControl ariaLabel="Period" value={filter.days} options={[{ value: 0, label: 'All time' }, { value: 90, label: '3 months' }, { value: 30, label: '30 days' }]} onChange={(days) => setFilter({ ...filter, days })} />
         <SegmentedControl ariaLabel="Match type" value={filter.type} options={[{ value: 'RANKED', label: 'Ranked' }, { value: 'FUN', label: 'Fun' }, { value: 'ALL', label: 'Both' }]} onChange={(type) => setFilter({ ...filter, type })} />
         <SegmentedControl ariaLabel="Game" value={filter.power ? 'POWER' : 'NORMAL'} options={[{ value: 'NORMAL', label: 'Normal' }, { value: 'POWER', label: 'Power cards' }]} onChange={(v) => setFilter({ ...filter, power: v === 'POWER' })} />
+        <SegmentedControl ariaLabel="Source" value={filter.source ?? 'ALL'} options={[{ value: 'ALL', label: 'Everything' }, { value: 'MATCHES', label: 'Matches' }, { value: 'TOURNAMENTS', label: 'Tournaments' }]} onChange={(source) => setFilter({ ...filter, source })} />
       </div>
+
+      {filter.source !== 'MATCHES' && tournaments.length > 0 && (
+        <fieldset className="surface flex flex-wrap gap-x-5 gap-y-2 p-3 text-sm">
+          <legend className="sr-only">Tournaments counted</legend>
+          <span className="text-text-muted">Tournaments counted:</span>
+          {tournaments.map(([id, name]) => (
+            <label key={id} className="flex cursor-pointer items-center gap-2">
+              <input type="checkbox" checked={!filter.excluded?.includes(id)} onChange={(e) => toggleTournament(id, e.target.checked)} />
+              {name}
+            </label>
+          ))}
+        </fieldset>
+      )}
 
       {!shown.length ? (
         <Notice tone="info">No finished matches for this choice yet.</Notice>
@@ -111,7 +140,7 @@ export function MatchHistory() {
                 <li key={r.id} className="surface flex flex-wrap items-center gap-x-3 p-3 text-sm">
                   <span className="min-w-0 flex-1 truncate">{r.name}</span>
                   <span className="font-mono font-bold">{r.legs[0]} - {r.legs[1]}</span>
-                  <span className="text-xs text-text-muted">{date(r.at)} · {r.startingScore} · {r.ranked ? 'Ranked' : 'Fun'}</span>
+                  <span className="text-xs text-text-muted">{r.tournament ? `${r.tournament.name} · ` : ''}{date(r.at)} · {r.startingScore} · {r.ranked ? 'Ranked' : 'Fun'}</span>
                 </li>
               ))}
             </ul>

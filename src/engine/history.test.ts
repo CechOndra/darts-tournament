@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterRecords, headToHead, playerTotals, summarizeMatch, trashPlan, type MatchRecord } from './history.ts';
+import { filterRecords, headToHead, playerTotals, summarize, trashPlan, type MatchRecord } from './history.ts';
 import { MATCH_RULES, oneOffSetup } from './oneOff.ts';
 import { simulateMatches } from './simulate.ts';
 import { buildTournament } from './tournament.ts';
@@ -15,14 +15,32 @@ const fresh = () => {
 
 describe('match history', () => {
   it('summarizes only finished matches, by library player', () => {
-    expect(summarizeMatch(fresh())).toBeNull();
-    const r = summarizeMatch(simulateMatches(fresh(), 1))!;
+    expect(summarize(fresh())).toEqual([]);
+    const r = summarize(simulateMatches(fresh(), 1))[0]!;
     expect(r.players.map((p) => p.id)).toEqual(['a', 'b']);
     expect(Math.max(...r.legs)).toBe(2);
     expect(r.legs[r.winner]).toBe(2);
     // Whoever won two 501 legs scored at least 1002 points.
     expect(r.players[r.winner]!.points).toBeGreaterThanOrEqual(1002);
     expect(r).toMatchObject({ ranked: true, power: false, startingScore: 501 });
+  });
+
+  it('counts tournament games as ranked, but never test tournaments', () => {
+    const setup = oneOffSetup({ id: 't', createdAt: 1000, sides: [{ teamId: '', playerIds: ['a'] }, { teamId: '', playerIds: ['b'] }], library, format: 'BO3', rules: MATCH_RULES, ranked: false });
+    const { match: _oneOff, ...tournament } = setup;
+    const s = buildTournament({ ...tournament, structure: { ...setup.structure, teamCount: 4, mode: 'GROUPS_ONLY' } });
+    s.meta!.isTest = true;
+    const played = simulateMatches(s, 2);
+    expect(summarize(played)).toEqual([]);
+    delete played.meta!.isTest;
+    const records = summarize(played);
+    expect(records).toHaveLength(2);
+    expect(new Set(records.map((r) => r.id)).size).toBe(2);
+    expect(records[0]).toMatchObject({ ranked: true, tournament: { id: 't' } });
+    const all = { days: 0, type: 'ALL', power: false } as const;
+    expect(filterRecords(records, { ...all, source: 'MATCHES' }, 1000)).toEqual([]);
+    expect(filterRecords(records, { ...all, source: 'TOURNAMENTS' }, 1000)).toHaveLength(2);
+    expect(filterRecords(records, { ...all, excluded: ['t'] }, 1000)).toEqual([]);
   });
 
   const line = (id: string, side: 0 | 1, points: number) => ({ id, name: id, side, darts: 30, points, highestVisit: 100, maximums: 0, highestCheckout: 40 });

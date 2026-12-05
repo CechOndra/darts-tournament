@@ -90,6 +90,7 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 - [ ] 5.3 Send the scorer link to another network (friend or mobile data): enter darts and see them appear on your screen
 - [ ] 5.4 "Sound on" on the tablet without the stage: win song and score caller are audible
 - [ ] 5.5 Add a new player with a photo taken on the phone
+- [ ] 5.7 History & stats includes games from a non-test tournament; Source and the tournament tick boxes change the numbers as expected
 - [ ] 5.6 Real Supabase: switch a finished match Ranked/Fun, move it to trash, restore it, and check History & stats follows each time
 
 ## Done

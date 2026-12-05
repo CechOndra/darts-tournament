@@ -1,13 +1,13 @@
-import { summarizeMatch, type MatchRecord } from '../engine/history.ts';
+import { summarize, type MatchRecord } from '../engine/history.ts';
 import { migrateState, type TournamentState } from '../engine/state.ts';
 import type { ControlApi } from './control/types.ts';
 
-const KEY = 'darts.history.v1';
-type Cache = Record<string, { updatedAt: number; record: MatchRecord }>;
+const KEY = 'darts.history.v2';
+type Cache = Record<string, { updatedAt: number; records: MatchRecord[] }>;
 
 /**
- * Finished matches that are not in the trash. A match (pictures included) is only downloaded
- * when it changed since last time; the small summary is cached on this device.
+ * Finished games of tournaments and of matches that are not in the trash. A state (pictures
+ * included) is only downloaded when it changed since last time; the summary is cached here.
  */
 export async function loadMatchHistory(api: ControlApi): Promise<MatchRecord[]> {
   let old: Cache = {};
@@ -17,20 +17,19 @@ export async function loadMatchHistory(api: ControlApi): Promise<MatchRecord[]> 
     /* start over */
   }
   const next: Cache = {};
-  const matches = (await api.listTournaments()).filter((t) => t.isMatch && !t.trashedAt);
-  for (const t of matches) {
+  const wanted = (await api.listTournaments()).filter((t) => (t.isMatch ? !t.trashedAt : !t.isTest));
+  for (const t of wanted) {
     let entry = old[t.id];
     if (entry?.updatedAt !== t.updatedAt) {
       const state = await api.getTournamentState(t.id);
-      const record = state ? summarizeMatch(migrateState(state as TournamentState)) : null;
-      entry = record ? { updatedAt: t.updatedAt, record } : undefined;
+      entry = { updatedAt: t.updatedAt, records: state ? summarize(migrateState(state as TournamentState)) : [] };
     }
-    if (entry) next[t.id] = entry;
+    next[t.id] = entry;
   }
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     /* storage full: the cache is only a saving */
   }
-  return Object.values(next).map((e) => e.record);
+  return Object.values(next).flatMap((e) => e.records);
 }

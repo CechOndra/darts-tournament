@@ -1,4 +1,4 @@
-/** History across one-off matches: players are recognised by their library id, never by name. */
+/** History across one-off and tournament matches: players are recognised by their library id, never by name. */
 import { isOneOff } from './oneOff.ts';
 import { matchTeams } from './standings.ts';
 import type { TournamentState } from './state.ts';
@@ -26,40 +26,57 @@ export interface MatchRecord {
   legs: [number, number];
   winner: 0 | 1;
   players: PlayerLine[];
+  /** Set on games played inside a tournament. */
+  tournament?: { id: string; name: string };
 }
 
-export function summarizeMatch(state: TournamentState): MatchRecord | null {
-  const match = state.matches[0];
-  if (!isOneOff(state) || !match || match.status !== 'COMPLETED') return null;
-  const teams = matchTeams(state, match);
-  const { visits } = collectStats(state);
-  const players = [teams.home, teams.away].flatMap((teamId, side) =>
-    (state.teams.find((t) => t.id === teamId)?.playerIds ?? []).map((pid): PlayerLine => {
-      const mine = visits.filter((v) => v.playerId === pid);
-      const p = state.players[pid]!;
-      return {
-        id: p.libraryId ?? `${state.meta!.id}:${pid}`,
-        name: p.name,
-        side: side as 0 | 1,
-        darts: mine.reduce((n, v) => n + v.darts.length, 0),
-        points: mine.reduce((n, v) => n + v.scored, 0),
-        highestVisit: mine.reduce((n, v) => Math.max(n, v.scored), 0),
-        maximums: mine.filter((v) => v.scored === 180).length,
-        highestCheckout: mine.reduce((n, v) => (v.checkout ? Math.max(n, v.scoreBefore) : n), 0),
-      };
-    }),
-  );
-  return {
-    id: state.meta!.id,
-    name: state.meta!.name,
-    at: state.meta!.createdAt,
-    ranked: !!state.meta!.ranked,
-    power: state.settings.cards.mode !== 'OFF',
-    startingScore: match.rules?.startingScore ?? state.settings.rules.startingScore,
-    legs: [match.legsWon.home, match.legsWon.away],
-    winner: match.winnerTeamId === teams.home ? 0 : 1,
-    players,
-  };
+/**
+ * Every finished game of a one-off match or tournament. Test tournaments, and games decided
+ * without a single dart, are left out. Tournament games count as ranked.
+ */
+export function summarize(state: TournamentState): MatchRecord[] {
+  const meta = state.meta;
+  const oneOff = isOneOff(state);
+  if (!meta || (!oneOff && meta.isTest)) return [];
+  // The tournament's "group matches only" stats option must not hide its playoff darts here.
+  const { visits } = collectStats({ ...state, settings: { ...state.settings, visibility: { ...state.settings.visibility, statsScope: 'ALL_MATCHES' } } });
+  return state.matches.flatMap((match): MatchRecord[] => {
+    const throws = state.throws.filter((t) => t.matchId === match.id);
+    if (match.status !== 'COMPLETED' || !throws.length) return [];
+    const teams = matchTeams(state, match);
+    const sides = [teams.home, teams.away].map((id) => state.teams.find((t) => t.id === id));
+    const players = sides.flatMap((team, side) =>
+      (team?.playerIds ?? []).map((pid): PlayerLine => {
+        const mine = visits.filter((v) => v.matchId === match.id && v.playerId === pid);
+        const p = state.players[pid]!;
+        return {
+          // shortcut: a name typed by hand (not picked from the library) is a separate player per event.
+          id: p.libraryId ?? `${meta.id}:${pid}`,
+          name: p.name,
+          side: side as 0 | 1,
+          darts: mine.reduce((n, v) => n + v.darts.length, 0),
+          points: mine.reduce((n, v) => n + v.scored, 0),
+          highestVisit: mine.reduce((n, v) => Math.max(n, v.scored), 0),
+          maximums: mine.filter((v) => v.scored === 180).length,
+          highestCheckout: mine.reduce((n, v) => (v.checkout ? Math.max(n, v.scoreBefore) : n), 0),
+        };
+      }),
+    );
+    return [
+      {
+        id: oneOff ? meta.id : `${meta.id}:${match.id}`,
+        name: oneOff ? meta.name : sides.map((t) => t?.name).join(' vs '),
+        at: oneOff ? meta.createdAt : Math.max(...throws.map((t) => t.timestamp)),
+        ranked: !oneOff || !!meta.ranked,
+        power: state.settings.cards.mode !== 'OFF',
+        startingScore: match.rules?.startingScore ?? state.settings.rules.startingScore,
+        legs: [match.legsWon.home, match.legsWon.away],
+        winner: match.winnerTeamId === teams.home ? 0 : 1,
+        players,
+        ...(oneOff ? {} : { tournament: { id: meta.id, name: meta.name } }),
+      },
+    ];
+  });
 }
 
 export interface HistoryFilter {
@@ -68,13 +85,24 @@ export interface HistoryFilter {
   type: 'RANKED' | 'FUN' | 'ALL';
   /** Normal and power games are never mixed. */
   power: boolean;
+  /** Missing = both. */
+  source?: 'ALL' | 'MATCHES' | 'TOURNAMENTS';
+  /** Tournament ids left out. */
+  excluded?: string[];
 }
 
 const DAY_MS = 86_400_000;
 
 export const filterRecords = (records: MatchRecord[], f: HistoryFilter, now: number): MatchRecord[] =>
   records
-    .filter((r) => r.power === f.power && (f.type === 'ALL' || r.ranked === (f.type === 'RANKED')) && (!f.days || now - r.at <= f.days * DAY_MS))
+    .filter(
+      (r) =>
+        r.power === f.power &&
+        (f.type === 'ALL' || r.ranked === (f.type === 'RANKED')) &&
+        (!f.days || now - r.at <= f.days * DAY_MS) &&
+        (!f.source || f.source === 'ALL' || !!r.tournament === (f.source === 'TOURNAMENTS')) &&
+        !(r.tournament && f.excluded?.includes(r.tournament.id)),
+    )
     .sort((a, b) => b.at - a.at);
 
 export interface PlayerTotals {
