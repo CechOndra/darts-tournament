@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
+import { CrashScreen } from './components/CrashScreen.tsx';
 import './index.css';
 import './powercards/power-card.css';
 import './powercards/looks.css';
@@ -13,6 +14,8 @@ if (!root) throw new Error('#root element missing');
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <CrashScreen>
+      <App />
+    </CrashScreen>
   </StrictMode>,
 );
