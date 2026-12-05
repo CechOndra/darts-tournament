@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { CARD_BY_ID } from '../../engine/cardCatalog.ts';
 import { cardCost } from '../../engine/cardConfig.ts';
 import { handOf } from '../../engine/cardPool.ts';
@@ -19,6 +20,12 @@ export function CardHands({ state, view, only }: { state: TournamentState; view:
   const [parityFor, setParityFor] = useState<CardInstance | null>(null);
   const [busy, setBusy] = useState(false);
   const rarityOf = useRarityOf();
+  const hidden = !!state.settings.cards.hand?.hidden;
+  // Which hidden hand is open; it covers itself again when the turn or the phase changes.
+  const turnKey = `${view.live.phase}|${view.turn?.legIndex}|${view.turn?.visitIndex}|${view.plays.length}`;
+  const [peek, setPeek] = useState<string | null>(null);
+  // Cleared, not compared: an undo brings an earlier turn key back and must not reopen the hand.
+  useEffect(() => setPeek(null), [turnKey]);
   const sides: Side[] = ['home', 'away'];
 
   const play = async (inst: CardInstance, parity?: Parity) => {
@@ -37,16 +44,25 @@ export function CardHands({ state, view, only }: { state: TournamentState; view:
     const cards = handOf(state.cards, teamId).filter((i) => !only || CARD_BY_ID[i.cardTypeId].timing === only);
     return { side: s, teamId, cards, energy: energyStatus(state.settings.cards, view, teamId) };
   });
-  if (hands.every((h) => !h.cards.length)) return null;
+  // A hidden hand must not give away whether it holds anything playable right now.
+  if (hands.every((h) => !(hidden ? handOf(state.cards, h.teamId) : h.cards).length)) return null;
 
   return (
     <div className="grid grid-cols-2 gap-2" aria-label="Power cards">
-      {hands.map(({ side, teamId, cards, energy }) => (
+      {hands.map(({ side, teamId, cards, energy }) => {
+        const open = !hidden || peek === teamId;
+        return (
         <div key={side} className="min-w-0 space-y-1">
           <p className="truncate text-[11px] font-medium tracking-wide text-text-muted uppercase">
             {teamName(state, teamId)} cards
             {energy ? ` · energy ${energy.left}/${energy.amount}` : ''}
           </p>
+          {hidden && (
+            <Button size="sm" icon={open ? EyeOff : Eye} onClick={() => setPeek(open ? null : teamId)}>
+              {open ? 'Hide' : `Show cards (${handOf(state.cards, teamId).length})`}
+            </Button>
+          )}
+          {open && (
           <div className="flex flex-wrap gap-1.5">
             {cards.length === 0 && <span className="text-xs text-text-muted">None</span>}
             {cards.map((inst) => {
@@ -82,8 +98,10 @@ export function CardHands({ state, view, only }: { state: TournamentState; view:
               );
             })}
           </div>
+          )}
         </div>
-      ))}
+        );
+      })}
       {parityFor && (
         <Modal title={`${CARD_BY_ID[parityFor.cardTypeId].name}: pick parity`} onClose={() => setParityFor(null)}>
           <p className="mb-3 text-text-muted">Darts on the other parity score 0. Outer bull 25 is odd, bull 50 is even.</p>

@@ -1,24 +1,15 @@
 import { dartLabel, dartPoints, isDoubleDart, isTripleDart, isValidFinishDart, type DartInput } from './scoring.ts';
-import type { CheckoutMode, SpecialRules } from './types.ts';
+import { FINISH_TYPES, type CheckoutMode, type FinishType, type SpecialRules } from './types.ts';
 
 /**
- * Dual-Path Checkout Solver.
- *  - "safe" route: the easiest legal finish under the checkout mode.
- *  - "bonus" route: the easiest finish that also earns a special-rule bonus
- *    (double / triple checkout), shown in gold when it differs from the safe route.
+ * Checkout solver: the easiest finish for each kind of finishing dart (single, double, treble)
+ * that the checkout mode allows.
  */
 
 export interface CheckoutRoute {
   darts: DartInput[];
   labels: string[];
   cost: number;
-}
-
-export interface DualCheckout {
-  safe: CheckoutRoute | null;
-  safeLabel: string;
-  bonus: CheckoutRoute | null;
-  bonusLabel: string | null;
 }
 
 const ALL_DARTS: DartInput[] = [
@@ -49,12 +40,14 @@ function dartCost(d: DartInput, finishing: boolean): number {
   return -Math.log(P_SINGLE);
 }
 
-type FinishFilter = 'ANY' | 'DOUBLE' | 'TRIPLE';
+type FinishFilter = 'ANY' | FinishType;
 
 const cache = new Map<string, CheckoutRoute | null>();
 
 function passesFilter(d: DartInput, filter: FinishFilter): boolean {
-  return filter === 'ANY' || (filter === 'DOUBLE' ? isDoubleDart(d) : isTripleDart(d));
+  if (filter === 'ANY') return true;
+  if (filter === 'SINGLE') return !isDoubleDart(d) && !isTripleDart(d);
+  return filter === 'DOUBLE' ? isDoubleDart(d) : isTripleDart(d);
 }
 
 /** Cheapest route that finishes exactly `score` within `dartsLeft` darts. */
@@ -91,35 +84,22 @@ export function bestCheckout(score: number, dartsLeft: number, mode: CheckoutMod
   return best;
 }
 
-const SAFE_LABEL: Record<CheckoutMode, string> = {
-  STRAIGHT_OUT: 'SAFE STRAIGHT-OUT',
-  SINGLE_DOUBLE_OUT: 'SINGLE / DOUBLE OUT',
-  DOUBLE_OUT: 'DOUBLE OUT',
-  MASTER_OUT: 'MASTER OUT',
-  HYBRID_SUB_50: 'CHECKOUT',
-};
+export interface CheckoutLine {
+  type: FinishType;
+  route: CheckoutRoute;
+  /** Special-rule points this finish earns (0 = none). */
+  bonus: number;
+}
 
-const sameRoute = (a: CheckoutRoute | null, b: CheckoutRoute | null) => !!a && !!b && a.labels.join() === b.labels.join();
-
-/** Both checkout paths for the current thrower (only when score <= 180). */
-export function dualCheckout(score: number, dartsLeft: number, mode: CheckoutMode, special: SpecialRules): DualCheckout {
-  const safe = bestCheckout(score, dartsLeft, mode);
-  let bonus: CheckoutRoute | null = null;
-  let bonusLabel: string | null = null;
-  if (special.doubleCheckoutBonus.enabled) {
-    bonus = bestCheckout(score, dartsLeft, mode, 'DOUBLE');
-    bonusLabel = `DOUBLE BONUS +${special.doubleCheckoutBonus.points} PT`;
-  }
-  if (special.tripleCheckoutBonus.enabled) {
-    const triple = bestCheckout(score, dartsLeft, mode, 'TRIPLE');
-    if (triple && (!bonus || triple.cost < bonus.cost)) {
-      bonus = triple;
-      bonusLabel = `TRIPLE BONUS +${special.tripleCheckoutBonus.points} PT`;
-    }
-  }
-  if (sameRoute(bonus, safe)) {
-    // Safe route already earns the bonus: show it once, in gold.
-    return { safe: null, safeLabel: SAFE_LABEL[mode], bonus, bonusLabel };
-  }
-  return { safe, safeLabel: SAFE_LABEL[mode], bonus, bonusLabel };
+/** One line per shown finish type that can still be done this visit. */
+export function checkoutLines(score: number, dartsLeft: number, mode: CheckoutMode, special: SpecialRules, shown: readonly FinishType[] = FINISH_TYPES): CheckoutLine[] {
+  const points = {
+    SINGLE: 0,
+    DOUBLE: special.doubleCheckoutBonus.enabled ? special.doubleCheckoutBonus.points : 0,
+    TRIPLE: special.tripleCheckoutBonus.enabled ? special.tripleCheckoutBonus.points : 0,
+  };
+  return FINISH_TYPES.filter((type) => shown.includes(type)).flatMap((type) => {
+    const route = bestCheckout(score, dartsLeft, mode, type);
+    return route ? [{ type, route, bonus: points[type] }] : [];
+  });
 }

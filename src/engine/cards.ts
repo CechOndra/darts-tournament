@@ -2,6 +2,7 @@ import { CARD_BY_ID, CARD_TYPES, isCardTypeId, RANDOM_OPP, RANDOM_OWN, type Card
 import { cardAllowed, cardCost, energyRule, limitModeOf, oddsWeight, poolIn, type CardStage } from './cardConfig.ts';
 import { modsFor } from './cardEffects.ts';
 import { giveTo, handOf, newInstance, poolInstances, syncInstances } from './cardPool.ts';
+import { handProblem, teamsToChoose } from './hands.ts';
 import { computeMatchView, initialLegSetup, type MatchView } from './match.ts';
 import { upNextMatch } from './selectors.ts';
 import type { TournamentState } from './state.ts';
@@ -20,9 +21,10 @@ export type CardAction =
   | { type: 'GRANT_CARD'; id: string; teamId: string; cardTypeId: CardTypeId | 'RANDOM'; roll?: number; at: number }
   | { type: 'TRANSFER_CARD'; instanceId: string; toTeamId: string }
   | { type: 'VOID_CARD'; instanceId: string }
-  | { type: 'UPDATE_CARD_SETTINGS'; patch: Partial<CardSettings> };
+  | { type: 'UPDATE_CARD_SETTINGS'; patch: Partial<CardSettings> }
+  | { type: 'SET_HAND'; teamId: string; picks: CardTypeId[] };
 
-const CARD_ACTIONS = new Set(['PLAY_CARD', 'DRAW_CARD', 'RESOLVE_DISCARD', 'GRANT_CARD', 'TRANSFER_CARD', 'VOID_CARD', 'UPDATE_CARD_SETTINGS']);
+const CARD_ACTIONS = new Set(['PLAY_CARD', 'DRAW_CARD', 'RESOLVE_DISCARD', 'GRANT_CARD', 'TRANSFER_CARD', 'VOID_CARD', 'UPDATE_CARD_SETTINGS', 'SET_HAND']);
 export const isCardAction = (a: { type: string }): a is CardAction => CARD_ACTIONS.has(a.type);
 
 const clampRoll = (r: number | undefined) => (typeof r === 'number' && Number.isFinite(r) ? Math.min(0.999999, Math.max(0, r)) : 0);
@@ -340,6 +342,16 @@ export function cardsReducer(state: TournamentState, action: CardAction): Tourna
       if (!inst || inst.status !== 'IN_HAND') return state;
       const pendingDiscard = cards.pendingDiscard?.teamId === inst.ownerTeamId ? null : cards.pendingDiscard;
       return { ...state, cards: { ...giveTo(cards, inst.instanceId, null), pendingDiscard } };
+    }
+
+    case 'SET_HAND': {
+      if (!teamsToChoose(state).includes(action.teamId) || handProblem(state, action.teamId, action.picks)) return state;
+      let next: CardsState = { ...cards, chosen: [...(cards.chosen ?? []), action.teamId] };
+      for (const cardTypeId of action.picks) {
+        const made = newInstance(next, cardTypeId, poolIn(state.settings.cards, cardTypeId));
+        next = giveTo(made.cards, made.instance.instanceId, action.teamId);
+      }
+      return { ...state, cards: next };
     }
 
     case 'UPDATE_CARD_SETTINGS': {

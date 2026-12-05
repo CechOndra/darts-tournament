@@ -92,6 +92,15 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 - [ ] 5.5 Add a new player with a photo taken on the phone
 - [ ] 5.7 History & stats includes games from a non-test tournament; Source and the tournament tick boxes change the numbers as expected
 
+## 6. Power Cards in matches and checkout suggestions (branch `power-cards`)
+
+- [ ] 6.1 Draft on the real tablet: hand it over between the two sides; the cards are readable and easy to tap
+- [ ] 6.2 Play a match with cards and the stage open: card animations, Random Power and Shot Clock behave
+- [ ] 6.3 The same without the stage: it is clear on the tablet which card is active
+- [ ] 6.4 Checkout suggestions: three lines are readable from the oche with a straight-out match
+- [ ] 6.5 "Close card on stage" on the tablet closes the card on the real stage PC
+- [ ] 6.6 New memes on the stage (bust, 180, bed and breakfast, same score) animate smoothly, and the bust and ton-plus sounds are the right volume
+
 ## Done
 
 (ticked items move here with the date and your note)

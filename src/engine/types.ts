@@ -95,6 +95,8 @@ export interface CardsState {
   pendingDiscard: { teamId: string; drawnInstanceId: string } | null;
   nextInstanceSeq: number;
   handsExpired: boolean;
+  /** Teams that have picked or drafted their hand. */
+  chosen?: string[];
 }
 
 export interface Team {
@@ -228,6 +230,8 @@ export interface VisibilitySettings {
   showJoinQr?: boolean;
   /** Stage + tablet: "= total" of the darts thrown so far this visit, after the dart slots. Missing = off. */
   visitTotal?: boolean;
+  /** Checkout suggestions: which finishing darts get a line (empty = hidden). Missing = all. */
+  checkoutRoutes?: FinishType[];
   /** Standings: show a team checkout % column. Missing = on. */
   showCheckoutPct?: boolean;
   /** Standings: what the checkout % is measured against. Missing = darts at a double. */
@@ -249,6 +253,9 @@ export interface VisibilitySettings {
 }
 
 export type FutNameMode = 'FULL' | 'NICKNAME';
+
+export const FINISH_TYPES = ['SINGLE', 'DOUBLE', 'TRIPLE'] as const;
+export type FinishType = (typeof FINISH_TYPES)[number];
 
 /** What the admin is projecting over the stage (awards ceremony). */
 export type StageOverlay = { kind: 'AWARD'; awardId: string } | { kind: 'FUT'; playerId: string } | { kind: 'QR' } | { kind: 'ULTIMATE' };
@@ -333,7 +340,17 @@ export interface CardStyle {
   stageSmoke?: boolean;
 }
 
+/** How the two sides of a one-off match get their cards. */
+export type HandSetup = { hidden: boolean } & (
+  | { method: 'RANDOM'; count: number }
+  | { method: 'DRAFT'; offer: number; keep: number }
+  | { method: 'PICK'; energy: number }
+  | { method: 'PICK'; perRarity: Record<import('./cardCatalog.ts').CardRarity, number> }
+);
+
 export interface CardSettings {
+  /** One-off matches only. Missing = tournament dealing rules. */
+  hand?: HandSetup;
   /** Visual only: card look, and an optional picture per power (data URL). */
   style?: CardStyle | null;
   images?: Partial<Record<CardTypeId, string>>;

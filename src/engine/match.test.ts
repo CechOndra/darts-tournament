@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EngineAction } from './actions.ts';
-import { bestCheckout, dualCheckout } from './checkout.ts';
+import { bestCheckout, checkoutLines } from './checkout.ts';
 import { DEFAULT_RULES, DEFAULT_STRUCTURE } from './defaults.ts';
 import { computeMatchView, isSetupOverridden } from './match.ts';
 import { tournamentReducer } from './reducer.ts';
@@ -69,12 +69,17 @@ describe('checkout solver', () => {
     expect(bestCheckout(100, 2, 'DOUBLE_OUT')?.labels).toEqual(['T20', 'D20']);
     expect(bestCheckout(1, 3, 'DOUBLE_OUT')).toBeNull();
   });
-  it('prefers singles on straight-out and offers a gold double-bonus path', () => {
+  it('gives one line per finish the rules allow', () => {
     const special = { ...DEFAULT_RULES.specialRules, doubleCheckoutBonus: { enabled: true, points: 1 } };
-    const dual = dualCheckout(40, 3, 'STRAIGHT_OUT', special);
-    expect(dual.safe?.darts.length).toBe(2);
-    expect(dual.bonus?.labels).toEqual(['D20']);
-    expect(dual.bonusLabel).toBe('DOUBLE BONUS +1 PT');
+    const types = (...args: Parameters<typeof checkoutLines>) => checkoutLines(...args).map((l) => l.type);
+    expect(types(40, 3, 'SINGLE_DOUBLE_OUT', special)).toEqual(['SINGLE', 'DOUBLE']);
+    expect(types(60, 3, 'STRAIGHT_OUT', special)).toEqual(['SINGLE', 'DOUBLE', 'TRIPLE']);
+    expect(types(60, 3, 'DOUBLE_OUT', special)).toEqual(['DOUBLE']);
+    expect(types(60, 3, 'STRAIGHT_OUT', special, ['DOUBLE'])).toEqual(['DOUBLE']);
+    expect(types(60, 3, 'STRAIGHT_OUT', special, [])).toEqual([]);
+    const [single, double] = checkoutLines(40, 3, 'SINGLE_DOUBLE_OUT', special);
+    expect(single).toMatchObject({ bonus: 0, route: { labels: ['S20', 'S20'] } });
+    expect(double).toMatchObject({ bonus: 1, route: { labels: ['D20'] } });
   });
 });
 

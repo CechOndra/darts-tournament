@@ -19,8 +19,11 @@ import { restrictedPoints } from '../../engine/cardEffects.ts';
 import { CARD_BY_ID } from '../../engine/cardCatalog.ts';
 import { startableTeams } from '../../engine/matchReducer.ts';
 import { isOneOff } from '../../engine/oneOff.ts';
+import { teamsToChoose } from '../../engine/hands.ts';
+import { HandChooser } from './HandChooser.tsx';
 import { MatchOver } from '../../components/match/MatchOver.tsx';
 import { DeviceSound } from './DeviceSound.tsx';
+import { CloseStageCard } from './CloseStageCard.tsx';
 import { dartLabel, dartPoints } from '../../engine/scoring.ts';
 import type { MatchView } from '../../engine/match.ts';
 import type { TournamentState } from '../../engine/state.ts';
@@ -67,6 +70,7 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
         subtitle={`${state.meta?.name ?? ''} · ${phase.replace('_', ' ')}`}
         actions={
           <>
+            <CloseStageCard state={state} />
             <DeviceSound />
             <PingIndicator />
             <ConnectionBadge />
@@ -104,7 +108,13 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
           <PracticePanel state={state} keypad={keypad} onExit={() => setPractice(false)} />
         ) : (
           <>
-            {phase === 'UP_NEXT' && <UpNextPhase onPractice={() => setPractice(true)} />}
+            {phase === 'UP_NEXT' &&
+              (teamsToChoose(state).length ? (
+                // Keyed: the next side starts from a fresh, covered screen.
+                <HandChooser key={teamsToChoose(state)[0]} state={state} teamId={teamsToChoose(state)[0]!} />
+              ) : (
+                <UpNextPhase onPractice={() => setPractice(true)} />
+              ))}
             {phase === 'PRE_MATCH' && <PreMatchPhase />}
             {phase === 'IN_PROGRESS' && <InProgressPhase keypad={keypad} />}
             {phase === 'POST_MATCH' && <PostMatchPhase />}

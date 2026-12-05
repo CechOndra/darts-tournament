@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CheckoutRouteSetting } from '../../../components/match/CheckoutRouteSetting.tsx';
 import { Field, Notice, SegmentedControl, Toggle } from '../../../components/ui.tsx';
 import { CHECKOUT_BASIS_LABEL, STATS_SCOPE_LABEL } from '../../../components/admin/labels.ts';
 import { migrateState, type TournamentState } from '../../../engine/state.ts';
@@ -30,6 +31,7 @@ export function VisibilitySection({ state }: { state: TournamentState }) {
         checked={v.visitTotal === true}
         onChange={(visitTotal) => set({ visitTotal })}
       />
+      <CheckoutRouteSetting value={v.checkoutRoutes} onChange={(checkoutRoutes) => set({ checkoutRoutes })} />
       <div className="space-y-2 py-3">
         <Toggle
           label="Standings: team checkout %"

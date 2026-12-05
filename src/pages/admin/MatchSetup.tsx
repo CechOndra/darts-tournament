@@ -1,5 +1,6 @@
 import { ImagePlus, Play, UserPlus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import { CheckoutRouteSetting } from '../../components/match/CheckoutRouteSetting.tsx';
 import { IconPicker } from '../../components/admin/IconPicker.tsx';
 import { RulesForm } from '../../components/admin/RulesForm.tsx';
 import { Avatar, Button, Field, Modal, Notice, SegmentedControl, TextInput, Toggle } from '../../components/ui.tsx';
@@ -7,13 +8,14 @@ import { emptySlots, seatPlayer, type LibraryItem, type TeamSlot } from '../../e
 import { MATCH_RULES, oneOffSetup } from '../../engine/oneOff.ts';
 import { mergeRules } from '../../engine/reducer.ts';
 import { buildTournament } from '../../engine/tournament.ts';
-import { MATCH_FORMATS, type GameRules, type MatchFormat } from '../../engine/types.ts';
+import { MATCH_FORMATS, type FinishType, type GameRules, type HandSetup, type MatchFormat } from '../../engine/types.ts';
 import { useControl } from '../../hooks/ControlProvider.tsx';
 import { useAsyncAction } from '../../hooks/useTransport.ts';
 import { describeControlError } from '../../services/control/index.ts';
 import { compressAvatarFromBust, compressFutPhoto } from '../../services/media/photoCompressor.ts';
 import { createId, getClientId } from '../../services/transport/ids.ts';
 import { createLiveMatch, randomPin } from '../../services/tournamentOps.ts';
+import { HandSetupForm } from './HandSetupForm.tsx';
 import { describeLibraryError } from './LibrarySection.tsx';
 
 const SELECT = 'min-h-11 w-full rounded-md border border-border-subtle bg-bg-primary px-2 text-sm';
@@ -28,6 +30,8 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
   const [format, setFormat] = useState<MatchFormat>('BO3');
   const [rules, setRules] = useState<GameRules>(() => structuredClone(MATCH_RULES));
   const [ranked, setRanked] = useState(true);
+  const [checkoutRoutes, setCheckoutRoutes] = useState<FinishType[]>();
+  const [hand, setHand] = useState<HandSetup>();
   const [confirmTakeover, setConfirmTakeover] = useState(false);
   const { busy, error, run } = useAsyncAction();
   const sides = emptySlots(picks, 2, perSide);
@@ -51,7 +55,8 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
       if (!hostToken) return;
       const id = `match-${createId().slice(0, 8).toLowerCase()}`;
       const pin = randomPin();
-      const state = buildTournament(oneOffSetup({ id, createdAt: Date.now(), sides, library, format, rules, ranked }));
+      const state = buildTournament(oneOffSetup({ id, createdAt: Date.now(), sides, library, format, rules, ranked, hand }));
+      if (checkoutRoutes) state.settings.visibility.checkoutRoutes = checkoutRoutes;
       await createLiveMatch(api, hostToken, state, pin, getClientId());
       onStarted(id, pin);
     }, describeControlError);
@@ -103,6 +108,8 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
           {() => <SegmentedControl ariaLabel="Match length" value={format} options={MATCH_FORMATS.map((f) => ({ value: f, label: f }))} onChange={setFormat} />}
         </Field>
         <RulesForm noSeeds value={rules} onPatch={(patch) => setRules((r) => mergeRules(r, patch))} />
+        <HandSetupForm value={hand} onChange={setHand} />
+        <CheckoutRouteSetting value={checkoutRoutes} onChange={setCheckoutRoutes} />
         <Toggle label="Ranked match" description="Ranked matches will count in player history and head-to-head. Off = just for fun." checked={ranked} onChange={setRanked} />
         {error && <Notice tone="danger">{error}</Notice>}
         <div className="flex flex-wrap justify-end gap-2">

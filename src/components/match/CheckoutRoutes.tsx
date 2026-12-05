@@ -1,7 +1,10 @@
 import { useMemo } from 'react';
-import { dualCheckout } from '../../engine/checkout.ts';
+import { checkoutLines } from '../../engine/checkout.ts';
 import { rulesFor, type MatchView } from '../../engine/match.ts';
 import type { TournamentState } from '../../engine/state.ts';
+import type { FinishType } from '../../engine/types.ts';
+
+const TITLE: Record<FinishType, string> = { SINGLE: 'Single out', DOUBLE: 'Double out', TRIPLE: 'Treble out' };
 
 function Route({ labels, title, tone, xl }: { labels: string[]; title: string; tone: 'gold' | 'white'; xl: boolean }) {
   const gold = tone === 'gold';
@@ -19,27 +22,28 @@ function Route({ labels, title, tone, xl }: { labels: string[]; title: string; t
   );
 }
 
-/** Live Dual-Path Checkout Solver for the current thrower (score <= 180). */
+/** Live checkout suggestions for the current thrower (score <= 180), one line per kind of finish. */
 export function CheckoutRoutes({ state, view, size = 'md' }: { state: TournamentState; view: MatchView; size?: 'md' | 'xl' }) {
   const turn = view.turn;
   const rules = rulesFor(state, view.match);
+  const shown = state.settings.visibility.checkoutRoutes;
   const m = turn?.mods;
   // Cards that change what a dart is worth make the normal routes misleading.
   const cardAltersScoring = !!m && (m.bottomHalf || !!m.parity || m.doubleAll || m.doubleDart1 || !!m.allOrNothing);
-  const dual = useMemo(() => {
-    if (!turn || turn.remaining > 180) return null;
-    return dualCheckout(turn.remaining, turn.maxDarts - turn.darts.length, rules.checkoutMode, rules.specialRules);
-  }, [turn, rules]);
-  if (!turn || turn.remaining > 180 || !dual) return null;
+  const lines = useMemo(() => {
+    if (!turn || turn.remaining > 180) return [];
+    return checkoutLines(turn.remaining, turn.maxDarts - turn.darts.length, rules.checkoutMode, rules.specialRules, shown);
+  }, [turn, rules, shown]);
+  if (!turn || turn.remaining > 180 || shown?.length === 0) return null;
   const xl = size === 'xl';
-  if (cardAltersScoring) return <p className={`text-text-muted ${xl ? 'text-xl' : 'text-xs'}`}>Power Card active: normal checkout routes do not apply this visit.</p>;
-  if (!dual.safe && !dual.bonus) {
-    return <p className={`text-text-muted ${xl ? 'text-xl' : 'text-xs'}`}>No checkout this visit. Set up a finish.</p>;
-  }
+  const note = (text: string) => <p className={`text-text-muted ${xl ? 'text-xl' : 'text-xs'}`}>{text}</p>;
+  if (cardAltersScoring) return note('Power Card active: normal checkout routes do not apply this visit.');
+  if (!lines.length) return note(shown && shown.length < 3 ? 'None of the shown finishes is possible this visit.' : 'No checkout this visit. Set up a finish.');
   return (
     <div className="flex flex-col gap-2">
-      {dual.bonus && dual.bonusLabel && <Route labels={dual.bonus.labels} title={`Gold: ${dual.bonusLabel}`} tone="gold" xl={xl} />}
-      {dual.safe && <Route labels={dual.safe.labels} title={dual.bonus ? `White: ${dual.safeLabel}` : dual.safeLabel} tone="white" xl={xl} />}
+      {lines.map((l) => (
+        <Route key={l.type} labels={l.route.labels} title={l.bonus ? `${TITLE[l.type]} +${l.bonus} PT` : TITLE[l.type]} tone={l.bonus ? 'gold' : 'white'} xl={xl} />
+      ))}
     </div>
   );
 }
