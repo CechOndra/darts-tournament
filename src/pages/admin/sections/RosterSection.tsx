@@ -1,4 +1,4 @@
-import { Camera, Dices, FileSpreadsheet, IdCard, ImagePlus, Save, Shapes, Shield, Trash2 } from 'lucide-react';
+import { Camera, Dices, FileSpreadsheet, IdCard, ImagePlus, RotateCcw, Save, Shapes, Shield, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
 import { IconPicker } from '../../../components/admin/IconPicker.tsx';
 import { Avatar, Badge, Button, Field, Notice, TeamLogo, TextInput } from '../../../components/ui.tsx';
@@ -95,6 +95,17 @@ function PlayerRow({ player }: { player: Player }) {
     }
   };
 
+  /** Drop the hand-picked profile picture and cut a new one from the stored player photo. */
+  const cutFromPhoto = async (photo: string) => {
+    setError(null);
+    try {
+      const avatarDataUrl = await compressAvatarFromBust(await (await fetch(photo)).blob());
+      await dispatch({ type: 'SET_PLAYER_AVATAR', playerId: player.id, avatarDataUrl }, { persist: 'immediate' });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   return (
     <div className="space-y-1">
       <div className="flex items-center gap-2">
@@ -161,6 +172,13 @@ function PlayerRow({ player }: { player: Player }) {
         onCommit={(nickname) => void dispatch({ type: 'SET_PLAYER_NICKNAME', playerId: player.id, nickname })}
       />
       </div>
+      {player.futPhotoDataUrl && (player.ownProfile || !player.avatarDataUrl) && (
+        <div className="flex justify-end">
+          <Button size="sm" variant="ghost" icon={RotateCcw} title="Cut the round profile picture from the player photo" onClick={() => void cutFromPhoto(player.futPhotoDataUrl!)}>
+            Cut from photo
+          </Button>
+        </div>
+      )}
       {error && <Notice tone="danger">{error}</Notice>}
     </div>
   );
