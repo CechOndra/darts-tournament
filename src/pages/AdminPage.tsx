@@ -1,4 +1,4 @@
-import { LayoutGrid, Lock, ShieldCheck } from 'lucide-react';
+import { Copy, LayoutGrid, Lock, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { QrCode } from '../components/JoinQr.tsx';
 import { RouteHeader } from '../components/RouteHeader.tsx';
@@ -30,6 +30,15 @@ const readSelected = () => {
 export function AdminPage() {
   const { hostToken } = useControl();
   return hostToken ? <AdminConsole /> : <HostGate />;
+}
+
+function CopyLink({ label, url }: { label: string; url: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Button size="sm" icon={Copy} onClick={() => void navigator.clipboard?.writeText(url).then(() => setCopied(true))}>
+      {copied ? 'Copied' : label}
+    </Button>
+  );
 }
 
 type View = 'list' | 'create' | 'match' | 'manage';
@@ -110,6 +119,12 @@ function AdminConsole() {
                 <Button onClick={() => openAppWindow('scorer')}>Open scorer here</Button>
                 <Button onClick={() => openAppWindow('stage')}>Open stage</Button>
               </div>
+              {/* Pinned to this match, so a link sent to someone keeps showing it after you switch screens. */}
+              <div className="flex flex-wrap justify-center gap-2">
+                <CopyLink label="Copy scorer link" url={appUrl('scorer', selectedId)} />
+                <CopyLink label="Copy watch link" url={appUrl('', selectedId)} />
+              </div>
+              <p className="text-sm text-text-muted">To send online: the scorer link needs the PIN and lets them enter darts. The watch link only shows the match.</p>
             </div>
           </Modal>
         )}
