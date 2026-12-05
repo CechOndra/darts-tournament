@@ -69,18 +69,20 @@ export function ActiveEffects({ state, view, size = 'md', sound }: { state: Tour
     <div className={`flex flex-wrap items-center gap-2 ${xl ? 'gap-4' : ''}`}>
       {mods.plays.map((p) => (
         <span key={p.id} className="inline-flex flex-col items-center gap-1">
-          <PowerCard id={p.effectCardTypeId} size={xl ? 'lg' : 'sm'} />
-          <span className={`text-text-muted ${xl ? 'text-lg' : 'text-[10px]'}`}>by {teamName(state, p.teamId)}</span>
+          <PowerCard id={p.effectCardTypeId} size="sm" />
+          <span className={`text-text-muted ${xl ? 'text-lg' : 'text-xs'}`}>by {teamName(state, p.teamId)}</span>
         </span>
       ))}
+      {lines.length > 0 && (
+        <div className={`flex min-w-0 flex-1 basis-56 flex-col items-start gap-2 rounded-md border-2 border-accent-warning bg-accent-warning/10 font-semibold text-text-primary ${xl ? 'px-5 py-3 text-3xl' : 'px-3 py-2 text-lg'}`}>
       {lines.map((l) => (
-        <span key={l} className={`text-accent-warning ${xl ? 'text-2xl' : 'text-xs'}`}>
+        <span key={l}>
           {l}
         </span>
       ))}
       {mods.allOrNothing && (
-        <span className={`flex items-center gap-2 ${xl ? 'text-2xl' : 'text-xs'}`}>
-          <span className={`relative overflow-hidden rounded-full bg-bg-primary ${xl ? 'h-5 w-72' : 'h-2.5 w-32'}`}>
+        <span className="flex items-center gap-2">
+          <span className={`relative overflow-hidden rounded-full border border-border-strong bg-bg-primary ${xl ? 'h-5 w-72' : 'h-3.5 w-40'}`}>
             <span
               className={`absolute inset-y-0 left-0 ${rawSoFar >= mods.allOrNothing.quota ? 'bg-accent-success' : 'bg-accent-gold'}`}
               style={{ width: `${Math.min(100, (rawSoFar / mods.allOrNothing.quota) * 100)}%` }}
@@ -90,6 +92,8 @@ export function ActiveEffects({ state, view, size = 'md', sound }: { state: Tour
             {rawSoFar}/{mods.allOrNothing.quota}
           </span>
         </span>
+      )}
+        </div>
       )}
       {mods.shotClockSeconds && (turn.darts.length < turn.maxDarts) && (
         <ShotClock key={`${turn.legIndex}-${turn.visitIndex}`} seconds={mods.shotClockSeconds} size={size} sound={sound} />

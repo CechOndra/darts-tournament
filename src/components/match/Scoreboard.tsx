@@ -98,7 +98,7 @@ function TeamPanel({ state, view, side, size, history }: { state: TournamentStat
 
   return (
     <div
-      className={`flex min-w-0 flex-1 flex-col gap-3 rounded-lg border p-4 transition ${xl ? 'min-h-0 gap-4 p-6' : ''} ${xl && !history ? 'justify-center' : ''} ${
+      className={`flex min-w-0 flex-1 flex-col gap-3 rounded-lg border p-4 transition ${xl ? `min-h-0 overflow-hidden ${history ? 'p-4' : 'gap-4 p-6'}` : ''} ${xl && !history ? 'justify-center' : ''} ${
         active ? 'border-accent-gold bg-accent-gold/5 shadow-[0_0_0_1px_var(--accent-gold)]' : won ? 'border-accent-success' : 'border-border-subtle bg-bg-elevated/40'
       }`}
     >
@@ -113,13 +113,13 @@ function TeamPanel({ state, view, side, size, history }: { state: TournamentStat
         <span className={`shrink-0 font-display font-bold text-accent-gold ${xl ? 'text-7xl' : 'text-xl'}`}>{view.legsWon[side]}</span>
       </div>
       <p
-        className={`font-display leading-none font-bold tabular-nums ${xl ? (history ? 'text-[11rem]' : 'text-[16rem]') : 'text-6xl'} ${
+        className={`font-display leading-none font-bold tabular-nums ${xl ? (history ? 'text-[length:min(11rem,15vh)]' : 'text-[length:min(16rem,24vh)]') : 'text-6xl'} ${
           active ? 'text-text-primary' : 'text-text-muted'
         }`}
       >
         {remaining}
       </p>
-      <div className="flex flex-wrap gap-3">
+      <div className="flex shrink-0 flex-wrap gap-3">
         {players.map((p) => {
           const throwing = active && view.turn?.playerId === p.id;
           return (
