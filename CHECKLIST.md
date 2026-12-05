@@ -83,7 +83,7 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 - [ ] 4.2 All devices on the same app version (the "new version, tap to reload" banner clears after one tap)
 - [ ] 4.3 Full test night on tablet + PC stage + phones over Supabase, note everything that annoys you
 
-## 5. One-off matches (branch `one-off-matches`)
+## 5. One-off matches
 
 - [ ] 5.1 Start a match against real Supabase (admin > New match), play it on the tablet with the stage open
 - [ ] 5.2 Scan the QR code with a phone or tablet on the published site and unlock with the PIN
@@ -91,11 +91,13 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 - [ ] 5.4 "Sound on" on the tablet without the stage: win song and score caller are audible
 - [ ] 5.5 Add a new player with a photo taken on the phone
 - [ ] 5.7 History & stats includes games from a non-test tournament; Source and the tournament tick boxes change the numbers as expected
-- [ ] 5.6 Real Supabase: switch a finished match Ranked/Fun, move it to trash, restore it, and check History & stats follows each time
 
 ## Done
 
 (ticked items move here with the date and your note)
+
+- [x] 5.6 Real Supabase: switch a finished match Ranked/Fun, move it to trash, restore it, and check History & stats follows each time
+  - 2026-12-05: user ran the match, history, Ranked/Fun, trash and restore steps on the dev server against real Supabase: all work.
 
 - [x] 4.1 Supabase `supabase/schema.sql` re-run for the Admin PIN (Dashboard > SQL Editor > New query > paste > Run), then try the PIN on the tablet
   - 2026-12-04: done, user has been logging in to admin with the PIN for a while.
