@@ -142,4 +142,5 @@ Not wired yet: per-team walkout songs, multiple referee packs (GitHub Pages can'
 ## One-off matches
 - Stored as a two-team, one-match tournament with `meta.kind = 'MATCH'` (`src/engine/oneOff.ts`). No SQL changes. `meta.ranked` and `Player.libraryId` are kept for the history / head-to-head step.
 - Each match copies the profile pictures (not the large card photos). Measured: a 501 BO3 1v1 state is about 48 KB plus 10-21 KB per picture. **Revisit (store pictures once) if Supabase storage fills up or pages get slow or laggy.**
-- Planned next: history, stats, head-to-head, trash (30 days, restore) and optional auto-delete of fun matches; then power cards (pick / random / draft, off by default); practice; everyone-for-themselves; remote play. Every mode must work without the stage.
+- History (Admin > Matches > History & stats): `src/engine/history.ts`, one-off matches only, normal and power never mixed. Summaries are cached per device (`darts.history.v1`). Trash = `meta.trashedAt`, purged after 30 days when the admin opens the list; auto-trash of fun matches is off by default and per device. No SQL changes.
+- Planned next: power cards (pick / random / draft, off by default); practice; everyone-for-themselves; remote play. Every mode must work without the stage.

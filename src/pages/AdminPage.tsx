@@ -11,6 +11,7 @@ import { TournamentScope } from '../hooks/TransportProvider.tsx';
 import { AdminWorkspace } from './admin/AdminWorkspace.tsx';
 import { CreateTournamentWizard } from './admin/CreateTournamentWizard.tsx';
 import { HostGate } from './admin/HostGate.tsx';
+import { MatchHistory } from './admin/MatchHistory.tsx';
 import { MatchSetup } from './admin/MatchSetup.tsx';
 import { appUrl, openAppWindow } from '../services/links.ts';
 import { createId, getClientId } from '../services/transport/ids.ts';
@@ -41,7 +42,7 @@ function CopyLink({ label, url }: { label: string; url: string }) {
   );
 }
 
-type View = 'list' | 'create' | 'match' | 'manage';
+type View = 'list' | 'create' | 'match' | 'history' | 'manage';
 
 function AdminConsole() {
   const { api, hostToken, setHostToken, activeTournamentId, refreshActive, env } = useControl();
@@ -146,7 +147,7 @@ function AdminConsole() {
       <RouteHeader
         icon={ShieldCheck}
         title="Admin Control"
-        subtitle={view === 'create' ? 'New tournament' : view === 'match' ? 'New match' : 'Tournaments and matches'}
+        subtitle={view === 'create' ? 'New tournament' : view === 'match' ? 'New match' : view === 'history' ? 'Match history' : 'Tournaments and matches'}
         actions={
           <>
             <ConnectionBadge />
@@ -173,6 +174,13 @@ function AdminConsole() {
               }}
             />
           </div>
+        ) : view === 'history' ? (
+          <div className="space-y-4">
+            <Button size="sm" icon={LayoutGrid} onClick={() => setView('list')}>
+              Back
+            </Button>
+            <MatchHistory />
+          </div>
         ) : view === 'match' ? (
           <div className="surface p-4 sm:p-6">
             <h2 className="mb-4 font-display text-lg tracking-wide uppercase">New match</h2>
@@ -192,6 +200,7 @@ function AdminConsole() {
               selectedId={selectedId}
               onCreate={() => setView('match')}
               onRematch={rematch}
+              onHistory={() => setView('history')}
               onOpen={(id) => {
                 setSelectedId(id);
                 setView('manage');
