@@ -1,6 +1,6 @@
 ﻿import { Play, Upload, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { callerRate, callerVoiceName, callerVoices, setCallerRate, setCallerVoice, speak } from '../../../services/audio/caller.ts';
+import { czechVoice, callerRate, callerVoiceName, callerVoices, setCallerRate, setCallerVoice, speak } from '../../../services/audio/caller.ts';
 import { Button } from '../../../components/ui.tsx';
 import { DART_SOUND_LABEL } from '../../../engine/dartSounds.ts';
 import { DART_SOUND_KINDS } from '../../../engine/types.ts';
@@ -85,6 +85,11 @@ function VoicePicker() {
       <Button size="sm" onClick={() => speak(['One hundred and eighty!', 'Čech, you require 40'])}>
         Test
       </Button>
+      <p className="w-full text-xs text-text-muted">
+        {czechVoice()
+          ? `Names are read by the Czech voice "${czechVoice()!.name}" on this browser.`
+          : 'This browser has no Czech voice, so names are read in English. Windows: Settings > Time & language > Speech > Add voices > Czech, then restart the browser. Edge also has online Czech voices.'}
+      </p>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { ffaView } from '../engine/ffa.ts';
 import type { TournamentState } from '../engine/state.ts';
 import { isAudioUnlocked, isMuted, onAudioChange, fadeOutWinSong, playWinSong, stopWinSong } from '../services/audio/sound.ts';
 
@@ -13,7 +14,8 @@ export function useSoundState(): { muted: boolean; unlocked: boolean } {
 
 /** Stage: play the win song when the match-winning dart lands; fade it when a card draw starts; stop it if the match is reopened. */
 export function useWinSong(state: TournamentState | null): void {
-  const phase = state?.live?.phase ?? null;
+  // A free-for-all has no match phases: its winner plays the part of POST_MATCH.
+  const phase = state?.ffa ? (ffaView(state.ffa).winner !== null ? 'POST_MATCH' : 'IN_PROGRESS') : (state?.live?.phase ?? null);
   const prev = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     const before = prev.current;

@@ -2,7 +2,7 @@ import { ShieldCheck } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useControl } from '../hooks/ControlProvider.tsx';
 import { describeControlError } from '../services/control/index.ts';
-import { verifyAdminPin } from '../services/tableOps.ts';
+import { withAdminSession } from '../services/tableOps.ts';
 import { Button, Modal, Notice, TextInput } from './ui.tsx';
 
 /**
@@ -19,7 +19,8 @@ export function AdminPinGate({
   title: string;
   children: ReactNode;
   confirmLabel: string;
-  onConfirm: () => Promise<unknown> | void;
+  /** Runs while the one-time admin session is open; the token is only for this call. */
+  onConfirm: (hostToken: string) => Promise<unknown> | void;
   onClose: () => void;
 }) {
   const { api } = useControl();
@@ -31,8 +32,7 @@ export function AdminPinGate({
     setBusy(true);
     setError(null);
     try {
-      await verifyAdminPin(api, pin);
-      await onConfirm();
+      await withAdminSession(api, pin, onConfirm);
       onClose();
     } catch (err) {
       setError(describeControlError(err));

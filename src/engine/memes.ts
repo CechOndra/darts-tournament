@@ -39,7 +39,7 @@ export const MEMES: MemeDef[] = [
   { id: 'CONSISTENCY', name: 'Consistency', template: 'Consistency is key', trigger: 'The same player repeats their own previous score (not a common one like 26, 41, 45, 60, 85)', caption: 'Consistency!', file: 'consistency' },
   { id: 'SIXTY_SEVEN', name: 'Sixty-seven', template: 'Your pick', trigger: 'Exactly 67', caption: 'Sixty-seven!', file: 'sixty-seven' },
   { id: 'THREE_ONES', name: 'Three ones', template: 'Biting lip, hope nobody saw that', trigger: 'Three single 1s in one visit', caption: 'Hope nobody saw that...', file: 'three-ones' },
-  { id: 'BED_AND_BREAKFAST', name: 'Bed and breakfast', template: 'Bed and breakfast (26)', trigger: 'Exactly 26', caption: 'Bed and breakfast.', file: 'bed-and-breakfast' },
+  { id: 'BED_AND_BREAKFAST', name: 'Bed and breakfast', template: 'Bed and breakfast (26)', trigger: 'Single 1, 5 and 20 in any order', caption: 'Bed and breakfast.', file: 'bed-and-breakfast' },
   { id: 'TON_PLUS', name: 'Ton plus', template: 'Stonks', trigger: 'A visit of 100 to 179', caption: 'Stonks.', file: 'ton-plus' },
   { id: 'ALL_MISS', name: 'Three misses', template: 'Visible confusion', trigger: '3 darts and 0 points (no bust)', caption: 'Where did they go?', file: 'all-miss' },
   { id: 'BUST', name: 'Bust', template: 'This is fine (dog in fire)', trigger: 'A bust', caption: 'This is fine.', file: 'bust' },
@@ -91,7 +91,7 @@ export function detectMeme(leg: { visits: MemeVisit[] }, visit: MemeVisit): Meme
   const before = leg.visits.slice(0, idx).filter((v) => v.complete && !v.bust);
   const prev = leg.visits[idx - 1];
   if (visit.scored > 0 && prev?.complete && !prev.bust && prev.scored === visit.scored) return 'SAME_SCORE';
-  if (visit.scored === 26) return 'BED_AND_BREAKFAST';
+  if (visit.scored === 26 && visit.darts.length === 3 && visit.darts.every((d) => d.multiplier === 1) && visit.darts.map((d) => d.segment).sort((a, b) => a - b).join() === '1,5,20') return 'BED_AND_BREAKFAST';
   if (visit.scored === 67) return 'SIXTY_SEVEN';
   if (visit.darts.length === 3 && visit.darts.every((d) => d.segment === 1 && d.multiplier === 1)) return 'THREE_ONES';
   const own = [...before].reverse().find((v) => v.playerId === visit.playerId);

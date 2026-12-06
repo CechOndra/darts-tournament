@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TournamentState } from './state.ts';
 import { ffaThrow, ffaUndo, ffaView, newFfa, type FfaConfig, type FfaGame } from './ffa.ts';
 import type { DartInput } from './scoring.ts';
+import { detectMeme } from './memes.ts';
 
 const config: FfaConfig = { names: ['A', 'B', 'C'], startingScore: 101, mode: 'DOUBLE_OUT', legsToWin: 2 };
 const play = (g: FfaGame, ...darts: DartInput[]) => darts.reduce(ffaThrow, g);
@@ -165,5 +166,15 @@ describe('free-for-all nicknames', () => {
     expect(done.config.names).toEqual(['B', 'A', 'C']);
     expect(ffaLabels(done.config)).toEqual(['Bobby', 'A', 'C']);
     expect(ffaLabels(ffaReorder(done, [2, 1, 0]).config)).toEqual(['C', 'A', 'Bobby']);
+  });
+});
+
+describe('bed and breakfast', () => {
+  const visit = (darts: [number, number][]) => ({ visitIndex: 0, playerId: '0', darts: darts.map(([segment, multiplier]) => ({ segment, multiplier })), scoreBefore: 501, scored: darts.reduce((a, [s, m]) => a + s * m, 0), bust: false, checkout: false, complete: true });
+  const meme = (darts: [number, number][]) => { const v = visit(darts); return detectMeme({ visits: [v] }, v); };
+  it('needs single 1, 5 and 20 in any order', () => {
+    expect(meme([[5, 1], [20, 1], [1, 1]])).toBe('BED_AND_BREAKFAST');
+    expect(meme([[13, 1], [13, 1], [0, 0]])).not.toBe('BED_AND_BREAKFAST');
+    expect(meme([[10, 2], [5, 1], [1, 1]])).not.toBe('BED_AND_BREAKFAST');
   });
 });

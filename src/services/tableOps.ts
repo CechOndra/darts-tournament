@@ -12,10 +12,16 @@ export const HELP_RING_EVENT = 'HELP_RING';
  * as the PIN login) and the session it opens is closed again immediately, so the tablet
  * never keeps admin rights.
  */
-export async function verifyAdminPin(api: ControlApi, pin: string): Promise<void> {
+export async function withAdminSession<T>(api: ControlApi, pin: string, run: (hostToken: string) => Promise<T> | T): Promise<T> {
   const token = await api.hostPinLogin(pin);
-  await api.logout(token).catch(() => undefined);
+  try {
+    return await run(token);
+  } finally {
+    await api.logout(token).catch(() => undefined);
+  }
 }
+
+export const verifyAdminPin = (api: ControlApi, pin: string): Promise<void> => withAdminSession(api, pin, () => undefined);
 
 /** "Call admin": banner on stage + admin until resolved, plus an alert sound. */
 export async function callAdmin(transport: AppTransport, matchId: string | null): Promise<void> {

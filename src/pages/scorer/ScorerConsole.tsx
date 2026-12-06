@@ -23,6 +23,7 @@ import { teamsToChoose } from '../../engine/hands.ts';
 import { HandChooser } from './HandChooser.tsx';
 import { MatchOver } from '../../components/match/MatchOver.tsx';
 import { DeviceSound } from './DeviceSound.tsx';
+import { RematchButton } from './RematchButton.tsx';
 import { CloseStageCard } from './CloseStageCard.tsx';
 import { dartLabel, dartPoints } from '../../engine/scoring.ts';
 import type { MatchView } from '../../engine/match.ts';
@@ -159,7 +160,8 @@ function UpNextPhase({ onPractice }: { onPractice: () => void }) {
     return (
       <Panel className="col-span-2 items-center justify-center text-center">
         <MatchOver state={state} />
-        <p className="text-text-muted">Start a rematch or a new match in Admin.</p>
+        <RematchButton />
+        <p className="text-text-muted">Or start a new match in Admin.</p>
       </Panel>
     );
   }
@@ -387,6 +389,7 @@ function PostMatchPhase() {
         <Button size="lg" variant="primary" icon={FastForward} className="min-h-24 text-2xl" disabled={!!state.cards.pendingDiscard} onClick={() => void dispatch({ type: 'CONTINUE_TO_NEXT' }, { persist: 'immediate' })}>
           {isOneOff(state) ? 'Finish Match' : END_MATCH_LABEL[state.settings.table.endMatchLabel ?? 'END_SCOREKEEPING_PASS']}
         </Button>
+        {isOneOff(state) && <RematchButton className="min-h-16" />}
         <Button size="lg" icon={RotateCcw} className="min-h-16 border-accent-warning/60 text-accent-warning" onClick={() => void undoDart(transport)}>
           Undo Last Dart (Reopen Match)
         </Button>
