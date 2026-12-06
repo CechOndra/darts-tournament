@@ -5,7 +5,7 @@ import { IconPicker } from '../../components/admin/IconPicker.tsx';
 import { RulesForm } from '../../components/admin/RulesForm.tsx';
 import { Avatar, Button, Field, Modal, Notice, SegmentedControl, TextInput, Toggle } from '../../components/ui.tsx';
 import { emptySlots, seatPlayer, type LibraryItem, type TeamSlot } from '../../engine/library.ts';
-import { MATCH_RULES, oneOffSetup } from '../../engine/oneOff.ts';
+import { MATCH_RULES, oneOffSetup, TEAM_NAME_MAX } from '../../engine/oneOff.ts';
 import { mergeRules } from '../../engine/reducer.ts';
 import { buildTournament } from '../../engine/tournament.ts';
 import { MATCH_FORMATS, type FinishType, type GameRules, type HandSetup, type MatchFormat } from '../../engine/types.ts';
@@ -100,8 +100,8 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
             <p className="font-display text-sm tracking-widest text-text-muted uppercase">Side {t + 1}</p>
             <TextInput
               aria-label={`Side ${t + 1} team name`}
-              placeholder="Team name (optional)"
-              maxLength={30}
+              placeholder="Team name (default: nicknames)"
+              maxLength={TEAM_NAME_MAX}
               value={teamNames[t]}
               onChange={(e) => setTeamNames((n) => (t === 0 ? [e.target.value, n[1]] : [n[0], e.target.value]))}
             />

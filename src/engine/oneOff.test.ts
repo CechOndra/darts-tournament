@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LibraryItem } from './library.ts';
-import { MATCH_RULES, oneOffSetup, rematchState } from './oneOff.ts';
+import { MATCH_RULES, oneOffSetup, rematchState, sideName } from './oneOff.ts';
 import { tournamentReducer } from './reducer.ts';
 import { buildTournament } from './tournament.ts';
 
@@ -24,6 +24,8 @@ describe('one-off match', () => {
     const sides = [['a', 'b'], ['c', 'd']].map((playerIds) => ({ teamId: '', playerIds }));
     const named = buildTournament(oneOffSetup({ id: 'm-3', createdAt: 1, sides, library, format: 'BO3', rules: MATCH_RULES, ranked: true, teamNames: ['The Bulls', '  '] }));
     expect(named.teams.map((t) => t.name)).toEqual(['The Bulls', 'C & D']);
+    expect(sideName(undefined, ['Anna', 'Ben'], ['', 'Benny'])).toBe('Anna & Benny');
+    expect(sideName(undefined, ['Alexandra Novotná', 'Bartoloměj Hůlek'])).toHaveLength(30);
   });
 
   it('rejects empty or doubled seats', () => {
