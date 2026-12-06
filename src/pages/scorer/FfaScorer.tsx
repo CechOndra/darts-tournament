@@ -1,6 +1,6 @@
-import { ArrowDown, ArrowUp, LayoutPanelTop, LockKeyhole, RotateCcw, Rows3, Shuffle } from 'lucide-react';
+import { ArrowDown, ArrowUp, Focus, LayoutPanelTop, LockKeyhole, RotateCcw, Rows3, Shuffle } from 'lucide-react';
 import { useState } from 'react';
-import { FfaPlay } from '../../components/match/FfaBoard.tsx';
+import { FfaPlay, type FfaLook } from '../../components/match/FfaBoard.tsx';
 import { useRecent } from '../../components/match/FfaWheel.tsx';
 import { FullscreenButton } from '../../components/StatusIndicators.tsx';
 import { Button } from '../../components/ui.tsx';
@@ -10,7 +10,7 @@ import { usePresenceRole } from '../../hooks/useTransport.ts';
 import { DeviceSound } from './DeviceSound.tsx';
 
 /** The board and keypad of a live free-for-all, wired to the shared state. Used on the scorer and in the admin. */
-export function FfaControl({ compact = false }: { compact?: boolean }) {
+export function FfaControl({ look = 'normal' }: { look?: FfaLook }) {
   const state = useTournamentState();
   const game = state?.ffa;
   const dispatch = useDispatch();
@@ -31,7 +31,7 @@ export function FfaControl({ compact = false }: { compact?: boolean }) {
         const left = wheelRemaining(game.config);
         send({ type: 'FFA_SKIP_WHEEL', rest: shuffled(left.length).map((i) => left[i]!) });
       }}
-      compact={compact}
+      look={look}
       routes={state?.settings.visibility.checkoutRoutes}
       onDart={(segment, multiplier) => send({ type: 'FFA_THROW', segment, multiplier })}
       onUndo={() => send({ type: 'FFA_UNDO' })}
@@ -71,29 +71,36 @@ function FfaOrder({ names, onOrder }: { names: string[]; onOrder: (order: number
   );
 }
 
-const COMPACT_KEY = 'darts.ffa.compact';
+const LOOK_KEY = 'darts.ffa.look';
+const LOOKS: { id: FfaLook; label: string; icon: typeof Rows3 }[] = [
+  { id: 'normal', label: 'Normal look', icon: Rows3 },
+  { id: 'compact', label: 'Compact look', icon: LayoutPanelTop },
+  { id: 'focus', label: 'Focus look', icon: Focus },
+];
 
 export function FfaScorer({ onLock }: { onLock: () => void }) {
   usePresenceRole('scorer', true);
   const state = useTournamentState();
-  // Per tablet: the compact look puts every player and the keypad on one screen.
-  const [compact, setCompact] = useState(() => localStorage.getItem(COMPACT_KEY) === '1');
-  const toggle = () => {
-    localStorage.setItem(COMPACT_KEY, compact ? '0' : '1');
-    setCompact(!compact);
+  // Per tablet: compact = every player a column; focus = the thrower gets the screen.
+  const [look, setLook] = useState<FfaLook>(() => (localStorage.getItem(LOOK_KEY) as FfaLook | null) ?? (localStorage.getItem('darts.ffa.compact') === '1' ? 'compact' : 'normal'));
+  const next = LOOKS[(LOOKS.findIndex((l) => l.id === look) + 1) % LOOKS.length]!;
+  const cycle = () => {
+    localStorage.setItem(LOOK_KEY, next.id);
+    setLook(next.id);
   };
+  const compact = look !== 'normal';
   return (
     <div className={`touch-route flex min-h-dvh flex-col gap-3 bg-bg-primary ${compact ? 'h-dvh p-2' : 'p-4'}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="font-display text-lg tracking-wide uppercase">Free-for-all · {state?.ffa?.config.startingScore}</h1>
         <div className="flex gap-2">
-          <Button size="sm" icon={compact ? Rows3 : LayoutPanelTop} onClick={toggle} aria-pressed={compact}>{compact ? 'Normal look' : 'Compact look'}</Button>
+          <Button size="sm" icon={next.icon} onClick={cycle} title={`Switch to the ${next.label.toLowerCase()}`}>{next.label}</Button>
           <DeviceSound />
           <FullscreenButton />
           <Button size="sm" icon={LockKeyhole} onClick={onLock}>Lock</Button>
         </div>
       </div>
-      <FfaControl compact={compact} />
+      <FfaControl look={look} />
     </div>
   );
 }

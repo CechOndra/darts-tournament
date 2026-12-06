@@ -49,7 +49,7 @@ function pickVoice(): SpeechSynthesisVoice | null {
 }
 
 /** Names are read by a Czech voice when the device has one (also names without accents: Ondra, Kaja); English voices mangle them. */
-const czechVoice = () => callerVoices().find((v) => v.lang.toLowerCase().startsWith('cs')) ?? null;
+export const czechVoice = (): SpeechSynthesisVoice | null => callerVoices().find((v) => /^cs([-_]|$)/i.test(v.lang) || /czech|čeština|jakub|antonin|vlasta|zuzana/i.test(v.name)) ?? null;
 
 // Browsers fill the voice list late: ask once now so the first announcement already sees the Czech voice.
 if (typeof speechSynthesis !== 'undefined') {
