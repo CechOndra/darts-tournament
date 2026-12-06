@@ -106,7 +106,7 @@ function TeamPanel({ state, view, side, size, history }: { state: TournamentStat
         <div className="flex min-w-0 items-center gap-4">
           {xl && team?.logoDataUrl && <TeamLogo name={team.name} src={team.logoDataUrl} size={88} />}
           <div className="min-w-0 space-y-2">
-            <p className={`min-w-0 truncate font-display font-bold uppercase ${xl ? 'text-5xl' : 'text-xl'}`}>{teamName(state, teamId)}</p>
+            <p className={`-my-1.5 min-w-0 truncate py-1.5 font-display font-bold uppercase ${xl ? 'text-5xl' : 'text-xl'}`}>{teamName(state, teamId)}</p>
             <LegPips won={view.legsWon[side]} target={view.legsToWin} size={size} />
           </div>
         </div>
@@ -125,7 +125,7 @@ function TeamPanel({ state, view, side, size, history }: { state: TournamentStat
           return (
             <div key={p.id} className={`flex items-center gap-2 rounded-full pr-3 ${throwing ? 'bg-accent-gold/15 ring-2 ring-accent-gold' : ''}`}>
               <Avatar name={p.name} src={p.avatarDataUrl} size={xl ? 80 : 36} />
-              <span className={`truncate ${xl ? 'max-w-60 text-3xl' : 'max-w-32 text-sm'} ${throwing ? 'font-semibold text-text-primary' : 'text-text-muted'}`}>{label(p)}</span>
+              <span className={`-my-1 truncate py-1 ${xl ? 'max-w-60 text-3xl' : 'max-w-32 text-sm'} ${throwing ? 'font-semibold text-text-primary' : 'text-text-muted'}`}>{label(p)}</span>
             </div>
           );
         })}

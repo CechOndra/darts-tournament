@@ -53,7 +53,7 @@ export interface MemeSettings {
   caption: boolean;
 }
 
-export const DEFAULT_MEMES: MemeSettings = { enabled: true, off: [], seconds: 5, speech: false, caption: true };
+export const DEFAULT_MEMES: MemeSettings = { enabled: true, off: [], seconds: 7, speech: false, caption: true };
 export const memeSettings = (state: TournamentState): MemeSettings => ({ ...DEFAULT_MEMES, ...state.settings.memes });
 
 /** The meme moment of a just-finished visit (highest priority first), or null. */

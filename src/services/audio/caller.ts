@@ -48,9 +48,24 @@ function pickVoice(): SpeechSynthesisVoice | null {
   return voice;
 }
 
+/** A name with Czech letters is read by a Czech voice when the device has one; English voices mangle it. */
+const hasCzech = (t: string) => /[áčďéěíňóřšťúůýž]/i.test(t);
+const czechVoice = () => callerVoices().find((v) => v.lang.toLowerCase().startsWith('cs')) ?? null;
+
 export function speak(lines: string[]): void {
   if (!lines.length || isMuted() || typeof speechSynthesis === 'undefined') return;
-  for (const line of lines) {
+  for (const raw of lines) {
+    // "Hůlková, you require 40": the name alone goes to the Czech voice, the rest stays English.
+    const named = /^(.+?), (you require .+)$/.exec(raw);
+    const cs = named && hasCzech(named[1]!) ? czechVoice() : null;
+    if (named && cs) {
+      const n = new SpeechSynthesisUtterance(named[1]);
+      n.voice = cs;
+      n.lang = cs.lang;
+      n.rate = callerRate();
+      speechSynthesis.speak(n);
+    }
+    const line = named && cs ? named[2]! : raw;
     const u = new SpeechSynthesisUtterance(line);
     const v = pickVoice();
     if (v) u.voice = v;

@@ -30,17 +30,27 @@ export interface OneOffInput {
   format: MatchFormat;
   rules: GameRules;
   ranked: boolean;
+  /** Optional names for the two sides; blank = the player names joined. */
+  teamNames?: [string, string];
   /** Missing = no Power Cards. */
   hand?: HandSetup;
 }
 
-export function oneOffSetup({ id, createdAt, sides, library, format, rules, ranked, hand }: OneOffInput): TournamentSetup {
+/** Longest team name: keeps it on one line on the stage and in the headers. */
+export const TEAM_NAME_MAX = 30;
+/** Typed name, else the nicknames (or names) joined with "&"; always capped. */
+export function sideName(typed: string | undefined, names: string[], nicknames: string[] = []): string {
+  const full = typed?.trim() || names.map((n, i) => nicknames[i] || n).join(' & ');
+  return full.length > TEAM_NAME_MAX ? `${full.slice(0, TEAM_NAME_MAX - 1).trimEnd()}…` : full;
+}
+
+export function oneOffSetup({ id, createdAt, sides, library, format, rules, ranked, hand, teamNames }: OneOffInput): TournamentSetup {
   const seats = sides.flatMap((s) => s.playerIds);
   const known = new Set(library.filter((i) => i.kind === 'PLAYER').map((i) => i.id));
   if (sides.length !== 2 || !seats.every((p) => known.has(p))) throw new Error('Pick a player for every seat.');
   if (new Set(seats).size !== seats.length) throw new Error('A player can only sit in one seat.');
   // The large card photo is left out: every match keeps its own copy of the pictures.
-  const roster = slotsToRoster(sides, library, []).map(({ futPhotoDataUrls: _large, ...row }) => ({ ...row, teamName: row.playerNames.join(' & ') }));
+  const roster = slotsToRoster(sides, library, []).map(({ futPhotoDataUrls: _large, ...row }, i) => ({ ...row, teamName: sideName(teamNames?.[i], row.playerNames, row.nicknames) }));
   return {
     id,
     name: roster.map((r) => r.teamName).join(' vs '),

@@ -189,13 +189,13 @@
     width: 26rem;
     height: 26rem;
     transform-style: preserve-3d;
-    animation: 2s cubic-bezier(0.15, 0.6, 0.3, 1) both;
   }
+  /* The whole shorthand lives with the name: the production minifier turns a name-less shorthand into `animation: none`. */
   .coin-land-home {
-    animation-name: coin-spin-home;
+    animation: coin-spin-home 2s cubic-bezier(0.15, 0.6, 0.3, 1) both;
   }
   .coin-land-away {
-    animation-name: coin-spin-away;
+    animation: coin-spin-away 2s cubic-bezier(0.15, 0.6, 0.3, 1) both;
   }
   .coin-face {
     position: absolute;
