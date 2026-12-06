@@ -1,7 +1,8 @@
 import { Toggle } from '../../../components/ui.tsx';
+import { DART_SOUND_LABEL } from '../../../engine/dartSounds.ts';
 import { memeSettings } from '../../../engine/memes.ts';
 import type { TournamentState } from '../../../engine/state.ts';
-import type { VisibilitySettings } from '../../../engine/types.ts';
+import { DART_SOUND_KINDS, type VisibilitySettings } from '../../../engine/types.ts';
 import { useDispatch } from '../../../hooks/TransportProvider.tsx';
 
 /** Quick on/off switches for the night (apply instantly on every device). */
@@ -38,6 +39,19 @@ export function LiveSwitches({ state }: { state: TournamentState }) {
         checked={memes.enabled}
         onChange={(enabled) => void dispatch({ type: 'UPDATE_MEME_SETTINGS', patch: { enabled } }, { persist: 'immediate' })}
       />
+      <div className="space-y-1 py-2">
+        <p className="text-sm font-semibold">Dart sounds</p>
+        <p className="text-xs text-text-muted">A short, quiet sound for each dart. Plays on the stage, or on a tablet with its Sound switched on. A meme on the last dart of a visit goes first.</p>
+        {DART_SOUND_KINDS.map((k) => (
+          <Toggle
+            key={k}
+            label={DART_SOUND_LABEL[k].name}
+            description={DART_SOUND_LABEL[k].description}
+            checked={v.dartSounds?.includes(k) === true}
+            onChange={(on) => set({ dartSounds: on ? [...(v.dartSounds ?? []), k] : (v.dartSounds ?? []).filter((x) => x !== k) })}
+          />
+        ))}
+      </div>
       <Toggle label="Small join QR on the stage" checked={v.showJoinQr !== false} onChange={(showJoinQr) => set({ showJoinQr })} />
     </div>
   );

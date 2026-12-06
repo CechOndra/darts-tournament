@@ -1,14 +1,19 @@
-﻿import { Upload, Undo2 } from 'lucide-react';
+﻿import { Play, Upload, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { callerRate, callerVoiceName, callerVoices, setCallerRate, setCallerVoice, speak } from '../../../services/audio/caller.ts';
 import { Button } from '../../../components/ui.tsx';
+import { DART_SOUND_LABEL } from '../../../engine/dartSounds.ts';
+import { DART_SOUND_KINDS } from '../../../engine/types.ts';
 import { MEMES } from '../../../engine/memes.ts';
+import { playDartSound } from '../../../services/audio/darts.ts';
+import { unlockAudio } from '../../../services/audio/sound.ts';
 import { clearOverride, hasOverride, onOverridesChange, setOverride } from '../../../services/audio/overrides.ts';
 
 const SLOTS = [
   { key: 'win', name: 'Match win song', hint: 'audio/game-win.mp3' },
   ...['airhorn', 'applause', 'drumroll', 'oooh', 'boo', 'fanfare'].map((id) => ({ key: `crowd:${id}`, name: `Crowd: ${id}`, hint: `sounds/${id}.mp3` })),
   ...['180', '140', '100', 'noscore', 'gameshot-leg', 'gameshot-match'].map((k) => ({ key: `callout:${k}`, name: `Callout: ${k}`, hint: `callouts/${k}.mp3` })),
+  ...DART_SOUND_KINDS.map((k) => ({ key: `dart:${k}`, name: `Dart: ${DART_SOUND_LABEL[k].name}`, hint: `darts/${k.toLowerCase()}.mp3, otherwise generated in the app` })),
   ...MEMES.map((m) => ({ key: `meme:${m.file}`, name: `Meme: ${m.name}`, hint: `memes/${m.file}.mp3` })),
 ];
 
@@ -25,6 +30,9 @@ function Slot({ slot }: { slot: (typeof SLOTS)[number] }) {
         <span className="block truncate text-xs text-text-muted">{custom ? 'Using your uploaded file' : `Default: ${slot.hint}`}</span>
       </span>
       <input ref={input} type="file" accept="audio/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void setOverride(slot.key, f); e.target.value = ''; }} />
+      {slot.key.startsWith('dart:') && (
+        <Button size="sm" icon={Play} onClick={() => void unlockAudio().then(() => playDartSound(slot.key.slice(5) as (typeof DART_SOUND_KINDS)[number]))}>Play</Button>
+      )}
       <Button size="sm" icon={Upload} onClick={() => input.current?.click()}>Upload</Button>
       {custom && <Button size="sm" icon={Undo2} onClick={() => void clearOverride(slot.key)}>Use default</Button>}
     </li>

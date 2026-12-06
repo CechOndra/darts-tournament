@@ -1,4 +1,4 @@
-import { Download, KeyRound, PauseCircle, RotateCcw, ShieldAlert, Smartphone, Upload } from 'lucide-react';
+import { Download, Eye, KeyRound, PauseCircle, RotateCcw, ShieldAlert, Smartphone, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Badge, Button, Field, Modal, Notice, Select, TextInput } from '../../../components/ui.tsx';
 import { DUTY_RULE_LABEL } from '../../../components/admin/labels.ts';
@@ -7,6 +7,7 @@ import { useDispatch, useTransportContext } from '../../../hooks/TransportProvid
 import { useAsyncAction } from '../../../hooks/useTransport.ts';
 import { describeControlError } from '../../../services/control/index.ts';
 import { countActiveScorers, countByRole } from '../../../services/presence.ts';
+import { recallPin } from '../../../services/pinMemory.ts';
 import { backupFileName, createBackup, parseBackup, rotatePinAndKick } from '../../../services/tournamentOps.ts';
 import type { TournamentState } from '../../../engine/state.ts';
 
@@ -15,6 +16,8 @@ export function PinRotation({ compact = false }: { compact?: boolean }) {
   const { transport, peers } = useTransportContext();
   const [pin, setPin] = useState('');
   const [done, setDone] = useState<string | null>(null);
+  const [shown, setShown] = useState(false);
+  const saved = recallPin(transport.tournamentId);
   const { busy, error, run } = useAsyncAction();
   const scorers = countActiveScorers(peers);
 
@@ -36,6 +39,13 @@ export function PinRotation({ compact = false }: { compact?: boolean }) {
           </span>
         </Notice>
       )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" icon={Eye} onClick={() => setShown(!shown)} disabled={!saved}>
+          {shown ? 'Hide PIN' : 'Show scorer PIN'}
+        </Button>
+        {shown && saved && <strong className="font-mono text-2xl tracking-[0.3em] text-accent-gold">{saved}</strong>}
+        {!saved && <span className="text-xs text-text-muted">Not remembered on this computer (set elsewhere or before this feature): rotate it below.</span>}
+      </div>
       <div className={`flex flex-wrap items-end gap-2 ${compact ? '' : ''}`}>
         <Field label="New scorer PIN">
           {(id) => (

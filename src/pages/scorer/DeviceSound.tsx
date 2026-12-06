@@ -5,6 +5,7 @@ import { useTournamentState } from '../../hooks/TransportProvider.tsx';
 import { useMatchView } from '../../hooks/useMatch.ts';
 import { useWinSong } from '../../hooks/useSound.ts';
 import { setMuted, stopWinSong, unlockAudio } from '../../services/audio/sound.ts';
+import { DartSounds } from '../stage/DartSounds.tsx';
 import { ScoreCaller } from '../stage/ScoreCaller.tsx';
 
 const KEY = 'darts.scorer.sound';
@@ -35,5 +36,10 @@ function Speakers() {
   const state = useTournamentState()!;
   const view = useMatchView(state);
   useWinSong(state);
-  return <ScoreCaller state={state} view={view} />;
+  return (
+    <>
+      <ScoreCaller state={state} view={view} />
+      <DartSounds state={state} view={view} />
+    </>
+  );
 }
