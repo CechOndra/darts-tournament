@@ -65,10 +65,21 @@ const SYNTH: Record<DartSoundKind, () => void> = {
   MISS: swoosh,
 };
 
-/** An uploaded file (slot dart:<kind>) wins over the generated sound. */
+/** Project files public/darts/<kind>.mp3 (hot, treble, double, bull, miss), found once at start; every device gets them. */
+const fileUrl = new Map<string, string>();
+if (typeof fetch !== 'undefined') {
+  for (const k of ['HOT', 'TREBLE', 'DOUBLE', 'BULL', 'MISS']) {
+    const url = `${import.meta.env.BASE_URL}darts/${k.toLowerCase()}.mp3`;
+    fetch(url, { method: 'HEAD' })
+      .then((r) => r.ok && (r.headers.get('content-type') ?? '').startsWith('audio') && fileUrl.set(k, url))
+      .catch(() => undefined);
+  }
+}
+
+/** Order: a file uploaded in this browser (slot dart:<kind>), then the project file, then the generated sound. */
 export function playDartSound(kind: DartSoundKind): void {
   if (isMuted() || !isAudioUnlocked()) return;
-  const custom = overrideUrl(`dart:${kind}`);
+  const custom = overrideUrl(`dart:${kind}`) ?? fileUrl.get(kind);
   if (custom) {
     const a = new Audio(custom);
     a.volume = VOLUME;

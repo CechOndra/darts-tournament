@@ -13,7 +13,7 @@ const SLOTS = [
   { key: 'win', name: 'Match win song', hint: 'audio/game-win.mp3' },
   ...['airhorn', 'applause', 'drumroll', 'oooh', 'boo', 'fanfare'].map((id) => ({ key: `crowd:${id}`, name: `Crowd: ${id}`, hint: `sounds/${id}.mp3` })),
   ...['180', '140', '100', 'noscore', 'gameshot-leg', 'gameshot-match'].map((k) => ({ key: `callout:${k}`, name: `Callout: ${k}`, hint: `callouts/${k}.mp3` })),
-  ...DART_SOUND_KINDS.map((k) => ({ key: `dart:${k}`, name: `Dart: ${DART_SOUND_LABEL[k].name}`, hint: 'generated in the app' })),
+  ...DART_SOUND_KINDS.map((k) => ({ key: `dart:${k}`, name: `Dart: ${DART_SOUND_LABEL[k].name}`, hint: `darts/${k.toLowerCase()}.mp3, otherwise generated in the app` })),
   ...MEMES.map((m) => ({ key: `meme:${m.file}`, name: `Meme: ${m.name}`, hint: `memes/${m.file}.mp3` })),
 ];
 
