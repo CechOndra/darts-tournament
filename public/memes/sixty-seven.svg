@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <rect width="800" height="800" fill="#fffbef"/>
+  <rect x="16" y="16" width="768" height="768" rx="18" fill="none" stroke="#1b7fae" stroke-width="4" stroke-dasharray="18 12"/>
+  <text x="400" y="290" text-anchor="middle" fill="#1b7fae" font-family="Oswald, Arial Narrow, sans-serif" font-size="56" font-weight="700">SIXTY-SEVEN</text>
+  <text x="400" y="370" text-anchor="middle" fill="#141414" font-family="Arial, sans-serif" font-size="30">Meme: Your pick</text>
+  <text x="400" y="430" text-anchor="middle" fill="#4a4a4a" font-family="Arial, sans-serif" font-size="24">When: Exactly 67</text>
+  <text x="400" y="560" text-anchor="middle" fill="#4a4a4a" font-family="monospace" font-size="22">Replace: public/memes/sixty-seven.png</text>
+  <text x="400" y="600" text-anchor="middle" fill="#4a4a4a" font-family="monospace" font-size="18">(.jpg .gif .webp also work; optional sound: sixty-seven.mp3)</text>
+</svg>

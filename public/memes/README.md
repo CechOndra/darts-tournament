@@ -7,7 +7,10 @@ placeholders: put your own image next to them with the same name and it is used 
 
 | File name           | Suggested meme                    | Shown when                                              |
 | ------------------- | --------------------------------- | ------------------------------------------------------- |
-| `same-score`        | Spider-Man pointing at Spider-Man | Same 3-dart score as the opponent or your previous visit |
+| `same-score`        | Spider-Man pointing at Spider-Man | The very previous visit had the same score              |
+| `consistency`       | Consistency is key                | Same player repeats their score (not 26, 41, 45, 60, 85...) |
+| `sixty-seven`       | your pick                         | Exactly 67                                              |
+| `three-ones`        | Biting lip, hope nobody saw that  | Three single 1s in one visit                            |
 | `maximum`           | Leo cheers                        | 180                                                     |
 | `ton-plus`          | Stonks                            | 100 to 179                                              |
 | `bed-and-breakfast` | Bed and breakfast                 | Exactly 26                                              |
@@ -16,6 +19,8 @@ placeholders: put your own image next to them with the same name and it is used 
 | `big-checkout`      | Galaxy brain                      | Checkout of 100+                                        |
 | `bull-finish`       | Mic drop                          | Finishing on the bull                                   |
 | `madhouse`          | Madhouse                          | Finishing on double 1                                   |
+
+Several versions: add `bust-2.webp`, `bust-3.webp`... (up to 8, no gaps in the numbers). One is picked at random each time, never the same twice in a row. Each can have its own sound (`bust-2.mp3`).
 
 Optional sound: `<name>.mp3` plays with the meme (otherwise the admin can turn on spoken captions).
 

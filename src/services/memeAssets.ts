@@ -33,6 +33,26 @@ function memeSound(file: string): Promise<string | null> {
   return p;
 }
 
+const MAX_VARIANTS = 8;
+const lastPick = new Map<string, string>();
+
+/**
+ * Several versions of one meme: `bust`, `bust-2`, `bust-3`... (image and/or mp3, numbered without gaps).
+ * One is chosen at random, never the same one twice in a row, so a meme that fires often stays fresh.
+ */
+export async function pickVariant(file: string): Promise<string> {
+  const names = [file];
+  for (let n = 2; n <= MAX_VARIANTS; n++) {
+    const name = `${file}-${n}`;
+    if (!(await memeImage(name)) && !(await memeSound(name))) break;
+    names.push(name);
+  }
+  const fresh = names.length > 1 ? names.filter((n) => n !== lastPick.get(file)) : names;
+  const chosen = fresh[Math.floor(Math.random() * fresh.length)]!;
+  lastPick.set(file, chosen);
+  return chosen;
+}
+
 /** The meme's mp3 if there is one, otherwise (optionally) the caption read aloud. */
 export async function playMemeAudio(file: string, caption: string, speech: boolean): Promise<void> {
   if (isMuted() || !isAudioUnlocked()) return;
