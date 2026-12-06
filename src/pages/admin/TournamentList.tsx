@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, BarChart3, FolderOpen, Plus, Radio, RefreshCw, Repeat, RotateCcw, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, BarChart3, Dumbbell, FolderOpen, Plus, Radio, RefreshCw, Repeat, RotateCcw, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Modal, Notice, Select, TextInput, Toggle } from '../../components/ui.tsx';
 import { TRASH_DAYS, trashPlan } from '../../engine/history.ts';
@@ -17,6 +17,7 @@ export function TournamentList({
   onCreate,
   onRematch,
   onHistory,
+  onPractice,
 }: {
   selectedId: string | null;
   onOpen: (id: string) => void;
@@ -24,6 +25,7 @@ export function TournamentList({
   /** Given = the list of one-off matches instead of tournaments. */
   onRematch?: (id: string) => Promise<void>;
   onHistory?: () => void;
+  onPractice?: () => void;
 }) {
   const matches = !!onRematch;
   const noun = matches ? 'match' : 'tournament';
@@ -74,6 +76,11 @@ export function TournamentList({
           {onHistory && (
             <Button size="sm" icon={BarChart3} onClick={onHistory}>
               History &amp; stats
+            </Button>
+          )}
+          {onPractice && (
+            <Button size="sm" icon={Dumbbell} onClick={onPractice}>
+              Practice
             </Button>
           )}
           <Button size="sm" variant="primary" icon={Plus} onClick={onCreate}>

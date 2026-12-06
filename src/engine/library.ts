@@ -5,7 +5,7 @@ import type { RosterRow } from './types.ts';
 export interface LibraryItem {
   id: string;
   /** 'PRESET' = a saved one-off match setup (kept here so it syncs like players, no database change). */
-  kind: 'PLAYER' | 'TEAM' | 'PRESET';
+  kind: 'PLAYER' | 'TEAM' | 'PRESET' | 'PRACTICE';
   name: string;
   nickname?: string;
   avatarDataUrl?: string | null;
@@ -14,6 +14,8 @@ export interface LibraryItem {
   /** The profile picture was uploaded separately: a new player photo must not replace it. */
   ownProfile?: boolean;
   preset?: import('./presets.ts').MatchPreset;
+  /** A saved practice drill (kind 'PRACTICE'). */
+  practice?: import('./drills.ts').PracticeRecord;
 }
 
 /** One team being put together in the wizard: library ids, '' = empty seat. */
