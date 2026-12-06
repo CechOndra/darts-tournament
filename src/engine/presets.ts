@@ -7,6 +7,7 @@ export const MAX_PRESETS = 5;
 /** Stage extras that are normally switched live; a preset sets them before the match starts. */
 export interface StageExtras {
   scoreCaller?: boolean;
+  winSong?: boolean;
   callRequire?: boolean;
   dartSounds?: DartSoundKind[];
   memes?: boolean;
@@ -38,6 +39,7 @@ export function presetSlot(existing: PresetItem[], name: string): { id: string |
 export function applyStageExtras(state: TournamentState, stage: StageExtras): void {
   const v = state.settings.visibility;
   if (stage.scoreCaller !== undefined) v.scoreCaller = stage.scoreCaller;
+  if (stage.winSong !== undefined) v.winSong = stage.winSong;
   if (stage.callRequire !== undefined) v.callRequire = stage.callRequire;
   if (stage.dartSounds) v.dartSounds = stage.dartSounds;
   if (stage.memes !== undefined) state.settings.memes = { ...state.settings.memes, enabled: stage.memes };

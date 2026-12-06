@@ -15,6 +15,8 @@ const STATS: { label: string; value: (t: PlayerTotals) => string | number }[] = 
   { label: 'Best visit', value: (t) => t.highestVisit },
   { label: '180s', value: (t) => t.maximums },
   { label: 'Best checkout', value: (t) => t.highestCheckout || '-' },
+  { label: 'Checkout %', value: (t) => (t.checkoutPct === null ? '-' : `${t.checkoutPct}% (${t.checkouts}/${t.doubleDarts})`) },
+  { label: 'Best leg (1v1)', value: (t) => (t.bestLeg === null ? '-' : `${t.bestLeg} darts`) },
 ];
 
 const EXCLUDED_KEY = 'darts.history.excluded';
@@ -64,6 +66,7 @@ export function MatchHistory() {
         <SegmentedControl ariaLabel="Period" value={filter.days} options={[{ value: 0, label: 'All time' }, { value: 90, label: '3 months' }, { value: 30, label: '30 days' }]} onChange={(days) => setFilter({ ...filter, days })} />
         <SegmentedControl ariaLabel="Match type" value={filter.type} options={[{ value: 'RANKED', label: 'Ranked' }, { value: 'FUN', label: 'Fun' }, { value: 'ALL', label: 'Both' }]} onChange={(type) => setFilter({ ...filter, type })} />
         <SegmentedControl ariaLabel="Game" value={filter.power ? 'POWER' : 'NORMAL'} options={[{ value: 'NORMAL', label: 'Normal' }, { value: 'POWER', label: 'Power cards' }]} onChange={(v) => setFilter({ ...filter, power: v === 'POWER' })} />
+        <SegmentedControl ariaLabel="Start score" value={filter.startingScore ?? 0} options={[{ value: 0, label: 'Any score' }, { value: 301, label: '301' }, { value: 501, label: '501' }]} onChange={(startingScore) => setFilter({ ...filter, startingScore })} />
         <SegmentedControl ariaLabel="Source" value={filter.source ?? 'ALL'} options={[{ value: 'ALL', label: 'Everything' }, { value: 'MATCHES', label: 'Matches' }, { value: 'TOURNAMENTS', label: 'Tournaments' }]} onChange={(source) => setFilter({ ...filter, source })} />
       </div>
 

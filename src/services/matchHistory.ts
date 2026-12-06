@@ -2,7 +2,7 @@ import { summarize, type MatchRecord } from '../engine/history.ts';
 import { migrateState, type TournamentState } from '../engine/state.ts';
 import type { ControlApi } from './control/types.ts';
 
-const KEY = 'darts.history.v2';
+const KEY = 'darts.history.v3';
 type Cache = Record<string, { updatedAt: number; records: MatchRecord[] }>;
 
 /**

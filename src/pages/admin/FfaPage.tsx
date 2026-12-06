@@ -41,6 +41,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
   const [memes, setMemes] = useState(true);
   const [sounds, setSounds] = useState(true);
   const [caller, setCaller] = useState(true);
+  const [winSong, setWinSong] = useState(true);
 
   useEffect(() => {
     if (hostToken) api.listLibrary(hostToken).then(setLibrary, (err) => setLoadError(describeLibraryError(err)));
@@ -68,10 +69,10 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
       const game = newFfa({ names, startingScore, mode, legsToWin: legs, ids: chosen.map((p) => p?.id ?? ''), nicknames: chosen.map((p) => p?.nickname ?? ''), avatars: chosen.map((p) => p?.avatarDataUrl ?? null), photos, wheel: starts === 'WHEEL' || undefined, wheelSeconds: starts === 'WHEEL' ? Math.min(30, Math.max(2, Number(spinSeconds) || 5)) : undefined });
       const state = {
         ...base,
-        meta: { id, name: `Free-for-all: ${names.join(', ')}`, createdAt: Date.now(), kind: 'FFA' as const, ranked },
+        meta: { id, name: names.join(', '), createdAt: Date.now(), kind: 'FFA' as const, ranked },
         settings: {
           ...base.settings,
-          visibility: { ...base.settings.visibility, checkoutRoutes: routes ? [...FINISH_TYPES] : [], dartSounds: sounds ? [...DART_SOUND_KINDS] : [], scoreCaller: caller },
+          visibility: { ...base.settings.visibility, checkoutRoutes: routes ? [...FINISH_TYPES] : [], dartSounds: sounds ? [...DART_SOUND_KINDS] : [], scoreCaller: caller, winSong },
           memes: { ...base.settings.memes, enabled: memes },
         },
         ffa: game,
@@ -123,6 +124,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
         <Toggle label="Checkout routes" description="Suggest the finish for a player who is in range." checked={routes} onChange={setRoutes} />
         <Toggle label="Memes" description="The stage meme pop-ups (180, bust, and so on). Which ones are on follows your normal meme settings." checked={memes} onChange={setMemes} />
         <Toggle label="Dart sounds" description="A sound for treble, double, bull and miss darts." checked={sounds} onChange={setSounds} />
+        <Toggle label="Win song" description="Plays when someone wins." checked={winSong} onChange={setWinSong} />
         <Toggle label="Score caller" description="Announces each visit's score and the finish." checked={caller} onChange={setCaller} />
       </fieldset>
       {error && <Notice tone="danger">{error}</Notice>}

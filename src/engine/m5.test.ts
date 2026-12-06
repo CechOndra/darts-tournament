@@ -268,14 +268,23 @@ describe('memes: consistency, 67 and three ones', () => {
     const v = computeMatchView(s)!;
     return detectMeme(v.currentLeg, v.lastCompletedVisit!);
   };
-  it('same score only when the very previous visit matches; consistency is the same player after someone else', () => {
+  it('same score: the opponent just before, or your own last visit (unless that kind is switched off)', () => {
     let s = start();
     s = run(s, D(19, 3), D(5), D(1)); // 63, home
     expect(last(s)).toBeNull();
     s = run(s, D(20, 3), D(1), D(1)); // 62, away
     expect(last(s)).toBeNull();
-    s = run(s, D(19, 3), D(5), D(1)); // 63 again, but the previous visit was 62
+    s = run(s, D(19, 3), D(5), D(1)); // 63 again, but the previous visit was 62: own last visit
+    expect(last(s)).toBe('SAME_SCORE');
+    const v = computeMatchView(s)!;
+    expect(detectMeme(v.currentLeg, v.lastCompletedVisit!, { sameScore: ['OPPONENT', 'TEAMMATE'] })).toBeNull();
+  });
+  it('three darts on the same number is its own meme', () => {
+    let s = start();
+    s = run(s, D(19, 3), D(19, 1), D(19, 2));
     expect(last(s)).toBe('CONSISTENCY');
+    s = run(s, D(20), D(20), MISS());
+    expect(last(s)).toBeNull();
   });
   it('does not call common scores consistency, and spots 67 and three single ones', () => {
     let s = start();

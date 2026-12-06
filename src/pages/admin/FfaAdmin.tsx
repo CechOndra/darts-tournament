@@ -95,6 +95,7 @@ function FfaExtras({ state }: { state: TournamentState }) {
       <Toggle label="Checkout routes" checked={vis.checkoutRoutes?.length !== 0} onChange={(on) => send({ type: 'UPDATE_VISIBILITY', patch: { checkoutRoutes: on ? [...FINISH_TYPES] : [] } })} />
       <Toggle label="Memes" checked={memeSettings(state).enabled} onChange={(enabled) => send({ type: 'UPDATE_MEME_SETTINGS', patch: { enabled } })} />
       <Toggle label="Dart sounds" checked={!!vis.dartSounds?.length} onChange={(on) => send({ type: 'UPDATE_VISIBILITY', patch: { dartSounds: on ? [...DART_SOUND_KINDS] : [] } })} />
+      <Toggle label="Win song" checked={vis.winSong !== false} onChange={(winSong) => send({ type: 'UPDATE_VISIBILITY', patch: { winSong } })} />
       <Toggle label="Score caller" checked={vis.scoreCaller === true} onChange={(scoreCaller) => send({ type: 'UPDATE_VISIBILITY', patch: { scoreCaller } })} />
     </section>
   );

@@ -178,3 +178,18 @@ describe('bed and breakfast', () => {
     expect(meme([[10, 2], [5, 1], [1, 1]])).not.toBe('BED_AND_BREAKFAST');
   });
 });
+
+describe('checkout rate and best leg', () => {
+  it('counts darts thrown at a double, the winning dart included, and the fewest darts in a won leg', async () => {
+    const { summarizeFfa, ffaTotals } = await import('./ffaHistory.ts');
+    const { createEmptyState } = await import('./state.ts');
+    const M = { segment: 0, multiplier: 0 } as const;
+    const cfg: FfaConfig = { names: ['Ann', 'Bob'], startingScore: 40, mode: 'DOUBLE_OUT', legsToWin: 1, ids: ['a', 'b'] };
+    const state = { ...createEmptyState(), meta: { id: 'm', name: 'x', createdAt: 1, kind: 'FFA' as const, ranked: true }, ffa: play(newFfa(cfg), M, M, M, M, M, M, D20) };
+    const [ann] = summarizeFfa(state)!.players;
+    expect(ann).toMatchObject({ doubleDarts: 4, checkouts: 1, bestLeg: 4 });
+    expect(ffaTotals([summarizeFfa(state)!])[0]).toMatchObject({ checkoutPct: 25 });
+    const single = { ...state, ffa: play(newFfa({ ...cfg, mode: 'STRAIGHT_OUT' }), M, M, M, M, M, M, D20) };
+    expect(summarizeFfa(single)!.players[0]).toMatchObject({ doubleDarts: 0 });
+  });
+});

@@ -2,7 +2,7 @@ import { summarizeFfa, type FfaRecord } from '../engine/ffaHistory.ts';
 import { migrateState, type TournamentState } from '../engine/state.ts';
 import type { ControlApi } from './control/types.ts';
 
-const KEY = 'darts.ffa.history.v1';
+const KEY = 'darts.ffa.history.v2';
 type Cache = Record<string, { updatedAt: number; record: FfaRecord | null }>;
 
 /** Finished free-for-all games that are not in the trash. A state is only downloaded when it changed since last time. */

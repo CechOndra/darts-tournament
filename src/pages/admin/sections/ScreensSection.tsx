@@ -76,6 +76,8 @@ export function AdminPinCard() {
   const { api, hostToken } = useControl();
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [pin, setPin] = useState('');
+  const [user, setUser] = useState('');
+  const [password, setPassword] = useState('');
   const [done, setDone] = useState<string | null>(null);
   const { busy, error, run } = useAsyncAction();
   useEffect(() => {
@@ -85,12 +87,15 @@ export function AdminPinCard() {
   const save = async (value: string | null) => {
     if (!hostToken) return;
     const ok = await run(async () => {
+      // Whoever got in with the PIN must not be able to swap it: the account password is asked every time.
+      await api.logout(await api.hostLogin(user.trim(), password)).catch(() => undefined);
       await api.setAdminPin(hostToken, value);
       return true;
     }, describeControlError);
     if (ok) {
       setEnabled(!!value);
       setPin('');
+      setPassword('');
       setDone(value ? 'Admin PIN saved. Any tablet logged in with the old PIN was logged out.' : 'Admin PIN turned off.');
     }
   };
@@ -101,6 +106,8 @@ export function AdminPinCard() {
         The scorer tablet asks for this PIN for admin-only actions (pause, restart, start over). Each use approves one action only. It also works instead of the password on the admin login. {enabled ? 'Currently ON.' : 'Currently OFF.'}
       </p>
       <div className="flex flex-wrap items-end gap-2">
+        <Field label="Admin username">{(id) => <TextInput id={id} autoComplete="username" className="w-40" value={user} onChange={(e) => setUser(e.target.value)} />}</Field>
+        <Field label="Admin password">{(id) => <TextInput id={id} type="password" autoComplete="current-password" className="w-40" value={password} onChange={(e) => setPassword(e.target.value)} />}</Field>
         <Field label={enabled ? 'New Admin PIN' : 'Admin PIN'}>
           {(id) => (
             <TextInput
@@ -117,16 +124,16 @@ export function AdminPinCard() {
             />
           )}
         </Field>
-        <Button icon={Hash} disabled={pin.length !== 6} busy={busy} onClick={() => void save(pin)}>
+        <Button icon={Hash} disabled={pin.length !== 6 || !user || !password} busy={busy} onClick={() => void save(pin)}>
           {enabled ? 'Change PIN' : 'Set PIN'}
         </Button>
         {enabled && (
-          <Button variant="ghost" busy={busy} onClick={() => void save(null)}>
+          <Button variant="ghost" busy={busy} disabled={!user || !password} onClick={() => void save(null)}>
             Turn off
           </Button>
         )}
       </div>
-      <p className="text-xs text-text-muted">6 digits, different from the scorer PIN. 5 wrong tries lock it for 10 minutes. Change it if someone saw it.</p>
+      <p className="text-xs text-text-muted">6 digits, different from the scorer PIN. 5 wrong tries lock it for 10 minutes. Change it if someone saw it. Changing or turning it off needs the admin username and password.</p>
       {done && <Notice tone="success">{done}</Notice>}
       {error && <Notice tone="danger">{error}</Notice>}
     </div>
