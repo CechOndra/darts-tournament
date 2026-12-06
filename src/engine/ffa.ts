@@ -3,7 +3,7 @@ import type { CheckoutMode } from './types.ts';
 
 /**
  * Free-for-all: 2-8 players, every one for themselves, first to `legsToWin` legs. Pure and event-sourced like the
- * drills: a game is its config plus the darts thrown, so undo is "drop the last dart" and nothing is stored.
+ * drills: a game is its config plus the darts thrown, so undo is "drop the last dart" and nothing else is stored.
  */
 export const FFA_MAX_PLAYERS = 8;
 export const FFA_MAX_LEGS = 7;
@@ -13,11 +13,32 @@ export interface FfaConfig {
   startingScore: number;
   mode: CheckoutMode;
   legsToWin: number;
+  /** Library id per player ('' = guest): statistics follow the person, not the typed name. */
+  ids?: string[];
+  /** Profile pictures taken from the library when the game started. */
+  avatars?: (string | null)[];
+  /** Show the pictures on the screens (admin switch). */
+  photos?: boolean;
 }
 
 export interface FfaGame {
   config: FfaConfig;
   darts: DartInput[];
+}
+
+/** One visit; shaped like the match engine's visits so memes, caller and sounds can read it. */
+export interface FfaVisit {
+  legIndex: number;
+  visitIndex: number;
+  player: number;
+  /** The player's index as text (the meme rules compare players by this). */
+  playerId: string;
+  darts: DartInput[];
+  scoreBefore: number;
+  scored: number;
+  bust: boolean;
+  checkout: boolean;
+  complete: boolean;
 }
 
 export interface FfaPlayerStats {
@@ -44,39 +65,52 @@ export interface FfaView {
   legWinners: number[];
   winner: number | null;
   stats: FfaPlayerStats[];
+  /** Every visit of every leg, in order (the last one may still be open). */
+  legs: FfaVisit[][];
+  /** The visit the latest dart belongs to, and that dart. */
+  latest: { dart: DartInput; visit: FfaVisit; leg: FfaVisit[] } | null;
+  /** The most recent finished visit with its leg (what memes and the caller react to). */
+  lastCompleted: { visit: FfaVisit; leg: FfaVisit[] } | null;
 }
 
 export const newFfa = (config: FfaConfig): FfaGame => ({ config, darts: [] });
 
 export function ffaView({ config, darts }: FfaGame): FfaView {
   const n = config.names.length;
-  const zeros = () => Array.from({ length: n }, () => 0);
   const stats: FfaPlayerStats[] = config.names.map(() => ({ legs: 0, darts: 0, points: 0, average: 0, highestVisit: 0 }));
   const legWinners: number[] = [];
+  const legs: FfaVisit[][] = [[]];
   let leg = 0;
   let remaining = Array.from({ length: n }, () => config.startingScore);
   let lastVisit: FfaView['lastVisit'] = Array.from({ length: n }, () => null);
   let current = 0;
-  let visit: DartInput[] = [];
-  let visitStart = config.startingScore;
+  let open: FfaVisit | null = null;
   let winner: number | null = null;
-  const legsWon = zeros();
+  let latest: FfaView['latest'] = null;
+  const legsWon = Array.from({ length: n }, () => 0);
 
   for (const d of darts) {
     if (winner !== null) break;
     const p = current;
+    const visits = legs[leg]!;
+    if (!open) {
+      open = { legIndex: leg, visitIndex: visits.length, player: p, playerId: String(p), darts: [], scoreBefore: remaining[p]!, scored: 0, bust: false, checkout: false, complete: false };
+      visits.push(open);
+    }
     const r = evaluateDart(d, remaining[p]!, config.mode);
-    visit.push(d);
+    open.darts.push(d);
     stats[p]!.darts++;
     if (r.outcome !== 'BUST') remaining[p] = r.remaining;
-    const done = r.outcome !== 'SCORE' || visit.length === 3;
-    if (!done) continue;
-    const bust = r.outcome === 'BUST';
-    const scored = bust ? 0 : visitStart - remaining[p]!;
-    stats[p]!.points += scored;
-    stats[p]!.highestVisit = Math.max(stats[p]!.highestVisit, scored);
-    lastVisit[p] = { scored, bust };
-    visit = [];
+    latest = { dart: d, visit: open, leg: visits };
+    if (r.outcome === 'SCORE' && open.darts.length < 3) continue;
+    open.complete = true;
+    open.bust = r.outcome === 'BUST';
+    open.checkout = r.outcome === 'CHECKOUT';
+    open.scored = open.bust ? 0 : open.scoreBefore - remaining[p]!;
+    stats[p]!.points += open.scored;
+    stats[p]!.highestVisit = Math.max(stats[p]!.highestVisit, open.scored);
+    lastVisit[p] = { scored: open.scored, bust: open.bust };
+    open = null;
     if (r.outcome === 'CHECKOUT') {
       legsWon[p]!++;
       legWinners.push(p);
@@ -85,19 +119,24 @@ export function ffaView({ config, darts }: FfaGame): FfaView {
         break;
       }
       leg++;
+      legs.push([]);
       remaining = remaining.map(() => config.startingScore);
       lastVisit = lastVisit.map(() => null);
       current = leg % n; // the starter rotates each leg
     } else {
       current = (p + 1) % n;
     }
-    visitStart = remaining[current]!;
   }
   for (const [i, s] of stats.entries()) {
     s.legs = legsWon[i]!;
     s.average = s.darts ? Math.round((s.points / s.darts) * 300) / 100 : 0;
   }
-  return { leg, remaining, legsWon, current: winner ?? current, visit, lastVisit, legWinners, winner, stats };
+  let lastCompleted: FfaView['lastCompleted'] = null;
+  for (let l = legs.length - 1; l >= 0 && !lastCompleted; l--) {
+    const v = [...legs[l]!].reverse().find((x) => x.complete);
+    if (v) lastCompleted = { visit: v, leg: legs[l]! };
+  }
+  return { leg, remaining, legsWon, current: winner ?? current, visit: open?.darts ?? [], lastVisit, legWinners, winner, stats, legs, latest, lastCompleted };
 }
 
 export const ffaThrow = (g: FfaGame, d: DartInput): FfaGame => (ffaView(g).winner === null ? { ...g, darts: [...g.darts, d] } : g);

@@ -73,3 +73,37 @@ describe('free-for-all in the shared state', () => {
     expect(s.ffa!.darts).toHaveLength(0);
   });
 });
+
+describe('free-for-all history, memes and caller', () => {
+  const small: FfaConfig = { names: ['Ann', 'Bob'], startingScore: 100, mode: 'DOUBLE_OUT', legsToWin: 1, ids: ['lib-a', ''] };
+  const T = (n: number) => ({ segment: n, multiplier: 3 }) as const;
+
+  it('summarizes a finished game: places, 180s, tons, best checkout; guests are kept out of the totals', async () => {
+    const { summarizeFfa, ffaTotals, filterFfa } = await import('./ffaHistory.ts');
+    const { createEmptyState } = await import('./state.ts');
+    const base = { ...createEmptyState(), meta: { id: 'm1', name: 'x', createdAt: 1000, kind: 'FFA' as const, ranked: true }, ffa: newFfa(small) };
+    expect(summarizeFfa(base)).toBeNull(); // not finished yet
+    const win = { ...base, ffa: play(newFfa({ ...small, startingScore: 40 }), D20) };
+    const rec = summarizeFfa(win)!;
+    expect(rec.players.map((p) => [p.name, p.place, p.guest])).toEqual([['Ann', 1, false], ['Bob', 2, true]]);
+    expect(rec.players[0]).toMatchObject({ legs: 1, highestCheckout: 40, darts: 1 });
+    expect(ffaTotals([rec]).map((t) => t.name)).toEqual(['Ann']);
+    const f = { days: 0, type: 'ALL', size: 0, startingScore: 0, mode: 'ANY', playerId: '' } as const;
+    expect(filterFfa([rec], { ...f, size: 3 }, 2000)).toHaveLength(0);
+    expect(filterFfa([rec], { ...f, startingScore: 100 }, 2000)).toHaveLength(0);
+    expect(filterFfa([rec], { ...f, playerId: 'lib-a', type: 'RANKED' }, 2000)).toHaveLength(1);
+  });
+
+  it('feeds the meme rules and the caller', async () => {
+    const { detectMeme } = await import('./memes.ts');
+    const { ffaCallerLines } = await import('./caller.ts');
+    const { createEmptyState } = await import('./state.ts');
+    const g = play(newFfa({ ...config, startingScore: 501 }), T(20), T(20), T(20));
+    const v = ffaView(g);
+    expect(v.lastCompleted!.visit.scored).toBe(180);
+    expect(detectMeme({ visits: v.lastCompleted!.leg }, v.lastCompleted!.visit)).toBe('MAXIMUM');
+    expect(ffaCallerLines(createEmptyState(), g, v.lastCompleted!.visit)).toEqual(['One hundred and eighty!']);
+    const low = play(newFfa({ ...config, startingScore: 100 }), T(20), { segment: 0, multiplier: 0 }, { segment: 0, multiplier: 0 });
+    expect(ffaCallerLines(createEmptyState(), low, ffaView(low).lastCompleted!.visit)).toEqual(['60', 'B, you require 100']);
+  });
+});

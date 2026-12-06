@@ -1,5 +1,7 @@
 import { stageName } from './selectors.ts';
 import { bestCheckout } from './checkout.ts';
+import type { FfaGame, FfaVisit } from './ffa.ts';
+import { ffaView } from './ffa.ts';
 import { rulesFor, type MatchView, type VisitView } from './match.ts';
 import type { TournamentState } from './state.ts';
 
@@ -33,6 +35,19 @@ export function callerLines(state: TournamentState, view: MatchView, visit: Visi
       const name = pl ? stageName(pl, state.settings.visibility.stageNames) : '';
       lines.push(`${name ? `${name}, ` : ''}you require ${turn.remaining}`);
     }
+  }
+  return lines;
+}
+
+/** The same lines for a free-for-all visit; "you require" goes to whoever throws next. */
+export function ffaCallerLines(state: TournamentState, game: FfaGame, visit: FfaVisit): string[] {
+  const view = ffaView(game);
+  if (visit.checkout) return [view.winner !== null ? 'Game shot, and the match!' : 'Game shot, and the leg!'];
+  const lines = [visit.bust || visit.scored === 0 ? 'No score' : visit.scored === 180 ? 'One hundred and eighty!' : String(visit.scored)];
+  const next = view.current;
+  const left = view.remaining[next]!;
+  if (state.settings.visibility.callRequire !== false && view.winner === null && view.visit.length === 0 && left <= 170 && bestCheckout(left, 3, game.config.mode)) {
+    lines.push(`${game.config.names[next]}, you require ${left}`);
   }
   return lines;
 }

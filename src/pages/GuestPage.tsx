@@ -464,7 +464,7 @@ function GuestView() {
     return (
       <div className="touch-route min-h-dvh space-y-4 bg-bg-primary p-4">
         <h1 className="font-display text-lg tracking-wide uppercase">Free-for-all · {state.ffa.config.startingScore}</h1>
-        <FfaBoard game={state.ffa} />
+        <FfaBoard game={state.ffa} routes={[]} />
         <FfaResults game={state.ffa} />
       </div>
     );

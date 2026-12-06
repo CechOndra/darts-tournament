@@ -69,6 +69,7 @@ export class SupabaseControlApi implements ControlApi {
       archived: r.archived,
       isTest: !!r.is_test,
       isMatch: r.kind === 'MATCH' || r.kind === 'FFA',
+      isFfa: r.kind === 'FFA',
       ranked: !!r.ranked,
       trashedAt: r.trashed_at ?? undefined,
       createdAt: Date.parse(r.created_at),

@@ -17,7 +17,7 @@ export async function loadMatchHistory(api: ControlApi): Promise<MatchRecord[]> 
     /* start over */
   }
   const next: Cache = {};
-  const wanted = (await api.listTournaments()).filter((t) => (t.isMatch ? !t.trashedAt : !t.isTest));
+  const wanted = (await api.listTournaments()).filter((t) => (t.isFfa ? false : t.isMatch ? !t.trashedAt : !t.isTest));
   for (const t of wanted) {
     let entry = old[t.id];
     if (entry?.updatedAt !== t.updatedAt) {

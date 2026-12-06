@@ -1,4 +1,3 @@
-import type { LegView, VisitView } from './match.ts';
 import type { TournamentState } from './state.ts';
 
 /**
@@ -65,8 +64,20 @@ export const memeSettings = (state: TournamentState): MemeSettings => ({ ...DEFA
 /** Scores people hit all the time: repeating them is not consistency. */
 const COMMON_SCORES = [26, 30, 40, 41, 45, 60, 81, 85, 100];
 
+/** What the meme rules read from a visit: match visits and free-for-all visits both fit. */
+export interface MemeVisit {
+  visitIndex: number;
+  playerId: string;
+  darts: { segment: number; multiplier: number }[];
+  scoreBefore: number;
+  scored: number;
+  bust: boolean;
+  checkout: boolean;
+  complete: boolean;
+}
+
 /** The meme moment of a just-finished visit (highest priority first), or null. */
-export function detectMeme(leg: LegView, visit: VisitView): MemeId | null {
+export function detectMeme(leg: { visits: MemeVisit[] }, visit: MemeVisit): MemeId | null {
   if (!visit.complete) return null;
   const last = visit.darts[visit.darts.length - 1];
   if (visit.checkout && last) {

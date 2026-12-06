@@ -1,24 +1,28 @@
 import { useEffect, useRef } from 'react';
 import { dartSoundKind } from '../../engine/dartSounds.ts';
-import { detectMeme, memeSettings } from '../../engine/memes.ts';
+import { ffaView } from '../../engine/ffa.ts';
+import { detectMeme, memeSettings, type MemeVisit } from '../../engine/memes.ts';
 import type { MatchView } from '../../engine/match.ts';
 import type { TournamentState } from '../../engine/state.ts';
 import { playDartSound } from '../../services/audio/darts.ts';
 
 /** A short sound for each dart the scorer enters (which kinds: admin's choice). Not on undo, not on first load. */
 export function DartSounds({ state, view }: { state: TournamentState; view: MatchView | null }) {
-  const leg = view?.currentLeg;
-  const visit = leg?.visits[leg.visits.length - 1];
+  // The latest dart, whichever game it is: its visit, that visit's leg, and how many darts the visit has.
+  const f = state.ffa ? ffaView(state.ffa).latest : null;
+  const leg = state.ffa ? (f ? { visits: f.leg as MemeVisit[] } : null) : (view?.currentLeg ?? null);
+  const visit: MemeVisit | undefined = state.ffa ? f?.visit : view?.currentLeg.visits[view.currentLeg.visits.length - 1];
   const dart = visit?.darts[visit.darts.length - 1];
-  const key = view && visit ? `${view.match.id}-${visit.legIndex}-${visit.visitIndex}` : '';
-  const count = visit?.darts.length ?? 0;
+  const key = state.ffa ? (f ? `ffa-${f.visit.legIndex}-${f.visit.visitIndex}` : '') : view && visit ? `${view.match.id}-${view.currentLegIndex}-${visit.visitIndex}` : '';
+  // A free-for-all leg ends with the checkout dart, which opens a fresh empty leg: count darts overall.
+  const count = state.ffa ? state.ffa.darts.length : (visit?.darts.length ?? 0);
   const prev = useRef<{ key: string; count: number } | null>(null);
   useEffect(() => {
     const before = prev.current;
     prev.current = { key, count };
-    if (!before || !view || !leg || !visit || !dart) return;
-    // A new dart: same visit with more darts, or the first dart of a later visit.
-    const added = before.key === key ? count > before.count : count === 1 && key !== before.key;
+    if (!before || !leg || !visit || !dart) return;
+    // A new dart: one more than before (match: same visit with more darts, or the first dart of a later visit).
+    const added = state.ffa ? count === before.count + 1 : before.key === key ? count > before.count : count === 1 && key !== before.key;
     const kind = dartSoundKind(dart);
     if (!added || !kind || !state.settings.visibility.dartSounds?.includes(kind)) return;
     // The last dart of a visit that brings a meme: the meme (and the caller) go first, so this one stays silent.

@@ -1,11 +1,10 @@
-import { Play, Radio, RotateCcw } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { FfaPlay } from '../../components/match/FfaBoard.tsx';
-import { Button, Field, Modal, Notice, SegmentedControl, TextInput } from '../../components/ui.tsx';
-import { FFA_MAX_PLAYERS, ffaThrow, ffaUndo, ffaView, newFfa, type FfaGame } from '../../engine/ffa.ts';
+import { Radio } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Button, Field, Modal, Notice, SegmentedControl, TextInput, Toggle } from '../../components/ui.tsx';
+import { FFA_MAX_PLAYERS, newFfa } from '../../engine/ffa.ts';
 import type { LibraryItem } from '../../engine/library.ts';
 import { createEmptyState } from '../../engine/state.ts';
-import type { CheckoutMode } from '../../engine/types.ts';
+import { DART_SOUND_KINDS, FINISH_TYPES, type CheckoutMode } from '../../engine/types.ts';
 import { useControl } from '../../hooks/ControlProvider.tsx';
 import { useAsyncAction } from '../../hooks/useTransport.ts';
 import { describeControlError } from '../../services/control/index.ts';
@@ -17,10 +16,11 @@ const SELECT = 'min-h-11 w-full rounded-md border border-border-subtle bg-bg-pri
 const GUEST = '';
 const OUTS: { value: CheckoutMode; label: string }[] = [
   { value: 'DOUBLE_OUT', label: 'Double out' },
+  { value: 'SINGLE_DOUBLE_OUT', label: 'Single or double out' },
   { value: 'STRAIGHT_OUT', label: 'Single out (any dart)' },
 ];
 
-/** Host-only free-for-all: 2-4 players, each for themselves, scored on this device with the keypad. Nothing is saved. */
+/** Host-only setup of a free-for-all: 2-8 players, each for themselves. Scored on the scorer tablet or right here in the admin. */
 export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) => void }) {
   const { api, hostToken, activeTournamentId } = useControl();
   const { busy, error, run } = useAsyncAction();
@@ -32,64 +32,51 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
   const [startingScore, setStartingScore] = useState<301 | 501 | 701>(501);
   const [mode, setMode] = useState<CheckoutMode>('DOUBLE_OUT');
   const [legs, setLegs] = useState(1);
-  const [game, setGame] = useState<FfaGame | null>(null);
+  const [ranked, setRanked] = useState(true);
+  // The fun extras: all on unless switched off here (or later, live, in the game's admin page).
+  const [photos, setPhotos] = useState(true);
+  const [routes, setRoutes] = useState(true);
+  const [memes, setMemes] = useState(true);
+  const [sounds, setSounds] = useState(true);
+  const [caller, setCaller] = useState(true);
 
   useEffect(() => {
     if (hostToken) api.listLibrary(hostToken).then(setLibrary, (err) => setLoadError(describeLibraryError(err)));
   }, [api, hostToken]);
 
   const players = library.filter((i) => i.kind === 'PLAYER').sort((a, b) => a.name.localeCompare(b.name));
-  const names = seats.map((s, i) => players.find((p) => p.id === s.id)?.name ?? (s.guest.trim() || `Player ${i + 1}`));
+  const chosen = seats.map((s) => players.find((p) => p.id === s.id));
+  const names = seats.map((s, i) => chosen[i]?.name ?? (s.guest.trim() || `Player ${i + 1}`));
   const clash = new Set(names).size !== names.length;
-  const view = useMemo(() => (game ? ffaView(game) : null), [game]);
   const setSeat = (i: number, patch: Partial<{ id: string; guest: string }>) => setSeats((all) => all.map((s, j) => (j === i ? { ...s, ...patch } : s)));
-  const config = { names, startingScore, mode, legsToWin: legs };
-  const startHere = () => setGame(newFfa(config));
+
   const goLive = () => {
     setConfirmTakeover(false);
     void run(async () => {
       if (!hostToken) return;
       const id = `match-${createId().slice(0, 8).toLowerCase()}`;
       const pin = randomPin();
-      const state = { ...createEmptyState(), meta: { id, name: `Free-for-all: ${names.join(', ')}`, createdAt: Date.now(), kind: 'FFA' as const }, ffa: newFfa(config) };
+      const base = createEmptyState();
+      const game = newFfa({ names, startingScore, mode, legsToWin: legs, ids: chosen.map((p) => p?.id ?? ''), avatars: chosen.map((p) => p?.avatarDataUrl ?? null), photos });
+      const state = {
+        ...base,
+        meta: { id, name: `Free-for-all: ${names.join(', ')}`, createdAt: Date.now(), kind: 'FFA' as const, ranked },
+        settings: {
+          ...base.settings,
+          visibility: { ...base.settings.visibility, checkoutRoutes: routes ? [...FINISH_TYPES] : [], dartSounds: sounds ? [...DART_SOUND_KINDS] : [], scoreCaller: caller },
+          memes: { ...base.settings.memes, enabled: memes },
+        },
+        ffa: game,
+      };
       await createLiveMatch(api, hostToken, state, pin, getClientId());
       onStarted(id, pin);
     }, describeControlError);
   };
 
-  if (game && view) {
-    const { config } = game;
-    return (
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="font-display text-lg tracking-wide uppercase">
-            Free-for-all · {config.startingScore} · first to {config.legsToWin} leg{config.legsToWin > 1 ? 's' : ''}
-          </p>
-          <div className="flex gap-2">
-            <Button size="sm" icon={RotateCcw} onClick={startHere}>Restart</Button>
-            <Button size="sm" onClick={() => setGame(null)}>Back</Button>
-          </div>
-        </div>
-        <FfaPlay
-          game={game}
-          onDart={(segment, multiplier) => setGame((g) => g && ffaThrow(g, { segment, multiplier }))}
-          onUndo={() => setGame((g) => g && ffaUndo(g))}
-          resultActions={
-            <>
-              <Button variant="primary" icon={Play} onClick={startHere}>Play again</Button>
-              <Button onClick={() => setGame((g) => g && ffaUndo(g))}>Undo last dart</Button>
-              <Button onClick={() => setGame(null)}>Done</Button>
-            </>
-          }
-        />
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6">
       {loadError && <Notice>{loadError}</Notice>}
-      <p className="text-sm text-text-muted">Everyone plays for themselves, one dart board, scored here. The starter rotates each leg. Results are not saved.</p>
+      <p className="text-sm text-text-muted">Everyone plays for themselves, on one board. The starter rotates each leg. The tablet scores it (you get a PIN), or you score it right here. The stage screen is optional.</p>
       <div className="space-y-2">
         {seats.map((s, i) => (
           <div key={i} className="flex flex-wrap items-center gap-2">
@@ -104,16 +91,22 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
         ))}
         {seats.length < FFA_MAX_PLAYERS && <Button size="sm" onClick={() => setSeats((all) => [...all, { id: GUEST, guest: '' }])}>Add player</Button>}
         {clash && <Notice tone="danger">Two players have the same name. Pick different players or type different names.</Notice>}
+        {seats.some((s) => s.id === GUEST) && <p className="text-xs text-text-muted">Guests have no pictures and are not tracked in the statistics. Pick library players for that.</p>}
       </div>
       <Field label="Start from">{() => <SegmentedControl ariaLabel="Start from" value={startingScore} options={([301, 501, 701] as const).map((n) => ({ value: n, label: String(n) }))} onChange={setStartingScore} />}</Field>
       <Field label="Finish with">{() => <SegmentedControl ariaLabel="Finish with" value={mode} options={OUTS} onChange={setMode} />}</Field>
       <Field label="First to">{() => <SegmentedControl ariaLabel="Legs to win" value={legs} options={[1, 2, 3, 4].map((n) => ({ value: n, label: `${n} leg${n > 1 ? 's' : ''}` }))} onChange={setLegs} />}</Field>
+      <fieldset className="space-y-1">
+        <legend className="mb-1 font-display text-sm tracking-widest text-text-muted uppercase">Extras</legend>
+        <Toggle label="Counts in statistics" description="Off = just for fun: it stays out of the free-for-all statistics by default." checked={ranked} onChange={setRanked} />
+        <Toggle label="Player pictures" description="Show each library player's picture on the screens." checked={photos} onChange={setPhotos} />
+        <Toggle label="Checkout routes" description="Suggest the finish for a player who is in range." checked={routes} onChange={setRoutes} />
+        <Toggle label="Memes" description="The stage meme pop-ups (180, bust, and so on). Which ones are on follows your normal meme settings." checked={memes} onChange={setMemes} />
+        <Toggle label="Dart sounds" description="A sound for treble, double, bull and miss darts." checked={sounds} onChange={setSounds} />
+        <Toggle label="Score caller" description="Announces each visit's score and the finish." checked={caller} onChange={setCaller} />
+      </fieldset>
       {error && <Notice tone="danger">{error}</Notice>}
-      <div className="flex flex-wrap gap-2">
-        <Button variant="primary" icon={Radio} busy={busy} disabled={clash} onClick={() => (activeTournamentId ? setConfirmTakeover(true) : goLive())}>Start on scorer &amp; stage</Button>
-        <Button icon={Play} disabled={clash} onClick={startHere}>Play on this device only</Button>
-      </div>
-      <p className="text-sm text-text-muted">"Scorer &amp; stage" gives you a scorer PIN: the tablet does the scoring and the stage screen shows the board. "This device only" scores here and shows nothing else.</p>
+      <Button variant="primary" icon={Radio} busy={busy} disabled={clash} onClick={() => (activeTournamentId ? setConfirmTakeover(true) : goLive())}>Start game</Button>
       {confirmTakeover && (
         <Modal
           title="Switch the screens to this game?"

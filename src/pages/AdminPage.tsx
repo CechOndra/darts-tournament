@@ -11,7 +11,7 @@ import { TournamentScope } from '../hooks/TransportProvider.tsx';
 import { AdminWorkspace } from './admin/AdminWorkspace.tsx';
 import { CreateTournamentWizard } from './admin/CreateTournamentWizard.tsx';
 import { HostGate } from './admin/HostGate.tsx';
-import { MatchHistory } from './admin/MatchHistory.tsx';
+import { HistoryView } from './admin/FfaHistory.tsx';
 import { MatchSetup } from './admin/MatchSetup.tsx';
 import { FfaPage } from './admin/FfaPage.tsx';
 import { PracticePage } from './admin/PracticePage.tsx';
@@ -181,7 +181,7 @@ function AdminConsole() {
             <Button size="sm" icon={LayoutGrid} onClick={() => setView('list')}>
               Back
             </Button>
-            <MatchHistory />
+            <HistoryView />
           </div>
         ) : view === 'practice' ? (
           <div className="space-y-4">

@@ -2,7 +2,10 @@ import { LayoutGrid, Radio, ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { RouteHeader } from '../../components/RouteHeader.tsx';
 import { ConnectionBadge } from '../../components/StatusIndicators.tsx';
-import { Badge, Button, Notice } from '../../components/ui.tsx';
+import { Badge, Button, Notice, Toggle } from '../../components/ui.tsx';
+import { memeSettings } from '../../engine/memes.ts';
+import { DART_SOUND_KINDS, FINISH_TYPES } from '../../engine/types.ts';
+import { useDispatch } from '../../hooks/TransportProvider.tsx';
 import type { TournamentState } from '../../engine/state.ts';
 import { useControl } from '../../hooks/ControlProvider.tsx';
 import { useAsyncAction } from '../../hooks/useTransport.ts';
@@ -58,6 +61,7 @@ export function FfaAdmin({ state, isLive, onShowList, lockButton }: { state: Tou
               <h2 className="font-display text-sm tracking-widest text-text-muted uppercase">Screens</h2>
               <ScreensSection state={state} isLive={isLive} />
             </section>
+            <FfaExtras state={state} />
             <section className="surface space-y-3 p-4">
               <h2 className="font-display text-sm tracking-widest text-text-muted uppercase">Scorer PIN</h2>
               <PinRotation />
@@ -69,5 +73,22 @@ export function FfaAdmin({ state, isLive, onShowList, lockButton }: { state: Tou
         </div>
       </main>
     </div>
+  );
+}
+
+/** The fun extras, switchable while the game runs. */
+function FfaExtras({ state }: { state: TournamentState }) {
+  const dispatch = useDispatch();
+  const vis = state.settings.visibility;
+  const send = (action: Parameters<typeof dispatch>[0]) => void dispatch(action, { persist: 'immediate' });
+  return (
+    <section className="surface space-y-1 p-4">
+      <h2 className="font-display text-sm tracking-widest text-text-muted uppercase">Extras</h2>
+      <Toggle label="Player pictures" checked={!!state.ffa?.config.photos} onChange={(value) => send({ type: 'FFA_SET_PHOTOS', value })} />
+      <Toggle label="Checkout routes" checked={vis.checkoutRoutes?.length !== 0} onChange={(on) => send({ type: 'UPDATE_VISIBILITY', patch: { checkoutRoutes: on ? [...FINISH_TYPES] : [] } })} />
+      <Toggle label="Memes" checked={memeSettings(state).enabled} onChange={(enabled) => send({ type: 'UPDATE_MEME_SETTINGS', patch: { enabled } })} />
+      <Toggle label="Dart sounds" checked={!!vis.dartSounds?.length} onChange={(on) => send({ type: 'UPDATE_VISIBILITY', patch: { dartSounds: on ? [...DART_SOUND_KINDS] : [] } })} />
+      <Toggle label="Score caller" checked={vis.scoreCaller === true} onChange={(scoreCaller) => send({ type: 'UPDATE_VISIBILITY', patch: { scoreCaller } })} />
+    </section>
   );
 }

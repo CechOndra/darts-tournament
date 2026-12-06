@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ffaView } from '../../engine/ffa.ts';
 import type { MatchView } from '../../engine/match.ts';
 import { detectMeme, MEME_BY_ID, memeSettings, type MemeId } from '../../engine/memes.ts';
 import type { TournamentState } from '../../engine/state.ts';
@@ -24,15 +25,17 @@ export function MemeOverlay({ state, view }: { state: TournamentState; view: Mat
 
   // New finished visit -> maybe a meme (never on first render / reconnect).
   const v = view?.lastCompletedVisit ?? null;
-  const key = v && view ? `${view.match.id}-${v.legIndex}-${v.visitIndex}-${v.darts.length}` : '';
+  const ffaDone = state.ffa ? ffaView(state.ffa).lastCompleted : null;
+  const done = ffaDone ? { visit: ffaDone.visit, leg: { visits: ffaDone.leg } } : v && view ? { visit: v, leg: view.legs[v.legIndex] ?? view.currentLeg } : null;
+  const key = done ? `${state.ffa ? 'ffa' : view?.match.id}-${done.visit.legIndex}-${done.visit.visitIndex}-${done.visit.darts.length}` : '';
   const prev = useRef<string | null>(null);
   useEffect(() => {
     const before = prev.current;
     prev.current = key;
-    if (before === null || before === key || !v || !view) return;
+    if (before === null || before === key || !done) return;
     const s = settingsRef.current;
     if (!s.enabled) return;
-    const id = detectMeme(view.legs[v.legIndex] ?? view.currentLeg, v);
+    const id = detectMeme(done.leg, done.visit);
     if (id && !s.off.includes(id)) show(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);

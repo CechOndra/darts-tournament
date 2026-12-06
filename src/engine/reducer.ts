@@ -47,6 +47,8 @@ export function tournamentReducer(input: TournamentState, action: EngineAction):
     }
     case 'FFA_UNDO':
       return state.ffa ? { ...state, ffa: ffaUndo(state.ffa) } : state;
+    case 'FFA_SET_PHOTOS':
+      return state.ffa ? { ...state, ffa: { ...state.ffa, config: { ...state.ffa.config, photos: action.value } } } : state;
     case 'FFA_RESTART':
       return state.ffa ? { ...state, ffa: newFfa(state.ffa.config) } : state;
 

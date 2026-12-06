@@ -8,6 +8,8 @@ export interface TournamentSummary {
   isTest?: boolean;
   /** One-off match (listed apart from tournaments). */
   isMatch?: boolean;
+  /** A free-for-all game (also isMatch, so it lives in the matches list and the trash). */
+  isFfa?: boolean;
   ranked?: boolean;
   trashedAt?: number;
   createdAt: number;

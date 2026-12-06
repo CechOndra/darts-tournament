@@ -56,5 +56,6 @@ export type EngineAction =
   | { type: 'FFA_THROW'; segment: number; multiplier: Multiplier }
   | { type: 'FFA_UNDO' }
   | { type: 'FFA_RESTART' }
+  | { type: 'FFA_SET_PHOTOS'; value: boolean }
   | MatchAction
   | CardAction;

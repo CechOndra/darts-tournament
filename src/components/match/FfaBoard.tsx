@@ -1,4 +1,9 @@
 import { Trophy } from 'lucide-react';
+import { checkoutLines } from '../../engine/checkout.ts';
+import { DEFAULT_RULES } from '../../engine/defaults.ts';
+import type { FinishType } from '../../engine/types.ts';
+import { Avatar } from '../ui.tsx';
+import { Route, TITLE } from './CheckoutRoutes.tsx';
 import type { ReactNode } from 'react';
 import { ffaView, type FfaGame } from '../../engine/ffa.ts';
 import { dartLabel, type Multiplier } from '../../engine/scoring.ts';
@@ -6,7 +11,7 @@ import { useKeypadPrefs } from '../../hooks/useKeypadPrefs.ts';
 import { DartKeypad } from './DartKeypad.tsx';
 
 /** Free-for-all scoreboard: one card per player. `xl` is the stage size. */
-export function FfaBoard({ game, size = 'md' }: { game: FfaGame; size?: 'md' | 'xl' }) {
+export function FfaBoard({ game, size = 'md', routes }: { game: FfaGame; size?: 'md' | 'xl'; routes?: readonly FinishType[] }) {
   const view = ffaView(game);
   const xl = size === 'xl';
   const done = view.winner !== null;
@@ -24,6 +29,7 @@ export function FfaBoard({ game, size = 'md' }: { game: FfaGame; size?: 'md' | '
         const last = view.lastVisit[i];
         return (
           <div key={i} aria-current={active} className={`surface space-y-1 p-3 text-center ${xl ? (many ? 'space-y-2 p-5' : 'space-y-3 p-8') : ''} ${active ? 'ring-4 ring-accent-gold' : ''} ${done && view.winner === i ? 'ring-4 ring-accent-success' : ''}`}>
+            {game.config.photos && (game.config.ids?.[i] || game.config.avatars?.[i]) && <div className="flex justify-center"><Avatar name={name} src={game.config.avatars?.[i] ?? null} size={xl ? (many ? 72 : 120) : 44} /></div>}
             <p className={`truncate font-display tracking-wide uppercase ${xl ? (many ? 'py-1 text-3xl' : 'py-1 text-4xl') : 'text-sm'}`}>{name}</p>
             <p className={`font-display leading-none font-bold tabular-nums ${xl ? (many ? 'text-[7rem]' : 'text-[10rem]') : 'text-6xl'}`}>{view.remaining[i]}</p>
             <p className={`text-text-muted ${xl ? (many ? 'text-xl' : 'text-2xl') : 'text-xs'}`}>
@@ -31,6 +37,7 @@ export function FfaBoard({ game, size = 'md' }: { game: FfaGame; size?: 'md' | '
               {last && <> · last {last.bust ? 'BUST' : last.scored}</>}
             </p>
             {active && (
+              <>
               <div className="flex justify-center gap-1 pt-1">
                 {[0, 1, 2].map((d) => (
                   <span key={d} className={`flex items-center justify-center rounded-md border font-mono font-bold ${xl ? (many ? 'h-12 w-20 text-xl' : 'h-14 w-24 text-2xl') : 'h-8 w-14 text-sm'} ${view.visit[d] ? 'border-accent-info/70 bg-accent-info/10' : 'border-dashed border-border-strong text-text-muted'}`}>
@@ -38,6 +45,14 @@ export function FfaBoard({ game, size = 'md' }: { game: FfaGame; size?: 'md' | '
                   </span>
                 ))}
               </div>
+              {routes?.length !== 0 && view.remaining[i]! <= 170 && (
+                <div className="flex flex-col items-center gap-1 pt-1">
+                  {checkoutLines(view.remaining[i]!, 3 - view.visit.length, game.config.mode, DEFAULT_RULES.specialRules, routes).map((l) => (
+                    <Route key={l.type} labels={l.route.labels} title={TITLE[l.type]} tone="white" xl={xl && !many} />
+                  ))}
+                </div>
+              )}
+              </>
             )}
           </div>
         );
@@ -78,12 +93,12 @@ export function FfaResults({ game, size = 'md', children }: { game: FfaGame; siz
 }
 
 /** Board, then the keypad (or the result once decided). `resultActions` are the buttons shown under the result. */
-export function FfaPlay({ game, onDart, onUndo, resultActions }: { game: FfaGame; onDart: (segment: number, multiplier: Multiplier) => void; onUndo: () => void; resultActions: ReactNode }) {
+export function FfaPlay({ game, routes, onDart, onUndo, resultActions }: { game: FfaGame; routes?: readonly FinishType[]; onDart: (segment: number, multiplier: Multiplier) => void; onUndo: () => void; resultActions: ReactNode }) {
   const keypad = useKeypadPrefs('MODIFIER');
   const view = ffaView(game);
   return (
     <div className="space-y-4">
-      <FfaBoard game={game} />
+      <FfaBoard game={game} routes={routes} />
       {view.winner !== null ? (
         <FfaResults game={game}>
           <div className="flex flex-wrap gap-2">{resultActions}</div>

@@ -176,9 +176,12 @@ function FfaStage({ state, status }: { state: TournamentState; status: string })
         </div>
         <Clock />
       </header>
-      <main className="flex min-h-0 flex-1 flex-col justify-center gap-8">
-        <FfaBoard game={game} size="xl" />
+      <main className="relative flex min-h-0 flex-1 flex-col justify-center gap-8">
+        <FfaBoard game={game} size="xl" routes={state.settings.visibility.checkoutRoutes} />
         <FfaResults game={game} size="xl" />
+        <MemeOverlay state={state} view={null} />
+        <ScoreCaller state={state} view={null} />
+        <DartSounds state={state} view={null} />
       </main>
       <span className={`absolute bottom-3 left-3 h-2.5 w-2.5 rounded-full ${status === 'connected' ? 'bg-accent-success' : 'bg-accent-warning'}`} title={status} />
     </div>
