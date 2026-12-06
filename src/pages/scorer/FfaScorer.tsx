@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, LayoutPanelTop, LockKeyhole, RotateCcw, Rows3, Shuffle } from 'lucide-react';
 import { useState } from 'react';
 import { FfaPlay } from '../../components/match/FfaBoard.tsx';
+import { FullscreenButton } from '../../components/StatusIndicators.tsx';
 import { Button } from '../../components/ui.tsx';
 import { ffaLabels, shuffled, wheelRemaining } from '../../engine/ffa.ts';
 import { useDispatch, useTournamentState } from '../../hooks/TransportProvider.tsx';
@@ -85,6 +86,7 @@ export function FfaScorer({ onLock }: { onLock: () => void }) {
         <div className="flex gap-2">
           <Button size="sm" icon={compact ? Rows3 : LayoutPanelTop} onClick={toggle} aria-pressed={compact}>{compact ? 'Normal look' : 'Compact look'}</Button>
           <DeviceSound />
+          <FullscreenButton />
           <Button size="sm" icon={LockKeyhole} onClick={onLock}>Lock</Button>
         </div>
       </div>
