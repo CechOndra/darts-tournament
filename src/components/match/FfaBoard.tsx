@@ -176,3 +176,15 @@ function FfaCompact({ game, routes, onDart, pad }: { game: FfaGame; routes?: rea
     </div>
   );
 }
+
+/** Read-only screen (guest phones): the wheel while it runs, then the board. */
+export function FfaScreen({ game, routes }: { game: FfaGame; routes?: readonly FinishType[] }) {
+  const turning = useRecent(game.config.spin?.at, wheelSeconds(game.config) * 1000 + 2500);
+  if (ffaView(game).pendingStart || turning) return <FfaWheelPanel game={game} size={260} />;
+  return (
+    <>
+      <FfaBoard game={game} routes={routes} />
+      <FfaResults game={game} />
+    </>
+  );
+}
