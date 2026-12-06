@@ -1,9 +1,10 @@
 import { ArrowDown, ArrowUp, LayoutPanelTop, LockKeyhole, RotateCcw, Rows3, Shuffle } from 'lucide-react';
 import { useState } from 'react';
 import { FfaPlay } from '../../components/match/FfaBoard.tsx';
+import { useRecent } from '../../components/match/FfaWheel.tsx';
 import { FullscreenButton } from '../../components/StatusIndicators.tsx';
 import { Button } from '../../components/ui.tsx';
-import { ffaLabels, shuffled, wheelRemaining } from '../../engine/ffa.ts';
+import { ffaLabels, shuffled, wheelRemaining, wheelSeconds } from '../../engine/ffa.ts';
 import { useDispatch, useTournamentState } from '../../hooks/TransportProvider.tsx';
 import { usePresenceRole } from '../../hooks/useTransport.ts';
 import { DeviceSound } from './DeviceSound.tsx';
@@ -13,11 +14,13 @@ export function FfaControl({ compact = false }: { compact?: boolean }) {
   const state = useTournamentState();
   const game = state?.ffa;
   const dispatch = useDispatch();
+  const turning = useRecent(game?.config.spin?.at, (game ? wheelSeconds(game.config) : 5) * 1000 + 2500);
+  const wheelBusy = turning || !!(game?.config.wheel && !game.config.wheelDone);
   if (!game) return null;
   const send = (action: Parameters<typeof dispatch>[0]) => void dispatch(action, { persist: 'immediate' });
   return (
     <>
-    {game.darts.length === 0 && <FfaOrder names={ffaLabels(game.config)} onOrder={(order) => send({ type: 'FFA_ORDER', order })} />}
+    {game.darts.length === 0 && !wheelBusy && <FfaOrder names={ffaLabels(game.config)} onOrder={(order) => send({ type: 'FFA_ORDER', order })} />}
     <FfaPlay
       game={game}
       onSpin={() => {

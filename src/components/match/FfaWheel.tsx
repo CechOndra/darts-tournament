@@ -92,7 +92,9 @@ export function FfaWheelPanel({ game, size, onSpin, onSkip }: { game: FfaGame; s
   const waiting = pending && !turning;
   const wheelNames = turning && spin ? spin.names : wheelRemaining(game.config).map((i) => names[i]!);
   // Who has a place so far: while the wheel runs the picked ones, afterwards the whole order.
-  const placed = wheelDone ? names : picked.map((i) => names[i]!);
+  // The place the wheel is still turning for stays hidden until it stops (the last spin also fixes the last player's place).
+  const all = wheelDone ? names : picked.map((i) => names[i]!);
+  const placed = spinning ? all.slice(0, all.length - (wheelDone ? 2 : 1)) : all;
   const who = spin ? spin.names[spin.pos]! : '';
   return (
     <div className="space-y-4 text-center">
