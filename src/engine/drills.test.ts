@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestRecords, drillLabel, drillThrow, drillUndo, drillView, finishableNumbers, newDrill, pickTargets, type DrillConfig, type DrillSession } from './drills.ts';
+import { bestRecords, drillLabel, pickRandomTargets, drillThrow, drillUndo, drillView, finishableNumbers, newDrill, pickTargets, type DrillConfig, type DrillSession } from './drills.ts';
 import type { DartInput } from './scoring.ts';
 
 const S = (segment: number, multiplier: 0 | 1 | 2 | 3 = 1): DartInput => ({ segment, multiplier });
@@ -60,6 +60,24 @@ describe('checkout practice', () => {
   it('counts a dart limit of 1', () => {
     const s = play({ config: { ...cfg, darts: 1 }, targets: [40, 36], darts: [] }, S(20), S(18, 2));
     expect(drillView(s).result.headline).toBe('1/2 finished');
+  });
+});
+
+describe('random target drill', () => {
+  it('follows the double chance: never at 0, always at 100, and needs the exact ring', () => {
+    const ring = (chance: number) => pickRandomTargets({ kind: 'RANDOM', darts: 200, doubleChance: chance }).map((t) => t % 10);
+    expect(ring(0).every((m) => m === 3)).toBe(true);
+    expect(ring(100).every((m) => m === 2)).toBe(true);
+    const mixed = ring(25).filter((m) => m === 2).length;
+    expect(mixed).toBeGreaterThan(20);
+    expect(mixed).toBeLessThan(90);
+    const s: DrillSession = { config: { kind: 'RANDOM', darts: 3, doubleChance: 50 }, targets: [173, 92, 203], darts: [] };
+    expect(drillView(s).prompt).toBe('T17');
+    const done = play(s, S(17, 3), S(9), S(20, 2));
+    expect(drillView(done).done).toBe(true);
+    expect(drillView(done).result.headline).toBe('1/3 hit');
+    expect(drillView(done).result.stats).toContainEqual(['Doubles', '0 of 1']);
+    expect(drillView(done).result.stats).toContainEqual(['Trebles', '1 of 2']);
   });
 });
 

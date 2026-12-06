@@ -19,6 +19,7 @@ const KINDS: { value: Kind; label: string }[] = [
   { value: 'CLOCK', label: 'Around the clock' },
   { value: 'CHECKOUT', label: 'Checkout' },
   { value: 'SCORING', label: 'Scoring' },
+  { value: 'RANDOM', label: 'Random target' },
   { value: 'LEG', label: 'Free leg' },
 ];
 const RANGES = [
@@ -50,6 +51,8 @@ export function PracticePage() {
   const [attempts, setAttempts] = useState('10');
   const [target, setTarget] = useState<string>('20');
   const [visits, setVisits] = useState('10');
+  const [randomDarts, setRandomDarts] = useState('30');
+  const [doubleChance, setDoubleChance] = useState('25');
   const [startingScore, setStartingScore] = useState<301 | 501 | 701>(501);
   const [session, setSession] = useState<DrillSession | null>(null);
   const [hint, setHint] = useState(false);
@@ -72,7 +75,9 @@ export function PracticePage() {
         ? { kind, min: Math.min(lo, hi), max: Math.max(lo, hi), darts: num(darts, 1, 6, 3), mode: out, attempts: num(attempts, 1, 50, 10) }
         : kind === 'SCORING'
           ? { kind, target: target === 'TREBLES' ? 'TREBLES' : Number(target), visits: num(visits, 1, 30, 10) }
-          : { kind, startingScore, mode: out };
+          : kind === 'RANDOM'
+            ? { kind, darts: num(randomDarts, 1, 100, 30), doubleChance: num(doubleChance, 0, 100, 25) }
+            : { kind, startingScore, mode: out };
   const impossible = config.kind === 'CHECKOUT' && finishableNumbers(config.min, config.max, config.darts, config.mode).length === 0;
 
   const view = useMemo(() => (session ? drillView(session) : null), [session]);
@@ -202,6 +207,15 @@ export function PracticePage() {
             )}
           </Field>
           <Field label="Visits (3 darts each)">{() => <TextInput aria-label="Visits" inputMode="numeric" className="w-24!" value={visits} onChange={(e) => setVisits(e.target.value.replace(/\D/g, ''))} />}</Field>
+        </div>
+      )}
+      {kind === 'RANDOM' && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-4">
+            <Field label="Darts (1-100)">{() => <TextInput aria-label="Random darts" inputMode="numeric" className="w-24!" value={randomDarts} onChange={(e) => setRandomDarts(e.target.value.replace(/\D/g, ''))} />}</Field>
+            <Field label="Chance of a double (%)">{() => <TextInput aria-label="Chance of a double" inputMode="numeric" className="w-24!" value={doubleChance} onChange={(e) => setDoubleChance(e.target.value.replace(/\D/g, ''))} />}</Field>
+          </div>
+          <p className="text-sm text-text-muted">Each dart gets a random number. It is a double that percent of the time, otherwise a treble. Only the exact ring counts as a hit.</p>
         </div>
       )}
       {kind === 'LEG' && (

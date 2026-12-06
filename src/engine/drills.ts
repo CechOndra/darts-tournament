@@ -11,11 +11,13 @@ export type DrillConfig =
   | { kind: 'CLOCK' }
   | { kind: 'CHECKOUT'; min: number; max: number; darts: number; mode: CheckoutMode; attempts: number }
   | { kind: 'SCORING'; target: number | 'TREBLES'; visits: number }
+  /** One dart per target: a random number, a double with `doubleChance` percent, otherwise a treble. */
+  | { kind: 'RANDOM'; darts: number; doubleChance: number }
   | { kind: 'LEG'; startingScore: number; mode: CheckoutMode };
 
 export interface DrillSession {
   config: DrillConfig;
-  /** Checkout drill: the number to finish in each attempt, chosen when the session starts. */
+  /** Checkout drill: the number to finish in each attempt; random drill: segment*10+multiplier per dart. Chosen when the session starts. */
   targets: number[];
   darts: DartInput[];
 }
@@ -56,6 +58,8 @@ export function drillLabel(c: DrillConfig): string {
       return `Checkout ${c.min}-${c.max}, ${c.darts} dart${c.darts > 1 ? 's' : ''}, ${CHECKOUT_MODE_LABEL[c.mode] ?? c.mode.toLowerCase()}`;
     case 'SCORING':
       return `${c.target === 'TREBLES' ? 'Trebles' : `${c.target}s`}, ${c.visits} visits`;
+    case 'RANDOM':
+      return `Random targets, ${c.darts} darts, ${c.doubleChance}% doubles`;
     case 'LEG':
       return `${c.startingScore} leg`;
   }
@@ -76,8 +80,17 @@ export function pickTargets(c: Extract<DrillConfig, { kind: 'CHECKOUT' }>, rng: 
   return out;
 }
 
+/** Random drill: segment*10+multiplier per dart (e.g. 173 = T17, 92 = D9). */
+export function pickRandomTargets(c: Extract<DrillConfig, { kind: 'RANDOM' }>, rng: () => number = Math.random): number[] {
+  return Array.from({ length: c.darts }, () => {
+    const segment = 1 + Math.floor(rng() * 20);
+    return segment * 10 + (rng() * 100 < c.doubleChance ? 2 : 3);
+  });
+}
+
 export function newDrill(config: DrillConfig, rng?: () => number): DrillSession {
-  return { config, targets: config.kind === 'CHECKOUT' ? pickTargets(config, rng) : [], darts: [] };
+  const targets = config.kind === 'CHECKOUT' ? pickTargets(config, rng) : config.kind === 'RANDOM' ? pickRandomTargets(config, rng) : [];
+  return { config, targets, darts: [] };
 }
 
 export function drillView(s: DrillSession): DrillView {
@@ -167,6 +180,34 @@ export function drillView(s: DrillSession): DrillView {
         headline: `${hits}/${used.length} hits, ${points} pts`,
         stats: [['Hits', `${hits} of ${used.length}`], ['Hit rate', pct(hits, used.length)], ['Points', `${points}`], ['3-dart average', used.length ? ((points / used.length) * 3).toFixed(1) : '0']],
         metric: points,
+        lowerIsBetter: false,
+      },
+    };
+  }
+  if (c.kind === 'RANDOM') {
+    const total = s.targets.length;
+    const used = s.darts.slice(0, total);
+    const outcomes = used.map((d, i) => {
+      const seg = Math.floor(s.targets[i]! / 10);
+      const mult = s.targets[i]! % 10;
+      return { mult, hit: d.segment === seg && d.multiplier === mult };
+    });
+    const hits = outcomes.filter((o) => o.hit).length;
+    const of = (mult: number) => outcomes.filter((o) => o.mult === mult);
+    const done = n >= total;
+    const t = s.targets[n];
+    const label = t === undefined ? '' : `${t % 10 === 2 ? 'D' : 'T'}${Math.floor(t / 10)}`;
+    return {
+      done,
+      prompt: done ? 'Done' : label,
+      detail: done ? `${hits} of ${total} hit` : `Dart ${n + 1} of ${total} · ${hits} hit so far`,
+      thrown: [],
+      hint: null,
+      result: {
+        darts: used.length,
+        headline: `${hits}/${used.length} hit`,
+        stats: [['Hits', `${hits} of ${used.length}`], ['Hit rate', pct(hits, used.length)], ['Doubles', `${of(2).filter((o) => o.hit).length} of ${of(2).length}`], ['Trebles', `${of(3).filter((o) => o.hit).length} of ${of(3).length}`]],
+        metric: hits,
         lowerIsBetter: false,
       },
     };
