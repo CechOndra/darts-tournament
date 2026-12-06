@@ -110,7 +110,7 @@ describe('free-for-all history, memes and caller', () => {
 
 describe('free-for-all order and wheel', () => {
   it('a wheel game takes no darts until it was spun, then the picked player starts and the starter rotates', async () => {
-    const { ffaSpin, ffaReorder, ffaRestart, shuffled } = await import('./ffa.ts');
+    const { ffaSpin, ffaRestart, shuffled } = await import('./ffa.ts');
     const wheel = newFfa({ ...config, startingScore: 40, wheel: true });
     expect(ffaView(wheel).pendingStart).toBe(true);
     expect(ffaThrow(wheel, D20)).toBe(wheel);
