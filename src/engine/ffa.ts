@@ -2,10 +2,10 @@ import { evaluateDart, type DartInput } from './scoring.ts';
 import type { CheckoutMode } from './types.ts';
 
 /**
- * Free-for-all: 2-4 players, every one for themselves, first to `legsToWin` legs. Pure and event-sourced like the
+ * Free-for-all: 2-8 players, every one for themselves, first to `legsToWin` legs. Pure and event-sourced like the
  * drills: a game is its config plus the darts thrown, so undo is "drop the last dart" and nothing is stored.
  */
-export const FFA_MAX_PLAYERS = 4;
+export const FFA_MAX_PLAYERS = 8;
 export const FFA_MAX_LEGS = 7;
 
 export interface FfaConfig {

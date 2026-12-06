@@ -10,27 +10,30 @@ export function FfaBoard({ game, size = 'md' }: { game: FfaGame; size?: 'md' | '
   const view = ffaView(game);
   const xl = size === 'xl';
   const done = view.winner !== null;
+  const n = game.config.names.length;
+  // Past 4 players the stage goes to two rows with smaller cards.
+  const many = n > 4;
   return (
     <div
       className={`grid gap-3 ${xl ? 'flex-1 content-center gap-6' : game.config.names.length === 2 ? 'grid-cols-2' : 'grid-cols-2 lg:grid-cols-4'}`}
       // The stage always fits every player in one row.
-      style={xl ? { gridTemplateColumns: `repeat(${game.config.names.length}, minmax(0, 1fr))` } : undefined}
+      style={xl ? { gridTemplateColumns: `repeat(${many ? Math.ceil(n / 2) : n}, minmax(0, 1fr))` } : undefined}
     >
       {game.config.names.map((name, i) => {
         const active = !done && view.current === i;
         const last = view.lastVisit[i];
         return (
-          <div key={i} aria-current={active} className={`surface space-y-1 p-3 text-center ${xl ? 'space-y-3 p-8' : ''} ${active ? 'ring-4 ring-accent-gold' : ''} ${done && view.winner === i ? 'ring-4 ring-accent-success' : ''}`}>
-            <p className={`truncate font-display tracking-wide uppercase ${xl ? 'py-1 text-4xl' : 'text-sm'}`}>{name}</p>
-            <p className={`font-display leading-none font-bold tabular-nums ${xl ? 'text-[10rem]' : 'text-6xl'}`}>{view.remaining[i]}</p>
-            <p className={`text-text-muted ${xl ? 'text-2xl' : 'text-xs'}`}>
+          <div key={i} aria-current={active} className={`surface space-y-1 p-3 text-center ${xl ? (many ? 'space-y-2 p-5' : 'space-y-3 p-8') : ''} ${active ? 'ring-4 ring-accent-gold' : ''} ${done && view.winner === i ? 'ring-4 ring-accent-success' : ''}`}>
+            <p className={`truncate font-display tracking-wide uppercase ${xl ? (many ? 'py-1 text-3xl' : 'py-1 text-4xl') : 'text-sm'}`}>{name}</p>
+            <p className={`font-display leading-none font-bold tabular-nums ${xl ? (many ? 'text-[7rem]' : 'text-[10rem]') : 'text-6xl'}`}>{view.remaining[i]}</p>
+            <p className={`text-text-muted ${xl ? (many ? 'text-xl' : 'text-2xl') : 'text-xs'}`}>
               Legs {view.legsWon[i]} · Avg {view.stats[i]!.average.toFixed(1)}
               {last && <> · last {last.bust ? 'BUST' : last.scored}</>}
             </p>
             {active && (
               <div className="flex justify-center gap-1 pt-1">
                 {[0, 1, 2].map((d) => (
-                  <span key={d} className={`flex items-center justify-center rounded-md border font-mono font-bold ${xl ? 'h-14 w-24 text-2xl' : 'h-8 w-14 text-sm'} ${view.visit[d] ? 'border-accent-info/70 bg-accent-info/10' : 'border-dashed border-border-strong text-text-muted'}`}>
+                  <span key={d} className={`flex items-center justify-center rounded-md border font-mono font-bold ${xl ? (many ? 'h-12 w-20 text-xl' : 'h-14 w-24 text-2xl') : 'h-8 w-14 text-sm'} ${view.visit[d] ? 'border-accent-info/70 bg-accent-info/10' : 'border-dashed border-border-strong text-text-muted'}`}>
                     {view.visit[d] ? dartLabel(view.visit[d]!) : d + 1}
                   </span>
                 ))}
@@ -49,7 +52,7 @@ export function FfaResults({ game, size = 'md', children }: { game: FfaGame; siz
   if (view.winner === null) return null;
   const xl = size === 'xl';
   return (
-    <div className={`surface space-y-3 p-4 ${xl ? 'mx-auto w-full max-w-5xl space-y-6 p-8 text-3xl' : ''}`}>
+    <div className={`surface space-y-3 p-4 ${xl ? `mx-auto w-full max-w-5xl p-8 ${game.config.names.length > 4 ? 'space-y-3 text-xl' : 'space-y-6 text-3xl'}` : ''}`}>
       <p className={`flex items-center gap-2 font-display ${xl ? 'text-6xl' : 'text-2xl'}`}>
         <Trophy className={xl ? 'size-14 text-accent-gold' : 'size-6 text-accent-gold'} aria-hidden /> {game.config.names[view.winner]} wins
       </p>
