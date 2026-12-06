@@ -39,7 +39,7 @@ export function MemesSection({ state }: { state: TournamentState }) {
             min={2}
             max={15}
             value={s.seconds}
-            onChange={(e) => set({ seconds: Math.min(15, Math.max(2, Number(e.target.value) || 5)) })}
+            onChange={(e) => set({ seconds: Math.min(15, Math.max(2, Number(e.target.value) || 7)) })}
             className="min-h-11 w-28 rounded-md border border-border-subtle bg-bg-primary px-3 text-base"
           />
         )}

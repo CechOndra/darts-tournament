@@ -18,7 +18,7 @@ function SideXl({ state, slot, align }: { state: TournamentState; slot: TeamSlot
     <div className={`flex min-w-0 flex-1 flex-col justify-between gap-6 ${end ? 'items-end text-right' : 'items-start text-left'}`}>
       <div className={`flex max-w-full flex-col gap-4 ${end ? 'items-end' : 'items-start'}`}>
         {team?.logoDataUrl && <TeamLogo name={team.name} src={team.logoDataUrl} size={160} />}
-        <p className={`max-w-full truncate font-display font-bold uppercase ${title.length > 20 ? 'text-4xl' : 'text-5xl'}`}>{title}</p>
+        <p className={`max-w-full -my-2 truncate py-2 font-display font-bold uppercase ${title.length > 20 ? 'text-4xl' : 'text-5xl'}`}>{title}</p>
       </div>
       <div className={`flex w-full items-end gap-5 ${end ? 'justify-end' : ''}`}>
         {players.map((p) => (
@@ -28,7 +28,7 @@ function SideXl({ state, slot, align }: { state: TournamentState; slot: TeamSlot
             ) : (
               <Avatar name={p.name} src={p.avatarDataUrl} size={players.length > 2 ? 190 : 230} />
             )}
-            <figcaption className="max-w-60 truncate font-display text-2xl tracking-wide text-text-muted uppercase">{label(p)}</figcaption>
+            <figcaption className="-my-1 max-w-60 truncate py-1 font-display text-2xl tracking-wide text-text-muted uppercase">{label(p)}</figcaption>
           </figure>
         ))}
       </div>
@@ -44,7 +44,7 @@ function Side({ state, slot, align }: { state: TournamentState; slot: TeamSlot; 
   return (
     <div className={`flex min-w-0 flex-1 flex-col gap-3 ${align === 'end' ? 'items-end text-right' : 'items-start text-left'}`}>
       {team?.logoDataUrl && <TeamLogo name={team.name} src={team.logoDataUrl} size={40} />}
-      <p className="max-w-full truncate font-display text-xl font-bold uppercase">{describeSlot(state, slot)}</p>
+      <p className="-my-1 max-w-full truncate py-1 font-display text-xl font-bold uppercase">{describeSlot(state, slot)}</p>
       <div className={`flex flex-wrap gap-3 ${align === 'end' ? 'justify-end' : ''}`}>
         {players.map((p) => (
           <div key={p.id} className="flex flex-col items-center gap-1">

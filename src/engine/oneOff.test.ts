@@ -20,6 +20,12 @@ describe('one-off match', () => {
     expect(tournamentReducer(state, { type: 'START_MATCH', matchId: state.matches[0]!.id, at: 2 }).live?.phase).toBe('PRE_MATCH');
   });
 
+  it('uses typed team names and falls back to the player names', () => {
+    const sides = [['a', 'b'], ['c', 'd']].map((playerIds) => ({ teamId: '', playerIds }));
+    const named = buildTournament(oneOffSetup({ id: 'm-3', createdAt: 1, sides, library, format: 'BO3', rules: MATCH_RULES, ranked: true, teamNames: ['The Bulls', '  '] }));
+    expect(named.teams.map((t) => t.name)).toEqual(['The Bulls', 'C & D']);
+  });
+
   it('rejects empty or doubled seats', () => {
     expect(() => setup([['a'], ['']])).toThrow();
     expect(() => setup([['a'], ['a']])).toThrow();

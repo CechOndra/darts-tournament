@@ -1,4 +1,4 @@
-import { ImagePlus, Play, UserPlus } from 'lucide-react';
+import { ImagePlus, Play, Shuffle, UserPlus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { CheckoutRouteSetting } from '../../components/match/CheckoutRouteSetting.tsx';
 import { IconPicker } from '../../components/admin/IconPicker.tsx';
@@ -32,6 +32,7 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
   const [ranked, setRanked] = useState(true);
   const [checkoutRoutes, setCheckoutRoutes] = useState<FinishType[]>();
   const [hand, setHand] = useState<HandSetup>();
+  const [teamNames, setTeamNames] = useState<[string, string]>(['', '']);
   const [confirmTakeover, setConfirmTakeover] = useState(false);
   const { busy, error, run } = useAsyncAction();
   const sides = emptySlots(picks, 2, perSide);
@@ -55,11 +56,22 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
       if (!hostToken) return;
       const id = `match-${createId().slice(0, 8).toLowerCase()}`;
       const pin = randomPin();
-      const state = buildTournament(oneOffSetup({ id, createdAt: Date.now(), sides, library, format, rules, ranked, hand }));
+      const state = buildTournament(oneOffSetup({ id, createdAt: Date.now(), sides, library, format, rules, ranked, hand, teamNames }));
       if (checkoutRoutes) state.settings.visibility.checkoutRoutes = checkoutRoutes;
       await createLiveMatch(api, hostToken, state, pin, getClientId());
       onStarted(id, pin);
     }, describeControlError);
+  };
+
+  /** Deals the seated players randomly over all seats. */
+  const shuffle = () => {
+    const ids = sides.flatMap((s) => s.playerIds).filter(Boolean);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+    }
+    let k = 0;
+    setPicks(sides.map((s) => ({ ...s, playerIds: s.playerIds.map((id) => (id ? ids[k++]! : id)) })));
   };
 
   const submit = (e: FormEvent) => {
@@ -86,6 +98,13 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
         {sides.map((side, t) => (
           <div key={t} className="surface-elevated space-y-2 p-3">
             <p className="font-display text-sm tracking-widest text-text-muted uppercase">Side {t + 1}</p>
+            <TextInput
+              aria-label={`Side ${t + 1} team name`}
+              placeholder="Team name (optional)"
+              maxLength={30}
+              value={teamNames[t]}
+              onChange={(e) => setTeamNames((n) => (t === 0 ? [e.target.value, n[1]] : [n[0], e.target.value]))}
+            />
             {side.playerIds.map((id, p) => (
               <div key={p} className="flex items-center gap-2">
                 <Avatar name={players.find((i) => i.id === id)?.name ?? '?'} src={players.find((i) => i.id === id)?.avatarDataUrl ?? null} size={40} />
@@ -100,6 +119,9 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
           </div>
         ))}
       </div>
+      <Button icon={Shuffle} onClick={shuffle} disabled={sides.flatMap((s) => s.playerIds).filter(Boolean).length < 2}>
+        Shuffle players between the sides
+      </Button>
       {libraryError && <Notice>{libraryError}</Notice>}
       <NewPlayer taken={players.map((p) => p.name)} onAdded={added} onError={setLibraryError} />
 
