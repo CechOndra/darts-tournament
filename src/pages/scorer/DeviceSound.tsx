@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Button } from '../../components/ui.tsx';
 import { useTournamentState } from '../../hooks/TransportProvider.tsx';
 import { useMatchView } from '../../hooks/useMatch.ts';
-import { useWinSong } from '../../hooks/useSound.ts';
+import { useLegSong, useWinSong } from '../../hooks/useSound.ts';
 import { setMuted, stopWinSong, unlockAudio } from '../../services/audio/sound.ts';
 import { DartSounds } from '../stage/DartSounds.tsx';
 import { ScoreCaller } from '../stage/ScoreCaller.tsx';
@@ -36,6 +36,7 @@ function Speakers() {
   const state = useTournamentState()!;
   const view = useMatchView(state);
   useWinSong(state);
+  useLegSong(state, view);
   return (
     <>
       <ScoreCaller state={state} view={view} />

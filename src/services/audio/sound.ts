@@ -133,6 +133,27 @@ export function stopWinSong(): void {
   winSong?.pause();
 }
 
+/** Leg-win sounds: audio/leg-win.mp3, leg-win-2.mp3 ... (up to 4); one that exists is picked at random. Nothing plays when none exist. */
+const legClips = new Map<string, Promise<string | null>>();
+const legClip = (url: string): Promise<string | null> => {
+  let p = legClips.get(url);
+  if (!p) {
+    p = fetch(url, { method: 'HEAD' }).then((r) => (r.ok && (r.headers.get('content-type') ?? '').startsWith('audio') ? url : null), () => null);
+    legClips.set(url, p);
+  }
+  return p;
+};
+let legSong: HTMLAudioElement | null = null;
+export async function playLegSong(): Promise<void> {
+  if (isMuted() || !isAudioUnlocked()) return;
+  const found = (await Promise.all([1, 2, 3, 4].map((n) => legClip(`${import.meta.env.BASE_URL}audio/leg-win${n > 1 ? `-${n}` : ''}.mp3`)))).filter((u): u is string => !!u);
+  if (!found.length) return;
+  legSong?.pause();
+  legSong = new Audio(found[Math.floor(Math.random() * found.length)]);
+  legSong.volume = WIN_SONG_VOLUME;
+  void legSong.play().catch(() => undefined);
+}
+
 /** Fade the win song out (e.g. when the loser's card draw starts) so it does not talk over the draw. */
 export function fadeOutWinSong(ms = 1500): void {
   const song = winSong;

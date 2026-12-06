@@ -25,7 +25,7 @@ import { useLiveTournamentId } from '../hooks/ControlProvider.tsx';
 import { TournamentScope, useTournamentState, useTransportContext } from '../hooks/TransportProvider.tsx';
 import { useDuty, useMatchView } from '../hooks/useMatch.ts';
 import { usePresenceRole } from '../hooks/useTransport.ts';
-import { useSoundState, useWinSong } from '../hooks/useSound.ts';
+import { useLegSong, useSoundState, useWinSong } from '../hooks/useSound.ts';
 import { setMuted, unlockAudio } from '../services/audio/sound.ts';
 import { MATCH_EVENTS } from '../services/matchOps.ts';
 import { HelpBanner, useHelpAlert } from '../components/HelpBanner.tsx';
@@ -117,6 +117,7 @@ function StageLive() {
   const state = useTournamentState();
   const view = useMatchView(state);
   useWinSong(state);
+  useLegSong(state, view);
   useHelpAlert(state);
   if (!state) return <StageIdle />;
   if (state.ffa) return <FfaStage state={state} status={status} />;

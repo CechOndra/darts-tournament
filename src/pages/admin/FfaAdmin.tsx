@@ -11,7 +11,7 @@ import type { TournamentState } from '../../engine/state.ts';
 import { useControl } from '../../hooks/ControlProvider.tsx';
 import { useAsyncAction } from '../../hooks/useTransport.ts';
 import { describeControlError } from '../../services/control/index.ts';
-import { FfaControl } from '../scorer/FfaScorer.tsx';
+import { FfaScreen } from '../../components/match/FfaBoard.tsx';
 import { PinRotation } from './sections/LiveOpsSection.tsx';
 import { ScreensSection } from './sections/ScreensSection.tsx';
 
@@ -69,7 +69,7 @@ export function FfaAdmin({ state, isLive, onShowList, lockButton }: { state: Tou
             </section>
           </div>
           <div className="min-w-0">
-            <FfaControl />
+            {state.ffa && <div className="space-y-4"><FfaScreen game={state.ffa} routes={[]} /></div>}
           </div>
         </div>
       </main>
