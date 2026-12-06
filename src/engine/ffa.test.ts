@@ -107,3 +107,63 @@ describe('free-for-all history, memes and caller', () => {
     expect(ffaCallerLines(createEmptyState(), low, ffaView(low).lastCompleted!.visit)).toEqual(['60', 'B, you require 100']);
   });
 });
+
+describe('free-for-all order and wheel', () => {
+  it('the wheel places one player per spin; the last one is placed automatically; nobody scores meanwhile', async () => {
+    const { ffaSpin, wheelRemaining } = await import('./ffa.ts');
+    const wheel = newFfa({ ...config, startingScore: 40, wheel: true, ids: ['a', 'b', 'c'] });
+    expect(ffaView(wheel).pendingStart).toBe(true);
+    expect(ffaThrow(wheel, D20)).toBe(wheel);
+    const one = ffaSpin(wheel, 2, 1000); // C is number 1
+    expect(one.config.picked).toEqual([2]);
+    expect(one.config.spin).toEqual({ names: ['A', 'B', 'C'], pos: 2, at: 1000 });
+    expect(wheelRemaining(one.config)).toEqual([0, 1]);
+    expect(ffaSpin(one, 2, 2000)).toBe(one); // already placed
+    const done = ffaSpin(one, 1, 2000); // B is number 2, A is left: number 3
+    expect(done.config.names).toEqual(['C', 'B', 'A']);
+    expect(done.config.ids).toEqual(['c', 'b', 'a']);
+    expect(done.config.wheelDone).toBe(true);
+    expect(ffaView(done).pendingStart).toBe(false);
+    expect(ffaView(play(done, D20)).legWinners).toEqual([0]); // C throws first
+    expect(ffaSpin(done, 0, 3000)).toBe(done);
+  });
+
+  it('skipping places the rest in the given random order, only after the first spin', async () => {
+    const { ffaSpin, ffaSkipWheel } = await import('./ffa.ts');
+    const g = newFfa({ ...config, wheel: true, names: ['A', 'B', 'C', 'D'] });
+    expect(ffaSkipWheel(g, [3, 2, 1, 0])).toBe(g); // nobody placed yet
+    const one = ffaSpin(g, 1, 1); // B first
+    expect(ffaSkipWheel(one, [0, 2])).toBe(one); // wrong length
+    const skipped = ffaSkipWheel(one, [3, 0, 2]);
+    expect(skipped.config.names).toEqual(['B', 'D', 'A', 'C']);
+    expect(skipped.config.wheelDone).toBe(true);
+    expect(skipped.config.spin).toBeUndefined();
+  });
+
+  it('a wheel game spins again on restart; reordering works only before the first dart and not during the wheel', async () => {
+    const { ffaSpin, ffaRestart, ffaReorder, shuffled } = await import('./ffa.ts');
+    const spun = ffaSpin(ffaSpin(newFfa({ ...config, wheel: true }), 0, 1), 1, 2);
+    expect(ffaView(ffaRestart(play(spun, S1))).pendingStart).toBe(true);
+    expect(ffaReorder(newFfa({ ...config, wheel: true }), [2, 1, 0]).config.names).toEqual(['A', 'B', 'C']);
+    const r = ffaReorder(spun, [2, 0, 1]);
+    expect(r.config.names).toEqual(['C', 'A', 'B']);
+    expect(ffaReorder(spun, [0, 0, 1])).toBe(spun);
+    const played = play(spun, S1);
+    expect(ffaReorder(played, [2, 0, 1])).toBe(played);
+    expect(shuffled(8, () => 0).sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  });
+});
+
+describe('free-for-all nicknames', () => {
+  it('the screens use the nickname when there is one, and it follows the player through the wheel and reorders', async () => {
+    const { ffaLabels, ffaSpin, ffaReorder } = await import('./ffa.ts');
+    const g = newFfa({ ...config, nicknames: ['', 'Bobby', ''], wheel: true });
+    expect(ffaLabels(g.config)).toEqual(['A', 'Bobby', 'C']);
+    const one = ffaSpin(g, 1, 1);
+    expect(one.config.spin!.names).toEqual(['A', 'Bobby', 'C']);
+    const done = ffaSpin(one, 0, 2); // Bobby, A, C
+    expect(done.config.names).toEqual(['B', 'A', 'C']);
+    expect(ffaLabels(done.config)).toEqual(['Bobby', 'A', 'C']);
+    expect(ffaLabels(ffaReorder(done, [2, 1, 0]).config)).toEqual(['C', 'A', 'Bobby']);
+  });
+});

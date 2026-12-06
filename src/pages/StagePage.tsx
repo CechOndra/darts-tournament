@@ -4,7 +4,8 @@ import { ActiveEffects } from '../components/cards/ActiveEffects.tsx';
 import { CheckoutRoutes } from '../components/match/CheckoutRoutes.tsx';
 import { DutyBanner } from '../components/match/DutyBanner.tsx';
 import { FfaBoard, FfaResults } from '../components/match/FfaBoard.tsx';
-import { ffaView } from '../engine/ffa.ts';
+import { FfaWheelPanel, useRecent } from '../components/match/FfaWheel.tsx';
+import { ffaView, wheelSeconds } from '../engine/ffa.ts';
 import { MatchSummary } from '../components/match/MatchSummary.tsx';
 import { Scoreboard, VisitSlots } from '../components/match/Scoreboard.tsx';
 import { qualifiersPerGroup, StandingsTable } from '../components/match/StandingsTable.tsx';
@@ -164,6 +165,8 @@ function StageLive() {
 /** Free-for-all: the board, big; the winner and a table when it ends. No cards, memes or sounds. */
 function FfaStage({ state, status }: { state: TournamentState; status: string }) {
   const game = state.ffa!;
+  const turning = useRecent(game.config.spin?.at, wheelSeconds(game.config) * 1000 + 2500);
+  const wheel = ffaView(game).pendingStart || turning;
   return (
     <div className="flex h-full flex-col gap-6 p-8">
       <header className="flex items-center justify-between">
@@ -177,8 +180,14 @@ function FfaStage({ state, status }: { state: TournamentState; status: string })
         <Clock />
       </header>
       <main className="relative flex min-h-0 flex-1 flex-col justify-center gap-8">
-        <FfaBoard game={game} size="xl" routes={state.settings.visibility.checkoutRoutes} />
-        <FfaResults game={game} size="xl" />
+        {wheel ? (
+          <FfaWheelPanel game={game} size={560} />
+        ) : (
+          <>
+            <FfaBoard game={game} size="xl" routes={state.settings.visibility.checkoutRoutes} />
+            <FfaResults game={game} size="xl" />
+          </>
+        )}
         <MemeOverlay state={state} view={null} />
         <ScoreCaller state={state} view={null} />
         <DartSounds state={state} view={null} />
