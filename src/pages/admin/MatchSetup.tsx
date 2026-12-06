@@ -1,14 +1,16 @@
-import { ImagePlus, Play, Shuffle, UserPlus } from 'lucide-react';
+import { ImagePlus, Play, Save, Shuffle, Trash2, UserPlus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { CheckoutRouteSetting } from '../../components/match/CheckoutRouteSetting.tsx';
 import { IconPicker } from '../../components/admin/IconPicker.tsx';
 import { RulesForm } from '../../components/admin/RulesForm.tsx';
 import { Avatar, Button, Field, Modal, Notice, SegmentedControl, TextInput, Toggle } from '../../components/ui.tsx';
 import { emptySlots, seatPlayer, type LibraryItem, type TeamSlot } from '../../engine/library.ts';
+import { DART_SOUND_LABEL } from '../../engine/dartSounds.ts';
+import { applyStageExtras, MAX_PRESETS, presetSlot, presetsOf, type MatchPreset, type StageExtras } from '../../engine/presets.ts';
 import { MATCH_RULES, oneOffSetup, TEAM_NAME_MAX } from '../../engine/oneOff.ts';
 import { mergeRules } from '../../engine/reducer.ts';
 import { buildTournament } from '../../engine/tournament.ts';
-import { MATCH_FORMATS, type FinishType, type GameRules, type HandSetup, type MatchFormat } from '../../engine/types.ts';
+import { DART_SOUND_KINDS, MATCH_FORMATS, type FinishType, type GameRules, type HandSetup, type MatchFormat } from '../../engine/types.ts';
 import { useControl } from '../../hooks/ControlProvider.tsx';
 import { useAsyncAction } from '../../hooks/useTransport.ts';
 import { describeControlError } from '../../services/control/index.ts';
@@ -32,6 +34,8 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
   const [ranked, setRanked] = useState(true);
   const [checkoutRoutes, setCheckoutRoutes] = useState<FinishType[]>();
   const [hand, setHand] = useState<HandSetup>();
+  const [stage, setStage] = useState<StageExtras>({});
+  const [presetName, setPresetName] = useState('');
   const [teamNames, setTeamNames] = useState<[string, string]>(['', '']);
   const [confirmTakeover, setConfirmTakeover] = useState(false);
   const { busy, error, run } = useAsyncAction();
@@ -58,10 +62,40 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
       const pin = randomPin();
       const state = buildTournament(oneOffSetup({ id, createdAt: Date.now(), sides, library, format, rules, ranked, hand, teamNames }));
       if (checkoutRoutes) state.settings.visibility.checkoutRoutes = checkoutRoutes;
+      applyStageExtras(state, stage);
       await createLiveMatch(api, hostToken, state, pin, getClientId());
       onStarted(id, pin);
     }, describeControlError);
   };
+
+  const presets = presetsOf(library);
+  const apply = (p: MatchPreset) => {
+    setPerSide(p.perSide);
+    setFormat(p.format);
+    setRules(structuredClone(p.rules));
+    setRanked(p.ranked);
+    setHand(p.hand && structuredClone(p.hand));
+    setCheckoutRoutes(p.checkoutRoutes && [...p.checkoutRoutes]);
+    setStage(structuredClone(p.stage));
+  };
+  const savePreset = () => {
+    const name = presetName.trim();
+    const slot = presetSlot(presets, name);
+    if (!hostToken || !name || slot.full) return;
+    const preset: MatchPreset = structuredClone({ perSide, format, rules, ranked, hand, checkoutRoutes, stage });
+    const item: LibraryItem = { id: slot.id ?? createId('lib'), kind: 'PRESET', name, preset };
+    void run(async () => {
+      await api.saveLibrary(hostToken, [item]);
+      setLibrary((all) => [...all.filter((i) => i.id !== item.id), item]);
+      setPresetName('');
+    }, describeControlError);
+  };
+  const removePreset = (id: string) =>
+    void run(async () => {
+      if (!hostToken) return;
+      await api.deleteLibraryItem(hostToken, id);
+      setLibrary((all) => all.filter((i) => i.id !== id));
+    }, describeControlError);
 
   /** Deals the seated players randomly over all seats. */
   const shuffle = () => {
@@ -83,6 +117,30 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
 
   return (
     <div className="space-y-6">
+      <fieldset className="space-y-2">
+        <legend className="mb-1 font-display text-sm tracking-widest text-text-muted uppercase">Presets ({presets.length}/{MAX_PRESETS})</legend>
+        {presets.length === 0 && <p className="text-sm text-text-muted">Set the match up below, name it here and save it. Next time one tap fills in all the settings.</p>}
+        <div className="flex flex-wrap gap-2">
+          {presets.map((p) => (
+            <span key={p.id} className="flex items-center overflow-hidden rounded-md border border-border-subtle">
+              <button type="button" className="min-h-11 bg-bg-elevated px-3 text-sm font-semibold" onClick={() => apply(p.preset)}>
+                {p.name}
+              </button>
+              <button type="button" aria-label={`Delete preset ${p.name}`} className="min-h-11 bg-bg-elevated px-2 text-text-muted" onClick={() => removePreset(p.id)}>
+                <Trash2 size={16} aria-hidden />
+              </button>
+            </span>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <TextInput aria-label="Preset name" placeholder="Preset name" maxLength={30} className="w-48!" value={presetName} onChange={(e) => setPresetName(e.target.value)} />
+          <Button icon={Save} disabled={!presetName.trim() || presetSlot(presets, presetName).full} busy={busy} onClick={savePreset}>
+            Save current settings
+          </Button>
+          {presetSlot(presets, presetName).full && <span className="text-xs text-text-muted">Full: delete one, or reuse a name to overwrite it.</span>}
+        </div>
+      </fieldset>
+
       <Field label="Players per side">
         {() => (
           <SegmentedControl
@@ -132,6 +190,20 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
         <RulesForm noSeeds value={rules} onPatch={(patch) => setRules((r) => mergeRules(r, patch))} />
         <HandSetupForm value={hand} onChange={setHand} />
         <CheckoutRouteSetting value={checkoutRoutes} onChange={setCheckoutRoutes} />
+        <fieldset className="space-y-1">
+          <legend className="mb-1 font-display text-sm tracking-widest text-text-muted uppercase">Stage extras</legend>
+          <Toggle label="Score caller" description="The stage announces every visit." checked={stage.scoreCaller === true} onChange={(scoreCaller) => setStage((x) => ({ ...x, scoreCaller }))} />
+          <Toggle label="Caller: you require..." checked={stage.callRequire !== false} disabled={stage.scoreCaller !== true} onChange={(callRequire) => setStage((x) => ({ ...x, callRequire }))} />
+          <Toggle label="Memes on the stage" checked={stage.memes !== false} onChange={(memes) => setStage((x) => ({ ...x, memes }))} />
+          {DART_SOUND_KINDS.map((k) => (
+            <Toggle
+              key={k}
+              label={`Dart sound: ${DART_SOUND_LABEL[k].name}`}
+              checked={stage.dartSounds?.includes(k) === true}
+              onChange={(on) => setStage((x) => ({ ...x, dartSounds: on ? [...(x.dartSounds ?? []), k] : (x.dartSounds ?? []).filter((d) => d !== k) }))}
+            />
+          ))}
+        </fieldset>
         <Toggle label="Ranked match" description="Ranked matches will count in player history and head-to-head. Off = just for fun." checked={ranked} onChange={setRanked} />
         {error && <Notice tone="danger">{error}</Notice>}
         <div className="flex flex-wrap justify-end gap-2">

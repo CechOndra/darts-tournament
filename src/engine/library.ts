@@ -4,7 +4,8 @@ import type { RosterRow } from './types.ts';
 /** Saved players and teams, reusable across tournaments (host only, never part of a tournament's state). */
 export interface LibraryItem {
   id: string;
-  kind: 'PLAYER' | 'TEAM';
+  /** 'PRESET' = a saved one-off match setup (kept here so it syncs like players, no database change). */
+  kind: 'PLAYER' | 'TEAM' | 'PRESET';
   name: string;
   nickname?: string;
   avatarDataUrl?: string | null;
@@ -12,6 +13,7 @@ export interface LibraryItem {
   logoDataUrl?: string | null;
   /** The profile picture was uploaded separately: a new player photo must not replace it. */
   ownProfile?: boolean;
+  preset?: import('./presets.ts').MatchPreset;
 }
 
 /** One team being put together in the wizard: library ids, '' = empty seat. */
