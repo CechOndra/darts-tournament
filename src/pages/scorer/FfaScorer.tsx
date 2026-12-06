@@ -2,7 +2,7 @@ import { ArrowDown, ArrowUp, LayoutPanelTop, LockKeyhole, RotateCcw, Rows3, Shuf
 import { useState } from 'react';
 import { FfaPlay } from '../../components/match/FfaBoard.tsx';
 import { Button } from '../../components/ui.tsx';
-import { shuffled } from '../../engine/ffa.ts';
+import { ffaLabels, shuffled, wheelRemaining } from '../../engine/ffa.ts';
 import { useDispatch, useTournamentState } from '../../hooks/TransportProvider.tsx';
 import { usePresenceRole } from '../../hooks/useTransport.ts';
 import { DeviceSound } from './DeviceSound.tsx';
@@ -16,10 +16,17 @@ export function FfaControl({ compact = false }: { compact?: boolean }) {
   const send = (action: Parameters<typeof dispatch>[0]) => void dispatch(action, { persist: 'immediate' });
   return (
     <>
-    {game.darts.length === 0 && <FfaOrder names={game.config.names} onOrder={(order) => send({ type: 'FFA_ORDER', order })} />}
+    {game.darts.length === 0 && <FfaOrder names={ffaLabels(game.config)} onOrder={(order) => send({ type: 'FFA_ORDER', order })} />}
     <FfaPlay
       game={game}
-      onSpin={() => send({ type: 'FFA_SPIN', pick: Math.floor(Math.random() * game.config.names.length), at: Date.now() })}
+      onSpin={() => {
+        const left = wheelRemaining(game.config);
+        send({ type: 'FFA_SPIN', pick: left[Math.floor(Math.random() * left.length)]!, at: Date.now() });
+      }}
+      onSkip={() => {
+        const left = wheelRemaining(game.config);
+        send({ type: 'FFA_SKIP_WHEEL', rest: shuffled(left.length).map((i) => left[i]!) });
+      }}
       compact={compact}
       routes={state?.settings.visibility.checkoutRoutes}
       onDart={(segment, multiplier) => send({ type: 'FFA_THROW', segment, multiplier })}

@@ -1,7 +1,7 @@
 import type { EngineAction, RulesPatch } from './actions.ts';
 import { cardsReducer, isCardAction } from './cards.ts';
 import { isMatchAction, matchReducer } from './matchReducer.ts';
-import { ffaReorder, ffaRestart, ffaSpin, ffaThrow, ffaUndo } from './ffa.ts';
+import { ffaReorder, ffaRestart, ffaSkipWheel, ffaSpin, ffaThrow, ffaUndo } from './ffa.ts';
 import { isValidDart } from './scoring.ts';
 import { hasStarted } from './selectors.ts';
 import { createEmptyState, migrateState, type TournamentState } from './state.ts';
@@ -53,6 +53,10 @@ export function tournamentReducer(input: TournamentState, action: EngineAction):
       return state.ffa ? { ...state, ffa: ffaRestart(state.ffa) } : state;
     case 'FFA_SPIN':
       return state.ffa ? { ...state, ffa: ffaSpin(state.ffa, action.pick, action.at) } : state;
+    case 'FFA_SKIP_WHEEL':
+      return state.ffa ? { ...state, ffa: ffaSkipWheel(state.ffa, action.rest) } : state;
+    case 'FFA_SET_WHEEL_SECONDS':
+      return state.ffa && Number.isFinite(action.seconds) ? { ...state, ffa: { ...state.ffa, config: { ...state.ffa.config, wheelSeconds: Math.min(30, Math.max(2, action.seconds)) } } } : state;
     case 'FFA_ORDER':
       return state.ffa ? { ...state, ffa: ffaReorder(state.ffa, action.order) } : state;
 

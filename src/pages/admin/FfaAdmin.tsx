@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { RouteHeader } from '../../components/RouteHeader.tsx';
 import { ConnectionBadge } from '../../components/StatusIndicators.tsx';
 import { Badge, Button, Notice, Toggle } from '../../components/ui.tsx';
+import { wheelSeconds } from '../../engine/ffa.ts';
 import { memeSettings } from '../../engine/memes.ts';
 import { DART_SOUND_KINDS, FINISH_TYPES } from '../../engine/types.ts';
 import { useDispatch } from '../../hooks/TransportProvider.tsx';
@@ -84,6 +85,12 @@ function FfaExtras({ state }: { state: TournamentState }) {
   return (
     <section className="surface space-y-1 p-4">
       <h2 className="font-display text-sm tracking-widest text-text-muted uppercase">Extras</h2>
+      {state.ffa?.config.wheel && (
+        <label className="flex items-center justify-between gap-3 py-2 text-sm font-medium">
+          Seconds per wheel spin
+          <input type="number" min={2} max={30} aria-label="Seconds per wheel spin" className="min-h-11 w-24 rounded-md border border-border-subtle bg-bg-primary px-2" defaultValue={wheelSeconds(state.ffa.config)} onBlur={(e) => send({ type: 'FFA_SET_WHEEL_SECONDS', seconds: Number(e.target.value) })} />
+        </label>
+      )}
       <Toggle label="Player pictures" checked={!!state.ffa?.config.photos} onChange={(value) => send({ type: 'FFA_SET_PHOTOS', value })} />
       <Toggle label="Checkout routes" checked={vis.checkoutRoutes?.length !== 0} onChange={(on) => send({ type: 'UPDATE_VISIBILITY', patch: { checkoutRoutes: on ? [...FINISH_TYPES] : [] } })} />
       <Toggle label="Memes" checked={memeSettings(state).enabled} onChange={(enabled) => send({ type: 'UPDATE_MEME_SETTINGS', patch: { enabled } })} />

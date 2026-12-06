@@ -1,7 +1,7 @@
 import { stageName } from './selectors.ts';
 import { bestCheckout } from './checkout.ts';
 import type { FfaGame, FfaVisit } from './ffa.ts';
-import { ffaView } from './ffa.ts';
+import { ffaLabels, ffaView } from './ffa.ts';
 import { rulesFor, type MatchView, type VisitView } from './match.ts';
 import type { TournamentState } from './state.ts';
 
@@ -47,7 +47,7 @@ export function ffaCallerLines(state: TournamentState, game: FfaGame, visit: Ffa
   const next = view.current;
   const left = view.remaining[next]!;
   if (state.settings.visibility.callRequire !== false && view.winner === null && view.visit.length === 0 && left <= 170 && bestCheckout(left, 3, game.config.mode)) {
-    lines.push(`${game.config.names[next]}, you require ${left}`);
+    lines.push(`${ffaLabels(game.config)[next]}, you require ${left}`);
   }
   return lines;
 }
