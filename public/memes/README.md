@@ -7,13 +7,13 @@ placeholders: put your own image next to them with the same name and it is used 
 
 | File name           | Suggested meme                    | Shown when                                              |
 | ------------------- | --------------------------------- | ------------------------------------------------------- |
-| `same-score`        | Spider-Man pointing at Spider-Man | The very previous visit had the same score              |
-| `consistency`       | Consistency is key                | Same player repeats their score (not 26, 41, 45, 60, 85...) |
+| `same-score`        | Two Spider-Men / DiCaprio pointing | Same score as the opponent who just threw, your teammate or yourself (admin picks which) |
+| `consistency`       | Three Spider-Men pointing         | All 3 darts on the same number                          |
 | `sixty-seven`       | your pick                         | Exactly 67                                              |
 | `three-ones`        | Biting lip, hope nobody saw that  | Three single 1s in one visit                            |
 | `maximum`           | Leo cheers                        | 180                                                     |
 | `ton-plus`          | Stonks                            | 100 to 179                                              |
-| `bed-and-breakfast` | Bed and breakfast                 | Exactly 26                                              |
+| `bed-and-breakfast` | Bed and breakfast                 | Single 1, 5 and 20                                             |
 | `bust`              | This is fine (dog in fire)        | Bust                                                    |
 | `all-miss`          | Visible confusion                 | 3 darts, 0 points                                       |
 | `big-checkout`      | Galaxy brain                      | Checkout of 100+                                        |
