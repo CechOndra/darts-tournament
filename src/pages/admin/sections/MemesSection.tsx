@@ -1,7 +1,7 @@
 import { MonitorPlay } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button, Field, Toggle } from '../../../components/ui.tsx';
-import { MEMES, memeSettings, type MemeId } from '../../../engine/memes.ts';
+import { MEMES, memeSettings, SAME_SCORE_KINDS, type MemeId } from '../../../engine/memes.ts';
 import type { TournamentState } from '../../../engine/state.ts';
 import { useDispatch, useTransportContext } from '../../../hooks/TransportProvider.tsx';
 import { MEME_TEST_EVENT, memeImage } from '../../../services/memeAssets.ts';
@@ -31,6 +31,17 @@ export function MemesSection({ state }: { state: TournamentState }) {
       <Toggle label="Memes on the stage" description="Pop up after the visit that triggers them (bottom right, the score stays visible)." checked={s.enabled} onChange={(enabled) => set({ enabled })} />
       <Toggle label="Caption under the image" description="The short text below each meme (e.g. WHAT A FINISH!). Off = image only." checked={s.caption} onChange={(caption) => set({ caption })} />
       <Toggle label="Read captions aloud" description="Uses the stage browser's voice when a meme has no mp3 of its own." checked={s.speech} onChange={(speech) => set({ speech })} />
+      <div className="rounded-md bg-bg-primary p-2">
+        <p className="text-sm font-semibold">Same score counts when it matches</p>
+        <div className="flex flex-wrap gap-x-4">
+          {SAME_SCORE_KINDS.map((k) => (
+            <label key={k.id} className="flex items-center gap-2 py-1 text-sm">
+              <input type="checkbox" className="h-5 w-5 accent-[var(--accent-gold)]" checked={(s.sameScore ?? SAME_SCORE_KINDS.map((x) => x.id)).includes(k.id)} onChange={(e) => { const cur = s.sameScore ?? SAME_SCORE_KINDS.map((x) => x.id); set({ sameScore: e.target.checked ? [...cur, k.id] : cur.filter((x) => x !== k.id) }); }} />
+              {k.label}
+            </label>
+          ))}
+        </div>
+      </div>
       <Field label="Seconds on screen">
         {(id) => (
           <input

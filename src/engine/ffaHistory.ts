@@ -1,4 +1,6 @@
 import { ffaView } from './ffa.ts';
+import { doubleAvailable } from './match.ts';
+import { dartPoints } from './scoring.ts';
 import type { TournamentState } from './state.ts';
 import type { CheckoutMode } from './types.ts';
 
@@ -17,6 +19,11 @@ export interface FfaPlayerLine {
   maximums: number;
   tons: number;
   highestCheckout: number;
+  /** Darts thrown while a double could finish (the winning dart always counts); 0 when playing single out. */
+  doubleDarts: number;
+  checkouts: number;
+  /** Fewest darts in a leg this player won; null if none. */
+  bestLeg: number | null;
 }
 
 export interface FfaRecord {
@@ -28,6 +35,17 @@ export interface FfaRecord {
   mode: CheckoutMode;
   legsToWin: number;
   players: FfaPlayerLine[];
+}
+
+/** Darts of a visit thrown while a double could finish; the winning dart always counts. */
+function chances(v: { scoreBefore: number; checkout: boolean; darts: Parameters<typeof dartPoints>[0][] }): number {
+  let left = v.scoreBefore;
+  let n = 0;
+  v.darts.forEach((d, i) => {
+    if (doubleAvailable(left) || (v.checkout && i === v.darts.length - 1)) n++;
+    left -= dartPoints(d);
+  });
+  return n;
 }
 
 /** The finished game as a record; null while it is still being played (or is a test). */
@@ -52,6 +70,9 @@ export function summarizeFfa(state: TournamentState): FfaRecord | null {
       maximums: mine.filter((v) => v.scored === 180).length,
       tons: mine.filter((v) => v.scored >= 100).length,
       highestCheckout: mine.reduce((n, v) => (v.checkout ? Math.max(n, v.scoreBefore) : n), 0),
+      doubleDarts: ffa.config.mode === 'STRAIGHT_OUT' ? 0 : mine.reduce((n, v) => n + chances(v), 0),
+      checkouts: mine.filter((v) => v.checkout).length,
+      bestLeg: view.legs.reduce<number | null>((m, leg, l) => (view.legWinners[l] === i ? Math.min(m ?? Infinity, leg.filter((v) => v.player === i).reduce((n, v) => n + v.darts.length, 0)) : m), null),
     };
   });
   [...lines].sort((a, b) => b.legs - a.legs || b.points / (b.darts || 1) - a.points / (a.darts || 1)).forEach((l, i) => (l.place = i + 1));
@@ -99,6 +120,10 @@ export interface FfaTotals {
   maximums: number;
   tons: number;
   highestCheckout: number;
+  checkoutPct: number | null;
+  doubleDarts: number;
+  checkouts: number;
+  bestLeg: number | null;
 }
 
 /** One line per library player over the given games (newest first, so the newest name wins). */
@@ -107,7 +132,7 @@ export function ffaTotals(records: FfaRecord[]): FfaTotals[] {
   for (const r of records) {
     for (const p of r.players) {
       if (p.guest) continue;
-      const t = out.get(p.id) ?? { id: p.id, name: p.name, games: 0, wins: 0, averagePlace: 0, legs: 0, average: 0, highestVisit: 0, maximums: 0, tons: 0, highestCheckout: 0, darts: 0, points: 0, places: 0 };
+      const t = out.get(p.id) ?? { id: p.id, name: p.name, games: 0, wins: 0, averagePlace: 0, legs: 0, average: 0, highestVisit: 0, maximums: 0, tons: 0, highestCheckout: 0, checkoutPct: null, doubleDarts: 0, checkouts: 0, bestLeg: null, darts: 0, points: 0, places: 0 };
       t.games++;
       if (p.place === 1) t.wins++;
       t.places += p.place;
@@ -118,6 +143,10 @@ export function ffaTotals(records: FfaRecord[]): FfaTotals[] {
       t.maximums += p.maximums;
       t.tons += p.tons;
       t.highestCheckout = Math.max(t.highestCheckout, p.highestCheckout);
+      t.doubleDarts += p.doubleDarts;
+      t.checkouts += p.checkouts;
+      t.checkoutPct = t.doubleDarts ? Math.min(100, Math.round((1000 * t.checkouts) / t.doubleDarts) / 10) : null;
+      if (p.bestLeg !== null) t.bestLeg = Math.min(t.bestLeg ?? Infinity, p.bestLeg);
       out.set(p.id, t);
     }
   }

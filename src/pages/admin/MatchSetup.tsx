@@ -192,6 +192,7 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
         <CheckoutRouteSetting value={checkoutRoutes} onChange={setCheckoutRoutes} />
         <fieldset className="space-y-1">
           <legend className="mb-1 font-display text-sm tracking-widest text-text-muted uppercase">Stage extras</legend>
+          <Toggle label="Win song" description="Plays when the match is won." checked={stage.winSong !== false} onChange={(winSong) => setStage((x) => ({ ...x, winSong }))} />
           <Toggle label="Score caller" description="The stage announces every visit." checked={stage.scoreCaller === true} onChange={(scoreCaller) => setStage((x) => ({ ...x, scoreCaller }))} />
           <Toggle label="Caller: you require..." checked={stage.callRequire !== false} disabled={stage.scoreCaller !== true} onChange={(callRequire) => setStage((x) => ({ ...x, callRequire }))} />
           <Toggle label="Memes on the stage" checked={stage.memes !== false} onChange={(memes) => setStage((x) => ({ ...x, memes }))} />

@@ -17,11 +17,13 @@ export function useWinSong(state: TournamentState | null): void {
   // A free-for-all has no match phases: its winner plays the part of POST_MATCH.
   const phase = state?.ffa ? (ffaView(state.ffa).winner !== null ? 'POST_MATCH' : 'IN_PROGRESS') : (state?.live?.phase ?? null);
   const prev = useRef<string | null | undefined>(undefined);
+  const stateRef = useRef(state);
+  stateRef.current = state;
   useEffect(() => {
     const before = prev.current;
     prev.current = phase;
     if (before === undefined) return; // first render: never replay an old finish
-    if (phase === 'POST_MATCH' && before !== 'POST_MATCH') playWinSong();
+    if (phase === 'POST_MATCH' && before !== 'POST_MATCH' && stateRef.current?.settings.visibility.winSong !== false) playWinSong();
     if (phase === 'IN_PROGRESS' && before === 'POST_MATCH') stopWinSong();
   }, [phase]);
 

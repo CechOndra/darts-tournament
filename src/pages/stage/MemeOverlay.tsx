@@ -35,7 +35,7 @@ export function MemeOverlay({ state, view }: { state: TournamentState; view: Mat
     if (before === null || before === key || !done) return;
     const s = settingsRef.current;
     if (!s.enabled) return;
-    const id = detectMeme(done.leg, done.visit);
+    const id = detectMeme(done.leg, done.visit, s);
     if (id && !s.off.includes(id)) show(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);

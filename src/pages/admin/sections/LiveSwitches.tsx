@@ -13,6 +13,7 @@ export function LiveSwitches({ state }: { state: TournamentState }) {
   const memes = memeSettings(state);
   return (
     <div className="divide-y divide-border-subtle">
+      <Toggle label="Win song" description="Plays when a match or game is won." checked={v.winSong !== false} onChange={(winSong) => set({ winSong })} />
       <Toggle
         label="Score caller"
         description="The stage announces every visit like a TV caller (One hundred and eighty!). Uses the stage PC's built-in voice."

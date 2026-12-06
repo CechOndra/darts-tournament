@@ -22,7 +22,13 @@ describe('match history', () => {
     expect(r.legs[r.winner]).toBe(2);
     // Whoever won two 501 legs scored at least 1002 points.
     expect(r.players[r.winner]!.points).toBeGreaterThanOrEqual(1002);
-    expect(r).toMatchObject({ ranked: true, power: false, startingScore: 501 });
+    expect(r).toMatchObject({ ranked: true, power: false, startingScore: 501, perSide: 1 });
+    // Every leg was won with a checkout, so the winner has chances at doubles and a best leg in 1v1.
+    const w = r.players[r.winner]!;
+    expect(w.checkouts).toBe(r.legs[r.winner]);
+    expect(w.doubleDarts).toBeGreaterThanOrEqual(w.checkouts);
+    expect(w.bestLeg).toBeGreaterThanOrEqual(9);
+    expect(filterRecords([r], { days: 0, type: 'ALL', power: false, startingScore: 301 }, 2000)).toEqual([]);
   });
 
   it('counts tournament games as ranked, but never test tournaments', () => {
@@ -43,9 +49,9 @@ describe('match history', () => {
     expect(filterRecords(records, { ...all, excluded: ['t'] }, 1000)).toEqual([]);
   });
 
-  const line = (id: string, side: 0 | 1, points: number) => ({ id, name: id, side, darts: 30, points, highestVisit: 100, maximums: 0, highestCheckout: 40 });
+  const line = (id: string, side: 0 | 1, points: number) => ({ id, name: id, side, darts: 30, points, highestVisit: 100, maximums: 0, highestCheckout: 40, doubleDarts: 0, checkouts: 0, bestLeg: null });
   const record = (patch: Partial<MatchRecord>): MatchRecord => ({
-    id: 'x', name: 'x', at: 0, ranked: true, power: false, startingScore: 501, legs: [2, 1], winner: 0, players: [line('a', 0, 600), line('b', 1, 300)], ...patch,
+    id: 'x', name: 'x', at: 0, ranked: true, power: false, startingScore: 501, perSide: 1, legs: [2, 1], winner: 0, players: [line('a', 0, 600), line('b', 1, 300)], ...patch,
   });
 
   it('keeps power, fun and old matches out of the numbers', () => {

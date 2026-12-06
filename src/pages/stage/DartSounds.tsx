@@ -27,7 +27,7 @@ export function DartSounds({ state, view }: { state: TournamentState; view: Matc
     if (!added || !kind || !state.settings.visibility.dartSounds?.includes(kind)) return;
     // The last dart of a visit that brings a meme: the meme (and the caller) go first, so this one stays silent.
     const m = memeSettings(state);
-    const meme = visit.complete && m.enabled ? detectMeme(leg, visit) : null;
+    const meme = visit.complete && m.enabled ? detectMeme(leg, visit, m) : null;
     if (meme && !m.off.includes(meme)) return;
     playDartSound(kind);
     // eslint-disable-next-line react-hooks/exhaustive-deps

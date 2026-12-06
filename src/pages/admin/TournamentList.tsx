@@ -132,12 +132,13 @@ export function TournamentList({
             <li key={t.id} className={`surface flex flex-col gap-3 p-4 ${t.id === selectedId ? 'border-accent-gold' : ''}`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="truncate font-display text-lg">{t.name}</p>
+                  <p className="truncate font-display text-lg">{t.isFfa ? t.name.replace(/^Free-for-all: /, '') : t.name}</p>
                   {!matches && <p className="truncate font-mono text-xs text-text-muted">{t.id}</p>}
                   <p className="text-xs text-text-muted">{matches ? `Played ${fmt(t.createdAt)}` : `Updated ${fmt(t.updatedAt)}`}</p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   {live && <Badge tone="success">LIVE</Badge>}
+                  {t.isFfa && <Badge>Free-for-all</Badge>}
                   {t.isTest && <Badge tone="gold">TEST</Badge>}
                   {matches && (
                     // Not while live: the scorer is saving the same match.

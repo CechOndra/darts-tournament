@@ -18,6 +18,8 @@ const STATS: { label: string; value: (t: FfaTotals) => string | number }[] = [
   { label: '100+', value: (t) => t.tons },
   { label: '180s', value: (t) => t.maximums },
   { label: 'Best checkout', value: (t) => t.highestCheckout || '-' },
+  { label: 'Checkout %', value: (t) => (t.checkoutPct === null ? '-' : `${t.checkoutPct}% (${t.checkouts}/${t.doubleDarts})`) },
+  { label: 'Best leg', value: (t) => (t.bestLeg === null ? '-' : `${t.bestLeg} darts`) },
 ];
 const OUT_LABEL = { DOUBLE_OUT: 'double out', SINGLE_DOUBLE_OUT: 'single or double out', STRAIGHT_OUT: 'single out' } as const;
 const date = (ms: number) => new Date(ms).toLocaleDateString([], { dateStyle: 'medium' });

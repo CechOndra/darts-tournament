@@ -240,6 +240,8 @@ export interface VisibilitySettings {
   soundboardEnabled?: boolean;
   /** Crowd soundboard feature at all (off = no Soundboard tab on phones). Missing = on. */
   soundboardFeature?: boolean;
+  /** The win song plays when a match or game is won. Missing = on. */
+  winSong?: boolean;
   /** Stage announces each visit ("One hundred and eighty!"). Missing = off. */
   scoreCaller?: boolean;
   /** Caller also says "Anna, you require 40" on a finish. Missing = on. */

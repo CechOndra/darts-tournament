@@ -72,7 +72,7 @@ export interface SideStats {
 }
 
 /** Could a double close the leg from this remaining score? */
-const doubleAvailable = (remaining: number) => remaining === 50 || (remaining >= 2 && remaining <= 40 && remaining % 2 === 0);
+export const doubleAvailable = (remaining: number) => remaining === 50 || (remaining >= 2 && remaining <= 40 && remaining % 2 === 0);
 
 export interface Turn {
   side: Side;
