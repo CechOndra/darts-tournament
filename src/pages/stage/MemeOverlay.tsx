@@ -3,7 +3,7 @@ import type { MatchView } from '../../engine/match.ts';
 import { detectMeme, MEME_BY_ID, memeSettings, type MemeId } from '../../engine/memes.ts';
 import type { TournamentState } from '../../engine/state.ts';
 import { useTransportContext } from '../../hooks/TransportProvider.tsx';
-import { MEME_TEST_EVENT, memeImage, playMemeAudio } from '../../services/memeAssets.ts';
+import { MEME_TEST_EVENT, memeImage, pickVariant, playMemeAudio } from '../../services/memeAssets.ts';
 
 /** Shows the meme for the visit that just finished (bottom-right, score stays readable). */
 export function MemeOverlay({ state, view }: { state: TournamentState; view: MatchView | null }) {
@@ -16,8 +16,10 @@ export function MemeOverlay({ state, view }: { state: TournamentState; view: Mat
   const show = (id: MemeId) => {
     const def = MEME_BY_ID[id];
     const s = settingsRef.current;
-    void memeImage(def.file).then((url) => setShown({ id, url, key: Date.now() }));
-    void playMemeAudio(def.file, def.caption, s.speech);
+    void pickVariant(def.file).then((name) => {
+      void memeImage(name).then((url) => setShown({ id, url, key: Date.now() }));
+      void playMemeAudio(name, def.caption, s.speech);
+    });
   };
 
   // New finished visit -> maybe a meme (never on first render / reconnect).

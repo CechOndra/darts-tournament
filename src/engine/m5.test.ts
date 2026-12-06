@@ -230,6 +230,34 @@ describe('memes', () => {
   });
 });
 
+describe('memes: consistency, 67 and three ones', () => {
+  const start = () => {
+    const s = make();
+    return run(s, { type: 'START_MATCH', matchId: upNextMatch(s)!.id, at: 1 }, { type: 'SET_LEG_START', legIndex: 0, firstTeam: 'home', resolvedBy: 'MANUAL' }, { type: 'BEGIN_PLAY' });
+  };
+  const last = (s: ReturnType<typeof start>) => {
+    const v = computeMatchView(s)!;
+    return detectMeme(v.currentLeg, v.lastCompletedVisit!);
+  };
+  it('same score only when the very previous visit matches; consistency is the same player after someone else', () => {
+    let s = start();
+    s = run(s, D(19, 3), D(5), D(1)); // 63, home
+    expect(last(s)).toBeNull();
+    s = run(s, D(20, 3), D(1), D(1)); // 62, away
+    expect(last(s)).toBeNull();
+    s = run(s, D(19, 3), D(5), D(1)); // 63 again, but the previous visit was 62
+    expect(last(s)).toBe('CONSISTENCY');
+  });
+  it('does not call common scores consistency, and spots 67 and three single ones', () => {
+    let s = start();
+    s = run(s, D(20, 3), D(20, 1), D(20, 1)); // home 100
+    s = run(s, D(1), D(1), D(1));
+    expect(last(s)).toBe('THREE_ONES');
+    s = run(s, D(17, 3), D(16), MISS());
+    expect(last(s)).toBe('SIXTY_SEVEN');
+  });
+});
+
 describe('score caller', () => {
   it('calls scores, no score, and the finish', () => {
     let s = make();

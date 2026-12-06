@@ -8,6 +8,9 @@ import type { TournamentState } from './state.ts';
 
 export type MemeId =
   | 'SAME_SCORE'
+  | 'CONSISTENCY'
+  | 'SIXTY_SEVEN'
+  | 'THREE_ONES'
   | 'MAXIMUM'
   | 'TON_PLUS'
   | 'BED_AND_BREAKFAST'
@@ -33,7 +36,10 @@ export const MEMES: MemeDef[] = [
   { id: 'BULL_FINISH', name: 'Bull finish', template: 'Mic drop', trigger: 'Finishing on the bull (50)', caption: 'Bullseye finish. Mic drop.', file: 'bull-finish' },
   { id: 'MADHOUSE', name: 'Madhouse', template: 'Madhouse / exhausted', trigger: 'Finishing on double 1', caption: 'Welcome to the madhouse.', file: 'madhouse' },
   { id: 'MAXIMUM', name: 'One hundred and eighty', template: 'Leo cheers', trigger: 'A 180', caption: 'One hundred and eighty!', file: 'maximum' },
-  { id: 'SAME_SCORE', name: 'Same score', template: 'Spider-Man pointing at Spider-Man', trigger: 'Same 3-dart score as the opponent just hit, or as your own previous visit', caption: 'Wait, that is the same score!', file: 'same-score' },
+  { id: 'SAME_SCORE', name: 'Same score', template: 'Spider-Man pointing at Spider-Man', trigger: 'The very previous visit (of the other team) had the same score', caption: 'Wait, that is the same score!', file: 'same-score' },
+  { id: 'CONSISTENCY', name: 'Consistency', template: 'Consistency is key', trigger: 'The same player repeats their own previous score (not a common one like 26, 41, 45, 60, 85)', caption: 'Consistency!', file: 'consistency' },
+  { id: 'SIXTY_SEVEN', name: 'Sixty-seven', template: 'Your pick', trigger: 'Exactly 67', caption: 'Sixty-seven!', file: 'sixty-seven' },
+  { id: 'THREE_ONES', name: 'Three ones', template: 'Biting lip, hope nobody saw that', trigger: 'Three single 1s in one visit', caption: 'Hope nobody saw that...', file: 'three-ones' },
   { id: 'BED_AND_BREAKFAST', name: 'Bed and breakfast', template: 'Bed and breakfast (26)', trigger: 'Exactly 26', caption: 'Bed and breakfast.', file: 'bed-and-breakfast' },
   { id: 'TON_PLUS', name: 'Ton plus', template: 'Stonks', trigger: 'A visit of 100 to 179', caption: 'Stonks.', file: 'ton-plus' },
   { id: 'ALL_MISS', name: 'Three misses', template: 'Visible confusion', trigger: '3 darts and 0 points (no bust)', caption: 'Where did they go?', file: 'all-miss' },
@@ -56,6 +62,9 @@ export interface MemeSettings {
 export const DEFAULT_MEMES: MemeSettings = { enabled: true, off: [], seconds: 7, speech: false, caption: true };
 export const memeSettings = (state: TournamentState): MemeSettings => ({ ...DEFAULT_MEMES, ...state.settings.memes });
 
+/** Scores people hit all the time: repeating them is not consistency. */
+const COMMON_SCORES = [26, 30, 40, 41, 45, 60, 81, 85, 100];
+
 /** The meme moment of a just-finished visit (highest priority first), or null. */
 export function detectMeme(leg: LegView, visit: VisitView): MemeId | null {
   if (!visit.complete) return null;
@@ -69,11 +78,13 @@ export function detectMeme(leg: LegView, visit: VisitView): MemeId | null {
   if (visit.scored === 180) return 'MAXIMUM';
   const idx = leg.visits.findIndex((v) => v.visitIndex === visit.visitIndex);
   const before = leg.visits.slice(0, idx).filter((v) => v.complete && !v.bust);
-  const opp = [...before].reverse().find((v) => v.side !== visit.side);
-  const own = [...before].reverse().find((v) => v.side === visit.side);
-  const prevOpp = idx > 0 && leg.visits[idx - 1]?.side !== visit.side ? leg.visits[idx - 1] : opp;
-  if (visit.scored > 0 && ((prevOpp && !prevOpp.bust && prevOpp.scored === visit.scored) || (own && own.scored === visit.scored))) return 'SAME_SCORE';
+  const prev = leg.visits[idx - 1];
+  if (visit.scored > 0 && prev?.complete && !prev.bust && prev.scored === visit.scored) return 'SAME_SCORE';
   if (visit.scored === 26) return 'BED_AND_BREAKFAST';
+  if (visit.scored === 67) return 'SIXTY_SEVEN';
+  if (visit.darts.length === 3 && visit.darts.every((d) => d.segment === 1 && d.multiplier === 1)) return 'THREE_ONES';
+  const own = [...before].reverse().find((v) => v.playerId === visit.playerId);
+  if (own && own.scored === visit.scored && visit.scored > 0 && !COMMON_SCORES.includes(visit.scored)) return 'CONSISTENCY';
   if (visit.scored >= 100) return 'TON_PLUS';
   if (visit.scored === 0 && visit.darts.length >= 3) return 'ALL_MISS';
   return null;
