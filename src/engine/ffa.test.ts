@@ -107,3 +107,33 @@ describe('free-for-all history, memes and caller', () => {
     expect(ffaCallerLines(createEmptyState(), low, ffaView(low).lastCompleted!.visit)).toEqual(['60', 'B, you require 100']);
   });
 });
+
+describe('free-for-all order and wheel', () => {
+  it('a wheel game takes no darts until it was spun, then the picked player starts and the starter rotates', async () => {
+    const { ffaSpin, ffaReorder, ffaRestart, shuffled } = await import('./ffa.ts');
+    const wheel = newFfa({ ...config, startingScore: 40, wheel: true });
+    expect(ffaView(wheel).pendingStart).toBe(true);
+    expect(ffaThrow(wheel, D20)).toBe(wheel);
+    const spun = ffaSpin(wheel, 2, 5000);
+    expect(ffaSpin(spun, 0, 6000)).toBe(spun); // only once
+    expect(ffaView(spun).current).toBe(2);
+    const v = ffaView(play(spun, D20)); // C wins leg 1, leg 2 starts with the next one after the starter: A
+    expect(v.legWinners).toEqual([2]);
+    expect(v.current).toBe(0);
+    const again = ffaRestart(play(spun, D20));
+    expect(ffaView(again).pendingStart).toBe(true);
+    expect(shuffled(8, () => 0).sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it('reorders players only before the first dart and keeps the starter with the person', async () => {
+    const { ffaReorder, ffaSpin } = await import('./ffa.ts');
+    const g = ffaSpin(newFfa({ ...config, wheel: true, ids: ['a', 'b', 'c'] }), 1, 1); // B starts
+    const r = ffaReorder(g, [2, 0, 1]); // C, A, B
+    expect(r.config.names).toEqual(['C', 'A', 'B']);
+    expect(r.config.ids).toEqual(['c', 'a', 'b']);
+    expect(ffaView(r).current).toBe(2); // B is now seat 2
+    expect(ffaReorder(g, [0, 0, 1])).toBe(g);
+    const played = play(g, S1);
+    expect(ffaReorder(played, [2, 0, 1])).toBe(played);
+  });
+});

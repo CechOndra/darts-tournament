@@ -1,7 +1,7 @@
-import { Radio } from 'lucide-react';
+import { ArrowDown, ArrowUp, Radio, Shuffle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button, Field, Modal, Notice, SegmentedControl, TextInput, Toggle } from '../../components/ui.tsx';
-import { FFA_MAX_PLAYERS, newFfa } from '../../engine/ffa.ts';
+import { FFA_MAX_PLAYERS, newFfa, shuffled } from '../../engine/ffa.ts';
 import type { LibraryItem } from '../../engine/library.ts';
 import { createEmptyState } from '../../engine/state.ts';
 import { DART_SOUND_KINDS, FINISH_TYPES, type CheckoutMode } from '../../engine/types.ts';
@@ -32,6 +32,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
   const [startingScore, setStartingScore] = useState<301 | 501 | 701>(501);
   const [mode, setMode] = useState<CheckoutMode>('DOUBLE_OUT');
   const [legs, setLegs] = useState(1);
+  const [starts, setStarts] = useState<'LIST' | 'WHEEL'>('LIST');
   const [ranked, setRanked] = useState(true);
   // The fun extras: all on unless switched off here (or later, live, in the game's admin page).
   const [photos, setPhotos] = useState(true);
@@ -48,6 +49,12 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
   const chosen = seats.map((s) => players.find((p) => p.id === s.id));
   const names = seats.map((s, i) => chosen[i]?.name ?? (s.guest.trim() || `Player ${i + 1}`));
   const clash = new Set(names).size !== names.length;
+  const move = (i: number, by: -1 | 1) => setSeats((all) => {
+    const next = [...all];
+    [next[i], next[i + by]] = [next[i + by]!, next[i]!];
+    return next;
+  });
+  const shuffleSeats = () => setSeats((all) => shuffled(all.length).map((i) => all[i]!));
   const setSeat = (i: number, patch: Partial<{ id: string; guest: string }>) => setSeats((all) => all.map((s, j) => (j === i ? { ...s, ...patch } : s)));
 
   const goLive = () => {
@@ -57,7 +64,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
       const id = `match-${createId().slice(0, 8).toLowerCase()}`;
       const pin = randomPin();
       const base = createEmptyState();
-      const game = newFfa({ names, startingScore, mode, legsToWin: legs, ids: chosen.map((p) => p?.id ?? ''), avatars: chosen.map((p) => p?.avatarDataUrl ?? null), photos });
+      const game = newFfa({ names, startingScore, mode, legsToWin: legs, ids: chosen.map((p) => p?.id ?? ''), avatars: chosen.map((p) => p?.avatarDataUrl ?? null), photos, wheel: starts === 'WHEEL' || undefined });
       const state = {
         ...base,
         meta: { id, name: `Free-for-all: ${names.join(', ')}`, createdAt: Date.now(), kind: 'FFA' as const, ranked },
@@ -86,13 +93,19 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
               {players.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
             {s.id === GUEST && <TextInput aria-label={`Guest name ${i + 1}`} className="max-w-48!" maxLength={20} placeholder={`Player ${i + 1}`} value={s.guest} onChange={(e) => setSeat(i, { guest: e.target.value })} />}
+            <Button size="sm" icon={ArrowUp} aria-label={`Move player ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)} />
+            <Button size="sm" icon={ArrowDown} aria-label={`Move player ${i + 1} down`} disabled={i === seats.length - 1} onClick={() => move(i, 1)} />
             {seats.length > 2 && <Button size="sm" variant="ghost" onClick={() => setSeats((all) => all.filter((_, j) => j !== i))}>Remove</Button>}
           </div>
         ))}
-        {seats.length < FFA_MAX_PLAYERS && <Button size="sm" onClick={() => setSeats((all) => [...all, { id: GUEST, guest: '' }])}>Add player</Button>}
+        <div className="flex flex-wrap gap-2">
+          {seats.length < FFA_MAX_PLAYERS && <Button size="sm" onClick={() => setSeats((all) => [...all, { id: GUEST, guest: '' }])}>Add player</Button>}
+          <Button size="sm" icon={Shuffle} onClick={shuffleSeats}>Shuffle order</Button>
+        </div>
         {clash && <Notice tone="danger">Two players have the same name. Pick different players or type different names.</Notice>}
         {seats.some((s) => s.id === GUEST) && <p className="text-xs text-text-muted">Guests have no pictures and are not tracked in the statistics. Pick library players for that.</p>}
       </div>
+      <Field label="Who throws first">{() => <SegmentedControl ariaLabel="Who throws first" value={starts} options={[{ value: 'LIST', label: 'First in the list' }, { value: 'WHEEL', label: 'Fortune wheel' }]} onChange={setStarts} />}</Field>
       <Field label="Start from">{() => <SegmentedControl ariaLabel="Start from" value={startingScore} options={([301, 501, 701] as const).map((n) => ({ value: n, label: String(n) }))} onChange={setStartingScore} />}</Field>
       <Field label="Finish with">{() => <SegmentedControl ariaLabel="Finish with" value={mode} options={OUTS} onChange={setMode} />}</Field>
       <Field label="First to">{() => <SegmentedControl ariaLabel="Legs to win" value={legs} options={[1, 2, 3, 4].map((n) => ({ value: n, label: `${n} leg${n > 1 ? 's' : ''}` }))} onChange={setLegs} />}</Field>

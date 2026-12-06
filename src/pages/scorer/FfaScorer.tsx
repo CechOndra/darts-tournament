@@ -1,7 +1,8 @@
-import { LayoutPanelTop, LockKeyhole, RotateCcw, Rows3 } from 'lucide-react';
+import { ArrowDown, ArrowUp, LayoutPanelTop, LockKeyhole, RotateCcw, Rows3, Shuffle } from 'lucide-react';
 import { useState } from 'react';
 import { FfaPlay } from '../../components/match/FfaBoard.tsx';
 import { Button } from '../../components/ui.tsx';
+import { shuffled } from '../../engine/ffa.ts';
 import { useDispatch, useTournamentState } from '../../hooks/TransportProvider.tsx';
 import { usePresenceRole } from '../../hooks/useTransport.ts';
 import { DeviceSound } from './DeviceSound.tsx';
@@ -14,8 +15,11 @@ export function FfaControl({ compact = false }: { compact?: boolean }) {
   if (!game) return null;
   const send = (action: Parameters<typeof dispatch>[0]) => void dispatch(action, { persist: 'immediate' });
   return (
+    <>
+    {game.darts.length === 0 && <FfaOrder names={game.config.names} onOrder={(order) => send({ type: 'FFA_ORDER', order })} />}
     <FfaPlay
       game={game}
+      onSpin={() => send({ type: 'FFA_SPIN', pick: Math.floor(Math.random() * game.config.names.length), at: Date.now() })}
       compact={compact}
       routes={state?.settings.visibility.checkoutRoutes}
       onDart={(segment, multiplier) => send({ type: 'FFA_THROW', segment, multiplier })}
@@ -27,6 +31,32 @@ export function FfaControl({ compact = false }: { compact?: boolean }) {
         </>
       }
     />
+    </>
+  );
+}
+
+/** Throwing order, changeable until the first dart: move a player up or down, or shuffle everyone. */
+function FfaOrder({ names, onOrder }: { names: string[]; onOrder: (order: number[]) => void }) {
+  const move = (i: number, by: -1 | 1) => {
+    const order = names.map((_, k) => k);
+    [order[i], order[i + by]] = [order[i + by]!, order[i]!];
+    onOrder(order);
+  };
+  return (
+    <details className="surface p-3">
+      <summary className="cursor-pointer text-sm font-medium">Throwing order ({names.join(', ')})</summary>
+      <ol className="mt-2 space-y-1">
+        {names.map((name, i) => (
+          <li key={name} className="flex items-center gap-2">
+            <span className="w-6 text-right text-text-muted">{i + 1}.</span>
+            <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
+            <Button size="sm" icon={ArrowUp} aria-label={`Move ${name} up`} disabled={i === 0} onClick={() => move(i, -1)} />
+            <Button size="sm" icon={ArrowDown} aria-label={`Move ${name} down`} disabled={i === names.length - 1} onClick={() => move(i, 1)} />
+          </li>
+        ))}
+      </ol>
+      <Button size="sm" icon={Shuffle} className="mt-2" onClick={() => onOrder(shuffled(names.length))}>Shuffle order</Button>
+    </details>
   );
 }
 

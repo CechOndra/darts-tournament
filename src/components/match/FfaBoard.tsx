@@ -3,6 +3,7 @@ import { checkoutLines } from '../../engine/checkout.ts';
 import { DEFAULT_RULES } from '../../engine/defaults.ts';
 import type { FinishType } from '../../engine/types.ts';
 import { Avatar } from '../ui.tsx';
+import { FfaWheelPanel, useRecent, WHEEL_SPIN_MS } from './FfaWheel.tsx';
 import { Route, TITLE } from './CheckoutRoutes.tsx';
 import type { ReactNode } from 'react';
 import { ffaView, type FfaGame } from '../../engine/ffa.ts';
@@ -93,10 +94,13 @@ export function FfaResults({ game, size = 'md', children }: { game: FfaGame; siz
 }
 
 /** Board, then the keypad (or the result once decided). `resultActions` are the buttons shown under the result. `compact` is the all-on-one-screen scorer look. */
-export function FfaPlay({ game, routes, compact, onDart, onUndo, resultActions }: { game: FfaGame; routes?: readonly FinishType[]; compact?: boolean; onDart: (segment: number, multiplier: Multiplier) => void; onUndo: () => void; resultActions: ReactNode }) {
+export function FfaPlay({ game, routes, compact, onSpin, onDart, onUndo, resultActions }: { game: FfaGame; routes?: readonly FinishType[]; compact?: boolean; onSpin?: () => void; onDart: (segment: number, multiplier: Multiplier) => void; onUndo: () => void; resultActions: ReactNode }) {
   const keypad = useKeypadPrefs(compact ? 'STACKED_ROWS' : 'MODIFIER');
+  const turning = useRecent(game.config.spunAt, WHEEL_SPIN_MS + 2500);
   const view = ffaView(game);
   const pad = <DartKeypad layout={keypad.layout} stickyModifier={keypad.prefs.stickyModifier} bullLabels={keypad.bullLabels} onDart={onDart} onUndo={onUndo} canUndo={game.darts.length > 0} />;
+  // The wheel stays up while it turns and for a moment after, then the keypad takes over.
+  if (view.pendingStart || turning) return <FfaWheelPanel game={game} size={compact ? 280 : 360} onSpin={onSpin} />;
   if (compact && view.winner === null) return <FfaCompact game={game} routes={routes} onDart={onDart} pad={pad} />;
   return (
     <div className="space-y-4">
