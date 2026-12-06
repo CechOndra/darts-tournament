@@ -53,6 +53,35 @@ function playHomeWin(s: TournamentState): TournamentState {
   return run(s, { type: 'CONTINUE_TO_NEXT' });
 }
 
+describe('reopening a finished match', () => {
+  it('brings it back to the match-over screen, and undo then lets the result be corrected', () => {
+    const done = playHomeWin(make());
+    const match = done.matches.find((m) => m.status === 'COMPLETED')!;
+    expect(done.live).toBeNull();
+    const open = run(done, { type: 'REOPEN_MATCH', matchId: match.id, at: clock });
+    expect(open.live).toMatchObject({ phase: 'POST_MATCH', matchId: match.id });
+    expect(open.matches.find((m) => m.id === match.id)).toMatchObject({ status: 'COMPLETED', winnerTeamId: match.winnerTeamId });
+    // while one is open, a second reopen does nothing
+    expect(run(open, { type: 'REOPEN_MATCH', matchId: match.id, at: clock })).toBe(open);
+    // undo the winning dart: back in play, no winner, and the scorer carries on with the right thrower
+    const back = run(open, { type: 'UNDO_DART' });
+    expect(back.live?.phase).toBe('IN_PROGRESS');
+    expect(back.matches.find((m) => m.id === match.id)).toMatchObject({ status: 'IN_PROGRESS', winnerTeamId: null, legsWon: { home: 0, away: 0 } });
+    const turn = computeMatchView(back)!.turn!;
+    expect(turn.side).toBe('home');
+    expect(turn.darts).toHaveLength(2);
+    // the corrected dart (a miss instead of the finish) leaves the match open and gives the visit to away
+    const fixed = run(back, MISS());
+    expect(fixed.matches.find((m) => m.id === match.id)?.status).toBe('IN_PROGRESS');
+    expect(computeMatchView(fixed)!.turn!.side).toBe('away');
+  });
+
+  it('refuses matches that are not finished', () => {
+    const s = make();
+    expect(run(s, { type: 'REOPEN_MATCH', matchId: upNextMatch(s)!.id, at: 1 })).toBe(s);
+  });
+});
+
 describe('stats & FUT', () => {
   it('collects visits and computes player metrics', () => {
     const s = playHomeWin(make());

@@ -1,6 +1,6 @@
 import { undoLastPlay } from './cards.ts';
 import { giveTo } from './cardPool.ts';
-import { computeMatchView, initialLegSetup, nextLegSetup } from './match.ts';
+import { computeMatchView, initialLegSetup, nextLegSetup, replayStoredMatch } from './match.ts';
 import { checkoutTypeOf, dartPoints, isValidDart, type Multiplier } from './scoring.ts';
 import { matchTeams } from './standings.ts';
 import type { TournamentState } from './state.ts';
@@ -30,7 +30,9 @@ export type MatchAction =
   | { type: 'UNDO_DART' }
   /** Fix a wrong throwing order: swap two players of a team for a whole leg (past darts are re-credited). */
   | { type: 'SWAP_PLAYERS_IN_LEG'; matchId: string; legIndex: number; teamId: string; a: string; b: string }
-  | { type: 'CONTINUE_TO_NEXT' };
+  | { type: 'CONTINUE_TO_NEXT' }
+  /** Admin: put a finished match back on the scorer's "match over" screen, so darts can be undone and re-entered. */
+  | { type: 'REOPEN_MATCH'; matchId: string; at: number };
 
 const MATCH_ACTIONS = new Set<string>([
   'START_MATCH',
@@ -45,6 +47,7 @@ const MATCH_ACTIONS = new Set<string>([
   'UNDO_DART',
   'SWAP_PLAYERS_IN_LEG',
   'CONTINUE_TO_NEXT',
+  'REOPEN_MATCH',
 ]);
 
 export const isMatchAction = (a: { type: string }): a is MatchAction => MATCH_ACTIONS.has(a.type);
@@ -347,6 +350,30 @@ export function matchReducer(state: TournamentState, action: MatchAction): Tourn
         next = { ...next, live: setLegSetup(live, action.legIndex, { ...setup, firstPlayer, order: { ...setup.order, [side]: order } }) };
       }
       return next;
+    }
+
+    case 'REOPEN_MATCH': {
+      const match = state.matches.find((m) => m.id === action.matchId);
+      const teams = match && startableTeams(state, match);
+      if (state.live || !match || !teams || match.status !== 'COMPLETED') return state;
+      const teamIds = { home: teams.home, away: teams.away };
+      const replay = replayStoredMatch(state, match, teamIds);
+      // The leg setups were dropped when the match was left; the throws say who started and in which order.
+      const legSetups: LegSetup[] = replay.legs.map((leg) => {
+        const first = { home: 0, away: 0 };
+        const order: Partial<Record<Side, string[]>> = {};
+        for (const side of ['home', 'away'] as const) {
+          const team = state.teams.find((t) => t.id === teamIds[side]);
+          const seen = [...new Set(leg.visits.filter((v) => v.side === side).map((v) => v.playerId))];
+          first[side] = Math.max(0, team?.playerIds.indexOf(seen[0] ?? '') ?? 0);
+          if (team && seen.length === team.playerIds.length) order[side] = seen;
+        }
+        const firstTeam = leg.visits[0]?.side ?? 'home';
+        return { firstTeam, firstPlayer: first, ruleFirstTeam: firstTeam, ruleFirstPlayer: first, method: 'RULE', decision: null, order, resolvedBy: 'MANUAL' };
+      });
+      const times = state.throws.filter((t) => t.matchId === match.id).map((t) => t.timestamp);
+      const live: LiveMatch = { matchId: match.id, phase: 'POST_MATCH', homeTeamId: teams.home, awayTeamId: teams.away, startedAt: Math.min(action.at, ...times), completedAt: action.at, legSetups };
+      return { ...state, live };
     }
 
     case 'CONTINUE_TO_NEXT': {

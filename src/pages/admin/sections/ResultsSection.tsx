@@ -1,7 +1,7 @@
-import { ArrowLeftRight, Trophy } from 'lucide-react';
+import { ArrowLeftRight, PencilLine, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { PlayerOrderTool } from '../../../components/match/PlayerOrderTool.tsx';
-import { Button, Modal } from '../../../components/ui.tsx';
+import { Button, Modal, Notice } from '../../../components/ui.tsx';
 import { qualifiersPerGroup, StandingsTable } from '../../../components/match/StandingsTable.tsx';
 import { replayStoredMatch } from '../../../engine/match.ts';
 import { isOneOff } from '../../../engine/oneOff.ts';
@@ -9,9 +9,12 @@ import { matchLabel, matchNumber, teamName } from '../../../engine/selectors.ts'
 import { allGroupStandings, matchTeams } from '../../../engine/standings.ts';
 import type { TournamentState } from '../../../engine/state.ts';
 import type { Match, Side } from '../../../engine/types.ts';
+import { useDispatch } from '../../../hooks/TransportProvider.tsx';
 
 function ResultRow({ state, match }: { state: TournamentState; match: Match }) {
   const [fixing, setFixing] = useState(false);
+  const [correcting, setCorrecting] = useState(false);
+  const dispatch = useDispatch();
   const ids = matchTeams(state, match);
   if (!ids.home || !ids.away) return null;
   const teamIds = { home: ids.home, away: ids.away };
@@ -39,10 +42,45 @@ function ResultRow({ state, match }: { state: TournamentState; match: Match }) {
         <p className="text-xs text-text-muted">
           M{matchNumber(state, match.id)} · {matchLabel(state, match)} · {match.format}
         </p>
-        <Button size="sm" variant="ghost" icon={ArrowLeftRight} onClick={() => setFixing(true)} title="Players threw in the wrong order?">
-          Fix order
-        </Button>
+        <span className="flex gap-1">
+          <Button size="sm" variant="ghost" icon={PencilLine} onClick={() => setCorrecting(true)} title="A dart or the result was entered wrong?">
+            Correct score
+          </Button>
+          <Button size="sm" variant="ghost" icon={ArrowLeftRight} onClick={() => setFixing(true)} title="Players threw in the wrong order?">
+            Fix order
+          </Button>
+        </span>
       </div>
+      {correcting && (
+        <Modal
+          title={`Correct score · M${matchNumber(state, match.id)}`}
+          onClose={() => setCorrecting(false)}
+          footer={
+            <>
+              <Button onClick={() => setCorrecting(false)}>Cancel</Button>
+              <Button
+                variant="primary"
+                disabled={!!state.live}
+                onClick={() => {
+                  void dispatch({ type: 'REOPEN_MATCH', matchId: match.id, at: Date.now() }, { persist: 'immediate' });
+                  setCorrecting(false);
+                }}
+              >
+                Reopen on the scorer
+              </Button>
+            </>
+          }
+        >
+          {state.live ? (
+            <Notice tone="info">Another match is open on the scorer. Finish it and press Continue there first.</Notice>
+          ) : (
+            <div className="space-y-2 text-sm">
+              <p>The match goes back to the "match over" screen on the scorer. There, press Undo until the wrong dart is gone, enter the right darts, and press Continue when it is finished again.</p>
+              <p className="text-text-muted">Darts are removed from the end, so a mistake early on means undoing everything after it. Make sure this match is the live one (Set Live) so the scorer shows it.{!isOneOff(state) && ' A changed group result can change who plays in the playoffs.'}</p>
+            </div>
+          )}
+        </Modal>
+      )}
       {fixing && (
         <Modal title={`Fix player order · M${matchNumber(state, match.id)}`} onClose={() => setFixing(false)}>
           <PlayerOrderTool state={state} matchId={match.id} />
