@@ -1,3 +1,4 @@
+import { rememberPin } from './pinMemory.ts';
 import type { EngineAction } from '../engine/actions.ts';
 import { createEmptyState, migrateState, STATE_SCHEMA_VERSION, type TournamentState } from '../engine/state.ts';
 import { buildTournament } from '../engine/tournament.ts';
@@ -21,6 +22,7 @@ export async function createTournamentFromSetup(
 ): Promise<TournamentState> {
   const state = buildTournament(setup);
   await api.createTournament(hostToken, { id: setup.id, name: setup.name, scorerPin, state, clientId });
+  rememberPin(setup.id, scorerPin);
   return state;
 }
 
@@ -34,6 +36,7 @@ export const randomPin = () => {
 export async function createLiveMatch(api: ControlApi, hostToken: string, state: TournamentState, scorerPin: string, clientId: string): Promise<void> {
   const { id, name } = state.meta!;
   await api.createTournament(hostToken, { id, name, scorerPin, state, clientId });
+  rememberPin(id, scorerPin);
   await api.setActiveTournament(hostToken, id);
 }
 
@@ -49,6 +52,7 @@ export async function rotatePinAndKick(
   newPin: string,
 ): Promise<number> {
   const pinVersion = await api.rotateScorerPin(hostToken, transport.tournamentId, newPin);
+  rememberPin(transport.tournamentId, newPin);
   await transport.dispatch({ type: 'SET_PIN_VERSION', pinVersion }, { persist: 'immediate' });
   await transport.emitLiveEvent(LIVE_EVENTS.SCORER_LOCK, { pinVersion });
   return pinVersion;
