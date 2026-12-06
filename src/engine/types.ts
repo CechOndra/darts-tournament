@@ -244,6 +244,8 @@ export interface VisibilitySettings {
   scoreCaller?: boolean;
   /** Caller also says "Anna, you require 40" on a finish. Missing = on. */
   callRequire?: boolean;
+  /** Which dart types make a sound. Missing or empty = none. */
+  dartSounds?: DartSoundKind[];
   /** Name on FUT cards (default shown to everyone). Missing = full names. */
   futNames?: FutNameMode;
   /** Stage screens (scoreboard, matchup, caller): nickname when set (default) or always full name. */
@@ -253,6 +255,10 @@ export interface VisibilitySettings {
 }
 
 export type FutNameMode = 'FULL' | 'NICKNAME';
+
+/** Sounds that can play for a single dart. */
+export const DART_SOUND_KINDS = ['HOT', 'TREBLE', 'DOUBLE', 'BULL', 'MISS'] as const;
+export type DartSoundKind = (typeof DART_SOUND_KINDS)[number];
 
 export const FINISH_TYPES = ['SINGLE', 'DOUBLE', 'TRIPLE'] as const;
 export type FinishType = (typeof FINISH_TYPES)[number];
