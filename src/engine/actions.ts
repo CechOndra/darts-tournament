@@ -1,5 +1,6 @@
 import type { CardAction } from './cards.ts';
 import type { MatchAction } from './matchReducer.ts';
+import type { Multiplier } from './scoring.ts';
 import type { TournamentState } from './state.ts';
 import type {
   GameRules,
@@ -52,5 +53,8 @@ export type EngineAction =
   | { type: 'SET_FUT_ATTRIBUTES'; attributes: [StatCode, StatCode, StatCode, StatCode, StatCode, StatCode] }
   | { type: 'REPLACE_STATE'; state: TournamentState } // Import Backup (.json)
   | { type: 'RESET_STATE' }
+  | { type: 'FFA_THROW'; segment: number; multiplier: Multiplier }
+  | { type: 'FFA_UNDO' }
+  | { type: 'FFA_RESTART' }
   | MatchAction
   | CardAction;

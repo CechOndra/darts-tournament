@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ActiveEffects } from '../components/cards/ActiveEffects.tsx';
 import { CheckoutRoutes } from '../components/match/CheckoutRoutes.tsx';
 import { DutyBanner } from '../components/match/DutyBanner.tsx';
+import { FfaBoard, FfaResults } from '../components/match/FfaBoard.tsx';
+import { ffaView } from '../engine/ffa.ts';
 import { MatchSummary } from '../components/match/MatchSummary.tsx';
 import { Scoreboard, VisitSlots } from '../components/match/Scoreboard.tsx';
 import { qualifiersPerGroup, StandingsTable } from '../components/match/StandingsTable.tsx';
@@ -116,6 +118,7 @@ function StageLive() {
   useWinSong(state);
   useHelpAlert(state);
   if (!state) return <StageIdle />;
+  if (state.ffa) return <FfaStage state={state} status={status} />;
   const phase = state.live?.phase ?? 'UP_NEXT';
 
   return (
@@ -152,6 +155,30 @@ function StageLive() {
             <JoinQr size={150} />
           </div>
         )}
+      </main>
+      <span className={`absolute bottom-3 left-3 h-2.5 w-2.5 rounded-full ${status === 'connected' ? 'bg-accent-success' : 'bg-accent-warning'}`} title={status} />
+    </div>
+  );
+}
+
+/** Free-for-all: the board, big; the winner and a table when it ends. No cards, memes or sounds. */
+function FfaStage({ state, status }: { state: TournamentState; status: string }) {
+  const game = state.ffa!;
+  return (
+    <div className="flex h-full flex-col gap-6 p-8">
+      <header className="flex items-center justify-between">
+        <div className="flex min-w-0 items-center gap-4">
+          <Target size={40} className="shrink-0 text-accent-primary" aria-hidden />
+          <h1 className="truncate font-display text-3xl font-bold tracking-wider uppercase">Free-for-all</h1>
+          <span className="font-display text-2xl tracking-widest text-text-muted uppercase">
+            · {game.config.startingScore} · first to {game.config.legsToWin} leg{game.config.legsToWin > 1 ? 's' : ''} · Leg {ffaView(game).leg + 1}
+          </span>
+        </div>
+        <Clock />
+      </header>
+      <main className="flex min-h-0 flex-1 flex-col justify-center gap-8">
+        <FfaBoard game={game} size="xl" />
+        <FfaResults game={game} size="xl" />
       </main>
       <span className={`absolute bottom-3 left-3 h-2.5 w-2.5 rounded-full ${status === 'connected' ? 'bg-accent-success' : 'bg-accent-warning'}`} title={status} />
     </div>

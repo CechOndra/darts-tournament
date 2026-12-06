@@ -163,7 +163,7 @@ export class LoopbackControlApi implements ControlApi {
         const saved = raw ? (JSON.parse(raw) as StateEnvelope<{ meta?: { isTest?: boolean; kind?: string; ranked?: boolean; trashedAt?: number } }>) : null;
         const meta = saved?.state?.meta;
         const updatedAt = Math.max(t.updatedAt, saved?.updatedAt ?? 0);
-        return { id, name: t.name, archived: t.archived, isTest: !!meta?.isTest, isMatch: meta?.kind === 'MATCH', ranked: !!meta?.ranked, trashedAt: meta?.trashedAt ?? undefined, createdAt: t.createdAt, updatedAt };
+        return { id, name: t.name, archived: t.archived, isTest: !!meta?.isTest, isMatch: meta?.kind === 'MATCH' || meta?.kind === 'FFA', ranked: !!meta?.ranked, trashedAt: meta?.trashedAt ?? undefined, createdAt: t.createdAt, updatedAt };
       })
       .sort((a, b) => b.updatedAt - a.updatedAt);
   }

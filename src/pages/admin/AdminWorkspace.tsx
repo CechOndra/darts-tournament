@@ -23,6 +23,7 @@ import { ThemeSection } from './sections/ThemeSection.tsx';
 import { LiveSwitches } from './sections/LiveSwitches.tsx';
 import { ResultsSection } from './sections/ResultsSection.tsx';
 import { AdminPinCard, ScreensSection } from './sections/ScreensSection.tsx';
+import { FfaAdmin } from './FfaAdmin.tsx';
 import { PlayerOrderTool } from '../../components/match/PlayerOrderTool.tsx';
 import { HelpBanner, useHelpAlert } from '../../components/HelpBanner.tsx';
 import { unlockAudio } from '../../services/audio/sound.ts';
@@ -98,6 +99,8 @@ export function AdminWorkspace({
       </div>
     );
   }
+
+  if (state.ffa) return <FfaAdmin state={state} isLive={isLive} onShowList={onShowList} lockButton={lockButton} />;
 
   const next = upNextMatch(state);
   // A one-off match has no schedule, standings, cards or awards.

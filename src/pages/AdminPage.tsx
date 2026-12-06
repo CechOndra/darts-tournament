@@ -195,7 +195,7 @@ function AdminConsole() {
             <Button size="sm" icon={LayoutGrid} onClick={() => setView('list')}>
               Back
             </Button>
-            <FfaPage />
+            <FfaPage onStarted={openMatch} />
           </div>
         ) : view === 'match' ? (
           <div className="surface p-4 sm:p-6">

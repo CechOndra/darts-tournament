@@ -1,6 +1,7 @@
 import { configsFromCopies } from './cardConfig.ts';
 import { emptyCards, syncInstances } from './cardPool.ts';
 import { createDefaultSettings, DEFAULT_CARDS, DEFAULT_TABLE, DEFAULT_VISIBILITY } from './defaults.ts';
+import type { FfaGame } from './ffa.ts';
 import type {
   CardsState,
   DartThrow,
@@ -22,7 +23,7 @@ export const STATE_SCHEMA_VERSION = 6;
 export interface TournamentState {
   schemaVersion: number;
   /** null until the tournament is initialized from the setup wizard. */
-  meta: { id: string; name: string; createdAt: number; /** Admin switch: shows the match simulator. Never set on a real tournament. */ isTest?: boolean; /** One-off match (missing = tournament). */ kind?: 'MATCH'; ranked?: boolean; /** In the trash since (ms). */ trashedAt?: number } | null;
+  meta: { id: string; name: string; createdAt: number; /** Admin switch: shows the match simulator. Never set on a real tournament. */ isTest?: boolean; /** One-off match (missing = tournament). */ kind?: 'MATCH' | 'FFA'; ranked?: boolean; /** In the trash since (ms). */ trashedAt?: number } | null;
   settings: TournamentSettings;
   /** Ordered by seed (index 0 = seed 1). */
   teams: Team[];
@@ -45,6 +46,8 @@ export interface TournamentState {
   stageOverlay?: StageOverlay | null;
   /** "Call admin" from the scorer tablet. */
   helpRequest?: HelpRequest | null;
+  /** Free-for-all game (meta.kind 'FFA'): no teams or matches, the dart log lives in here. */
+  ffa?: FfaGame;
 }
 
 export function createEmptyState(): TournamentState {

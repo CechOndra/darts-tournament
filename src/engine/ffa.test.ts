@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { TournamentState } from './state.ts';
 import { ffaThrow, ffaUndo, ffaView, newFfa, type FfaConfig, type FfaGame } from './ffa.ts';
 import type { DartInput } from './scoring.ts';
 
@@ -55,5 +56,20 @@ describe('free-for-all', () => {
     const v = ffaView(g);
     expect(v.winner).toBe(0);
     expect(v.stats[0]).toMatchObject({ legs: 1, darts: 1, points: 50, average: 150, highestVisit: 50 });
+  });
+});
+
+describe('free-for-all in the shared state', () => {
+  it('the reducer applies throws, undo and restart, and ignores invalid darts', async () => {
+    const { tournamentReducer } = await import('./reducer.ts');
+    const { createEmptyState } = await import('./state.ts');
+    let s: TournamentState = { ...createEmptyState(), ffa: newFfa(config) };
+    s = tournamentReducer(s, { type: 'FFA_THROW', segment: 20, multiplier: 3 });
+    expect(ffaView(s.ffa!).visit).toHaveLength(1);
+    expect(tournamentReducer(s, { type: 'FFA_THROW', segment: 21, multiplier: 1 })).toBe(s);
+    s = tournamentReducer(s, { type: 'FFA_UNDO' });
+    expect(s.ffa!.darts).toHaveLength(0);
+    s = tournamentReducer(tournamentReducer(s, { type: 'FFA_THROW', segment: 1, multiplier: 1 }), { type: 'FFA_RESTART' });
+    expect(s.ffa!.darts).toHaveLength(0);
   });
 });

@@ -1,0 +1,100 @@
+import { Trophy } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { ffaView, type FfaGame } from '../../engine/ffa.ts';
+import { dartLabel, type Multiplier } from '../../engine/scoring.ts';
+import { useKeypadPrefs } from '../../hooks/useKeypadPrefs.ts';
+import { DartKeypad } from './DartKeypad.tsx';
+
+/** Free-for-all scoreboard: one card per player. `xl` is the stage size. */
+export function FfaBoard({ game, size = 'md' }: { game: FfaGame; size?: 'md' | 'xl' }) {
+  const view = ffaView(game);
+  const xl = size === 'xl';
+  const done = view.winner !== null;
+  return (
+    <div
+      className={`grid gap-3 ${xl ? 'flex-1 content-center gap-6' : game.config.names.length === 2 ? 'grid-cols-2' : 'grid-cols-2 lg:grid-cols-4'}`}
+      // The stage always fits every player in one row.
+      style={xl ? { gridTemplateColumns: `repeat(${game.config.names.length}, minmax(0, 1fr))` } : undefined}
+    >
+      {game.config.names.map((name, i) => {
+        const active = !done && view.current === i;
+        const last = view.lastVisit[i];
+        return (
+          <div key={i} aria-current={active} className={`surface space-y-1 p-3 text-center ${xl ? 'space-y-3 p-8' : ''} ${active ? 'ring-4 ring-accent-gold' : ''} ${done && view.winner === i ? 'ring-4 ring-accent-success' : ''}`}>
+            <p className={`truncate font-display tracking-wide uppercase ${xl ? 'py-1 text-4xl' : 'text-sm'}`}>{name}</p>
+            <p className={`font-display leading-none font-bold tabular-nums ${xl ? 'text-[10rem]' : 'text-6xl'}`}>{view.remaining[i]}</p>
+            <p className={`text-text-muted ${xl ? 'text-2xl' : 'text-xs'}`}>
+              Legs {view.legsWon[i]} · Avg {view.stats[i]!.average.toFixed(1)}
+              {last && <> · last {last.bust ? 'BUST' : last.scored}</>}
+            </p>
+            {active && (
+              <div className="flex justify-center gap-1 pt-1">
+                {[0, 1, 2].map((d) => (
+                  <span key={d} className={`flex items-center justify-center rounded-md border font-mono font-bold ${xl ? 'h-14 w-24 text-2xl' : 'h-8 w-14 text-sm'} ${view.visit[d] ? 'border-accent-info/70 bg-accent-info/10' : 'border-dashed border-border-strong text-text-muted'}`}>
+                    {view.visit[d] ? dartLabel(view.visit[d]!) : d + 1}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Winner line and per-player table, once the game is decided. */
+export function FfaResults({ game, size = 'md', children }: { game: FfaGame; size?: 'md' | 'xl'; children?: ReactNode }) {
+  const view = ffaView(game);
+  if (view.winner === null) return null;
+  const xl = size === 'xl';
+  return (
+    <div className={`surface space-y-3 p-4 ${xl ? 'mx-auto w-full max-w-5xl space-y-6 p-8 text-3xl' : ''}`}>
+      <p className={`flex items-center gap-2 font-display ${xl ? 'text-6xl' : 'text-2xl'}`}>
+        <Trophy className={xl ? 'size-14 text-accent-gold' : 'size-6 text-accent-gold'} aria-hidden /> {game.config.names[view.winner]} wins
+      </p>
+      <table className={`w-full ${xl ? '' : 'text-sm'}`}>
+        <thead className={`text-left text-text-muted uppercase ${xl ? 'text-xl' : 'text-xs'}`}>
+          <tr><th>Player</th><th>Legs</th><th>Average</th><th>Best visit</th><th>Darts</th></tr>
+        </thead>
+        <tbody>
+          {game.config.names.map((name, i) => (
+            <tr key={i}>
+              <td>{name}</td>
+              <td>{view.stats[i]!.legs}</td>
+              <td>{view.stats[i]!.average.toFixed(1)}</td>
+              <td>{view.stats[i]!.highestVisit}</td>
+              <td>{view.stats[i]!.darts}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {children}
+    </div>
+  );
+}
+
+/** Board, then the keypad (or the result once decided). `resultActions` are the buttons shown under the result. */
+export function FfaPlay({ game, onDart, onUndo, resultActions }: { game: FfaGame; onDart: (segment: number, multiplier: Multiplier) => void; onUndo: () => void; resultActions: ReactNode }) {
+  const keypad = useKeypadPrefs('MODIFIER');
+  const view = ffaView(game);
+  return (
+    <div className="space-y-4">
+      <FfaBoard game={game} />
+      {view.winner !== null ? (
+        <FfaResults game={game}>
+          <div className="flex flex-wrap gap-2">{resultActions}</div>
+        </FfaResults>
+      ) : (
+        <div className="space-y-2">
+          <p className="text-center text-sm text-text-muted">
+            Leg {view.leg + 1}, {game.config.names[view.current]} to throw
+          </p>
+          <div className="surface mx-auto h-[26rem] max-w-3xl p-3">
+            <DartKeypad layout={keypad.layout} stickyModifier={keypad.prefs.stickyModifier} bullLabels={keypad.bullLabels} onDart={onDart} onUndo={onUndo} canUndo={game.darts.length > 0} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

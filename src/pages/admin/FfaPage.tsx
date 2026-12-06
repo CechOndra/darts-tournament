@@ -1,13 +1,16 @@
-import { Play, RotateCcw, Trophy } from 'lucide-react';
+import { Play, Radio, RotateCcw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { DartKeypad } from '../../components/match/DartKeypad.tsx';
-import { Button, Field, Notice, SegmentedControl, TextInput } from '../../components/ui.tsx';
+import { FfaPlay } from '../../components/match/FfaBoard.tsx';
+import { Button, Field, Modal, Notice, SegmentedControl, TextInput } from '../../components/ui.tsx';
 import { FFA_MAX_PLAYERS, ffaThrow, ffaUndo, ffaView, newFfa, type FfaGame } from '../../engine/ffa.ts';
 import type { LibraryItem } from '../../engine/library.ts';
-import { dartLabel } from '../../engine/scoring.ts';
+import { createEmptyState } from '../../engine/state.ts';
 import type { CheckoutMode } from '../../engine/types.ts';
 import { useControl } from '../../hooks/ControlProvider.tsx';
-import { useKeypadPrefs } from '../../hooks/useKeypadPrefs.ts';
+import { useAsyncAction } from '../../hooks/useTransport.ts';
+import { describeControlError } from '../../services/control/index.ts';
+import { createLiveMatch, randomPin } from '../../services/tournamentOps.ts';
+import { createId, getClientId } from '../../services/transport/ids.ts';
 import { describeLibraryError } from './LibrarySection.tsx';
 
 const SELECT = 'min-h-11 w-full rounded-md border border-border-subtle bg-bg-primary px-2 text-sm';
@@ -18,8 +21,10 @@ const OUTS: { value: CheckoutMode; label: string }[] = [
 ];
 
 /** Host-only free-for-all: 2-4 players, each for themselves, scored on this device with the keypad. Nothing is saved. */
-export function FfaPage() {
-  const { api, hostToken } = useControl();
+export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) => void }) {
+  const { api, hostToken, activeTournamentId } = useControl();
+  const { busy, error, run } = useAsyncAction();
+  const [confirmTakeover, setConfirmTakeover] = useState(false);
   const [library, setLibrary] = useState<LibraryItem[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   // One entry per seat: a library player id, or GUEST with a typed name.
@@ -28,7 +33,6 @@ export function FfaPage() {
   const [mode, setMode] = useState<CheckoutMode>('DOUBLE_OUT');
   const [legs, setLegs] = useState(1);
   const [game, setGame] = useState<FfaGame | null>(null);
-  const keypad = useKeypadPrefs('MODIFIER');
 
   useEffect(() => {
     if (hostToken) api.listLibrary(hostToken).then(setLibrary, (err) => setLoadError(describeLibraryError(err)));
@@ -39,11 +43,22 @@ export function FfaPage() {
   const clash = new Set(names).size !== names.length;
   const view = useMemo(() => (game ? ffaView(game) : null), [game]);
   const setSeat = (i: number, patch: Partial<{ id: string; guest: string }>) => setSeats((all) => all.map((s, j) => (j === i ? { ...s, ...patch } : s)));
-  const start = () => setGame(newFfa({ names, startingScore, mode, legsToWin: legs }));
+  const config = { names, startingScore, mode, legsToWin: legs };
+  const startHere = () => setGame(newFfa(config));
+  const goLive = () => {
+    setConfirmTakeover(false);
+    void run(async () => {
+      if (!hostToken) return;
+      const id = `match-${createId().slice(0, 8).toLowerCase()}`;
+      const pin = randomPin();
+      const state = { ...createEmptyState(), meta: { id, name: `Free-for-all: ${names.join(', ')}`, createdAt: Date.now(), kind: 'FFA' as const }, ffa: newFfa(config) };
+      await createLiveMatch(api, hostToken, state, pin, getClientId());
+      onStarted(id, pin);
+    }, describeControlError);
+  };
 
   if (game && view) {
     const { config } = game;
-    const done = view.winner !== null;
     return (
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -51,79 +66,22 @@ export function FfaPage() {
             Free-for-all · {config.startingScore} · first to {config.legsToWin} leg{config.legsToWin > 1 ? 's' : ''}
           </p>
           <div className="flex gap-2">
-            <Button size="sm" icon={RotateCcw} onClick={start}>Restart</Button>
+            <Button size="sm" icon={RotateCcw} onClick={startHere}>Restart</Button>
             <Button size="sm" onClick={() => setGame(null)}>Back</Button>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {config.names.map((name, i) => {
-            const active = !done && view.current === i;
-            const last = view.lastVisit[i];
-            return (
-              <div key={i} aria-current={active} className={`surface space-y-1 p-3 text-center ${active ? 'ring-2 ring-accent-gold' : ''} ${done && view.winner === i ? 'ring-2 ring-accent-success' : ''}`}>
-                <p className="truncate font-display text-sm tracking-wide uppercase">{name}</p>
-                <p className="font-display text-6xl leading-none font-bold tabular-nums">{view.remaining[i]}</p>
-                <p className="text-xs text-text-muted">
-                  Legs {view.legsWon[i]} · Avg {view.stats[i]!.average.toFixed(1)}
-                  {last && <> · last {last.bust ? 'BUST' : last.scored}</>}
-                </p>
-                {active && (
-                  <div className="flex justify-center gap-1 pt-1">
-                    {[0, 1, 2].map((d) => (
-                      <span key={d} className={`flex h-8 w-14 items-center justify-center rounded-md border font-mono text-sm font-bold ${view.visit[d] ? 'border-accent-info/70 bg-accent-info/10' : 'border-dashed border-border-strong text-text-muted'}`}>
-                        {view.visit[d] ? dartLabel(view.visit[d]!) : d + 1}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        {done ? (
-          <div className="surface space-y-3 p-4">
-            <p className="flex items-center gap-2 font-display text-2xl">
-              <Trophy className="size-6 text-accent-gold" aria-hidden /> {config.names[view.winner!]} wins
-            </p>
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-text-muted uppercase">
-                <tr><th>Player</th><th>Legs</th><th>Average</th><th>Best visit</th><th>Darts</th></tr>
-              </thead>
-              <tbody>
-                {config.names.map((name, i) => (
-                  <tr key={i}>
-                    <td>{name}</td>
-                    <td>{view.stats[i]!.legs}</td>
-                    <td>{view.stats[i]!.average.toFixed(1)}</td>
-                    <td>{view.stats[i]!.highestVisit}</td>
-                    <td>{view.stats[i]!.darts}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="primary" icon={Play} onClick={start}>Play again</Button>
+        <FfaPlay
+          game={game}
+          onDart={(segment, multiplier) => setGame((g) => g && ffaThrow(g, { segment, multiplier }))}
+          onUndo={() => setGame((g) => g && ffaUndo(g))}
+          resultActions={
+            <>
+              <Button variant="primary" icon={Play} onClick={startHere}>Play again</Button>
               <Button onClick={() => setGame((g) => g && ffaUndo(g))}>Undo last dart</Button>
               <Button onClick={() => setGame(null)}>Done</Button>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            <p className="text-center text-sm text-text-muted">
-              Leg {view.leg + 1}, {config.names[view.current]} to throw
-            </p>
-            <div className="surface mx-auto h-[26rem] max-w-3xl p-3">
-              <DartKeypad
-                layout={keypad.layout}
-                stickyModifier={keypad.prefs.stickyModifier}
-                bullLabels={keypad.bullLabels}
-                onDart={(segment, multiplier) => setGame((g) => g && ffaThrow(g, { segment, multiplier }))}
-                onUndo={() => setGame((g) => g && ffaUndo(g))}
-                canUndo={game.darts.length > 0}
-              />
-            </div>
-          </div>
-        )}
+            </>
+          }
+        />
       </div>
     );
   }
@@ -150,7 +108,26 @@ export function FfaPage() {
       <Field label="Start from">{() => <SegmentedControl ariaLabel="Start from" value={startingScore} options={([301, 501, 701] as const).map((n) => ({ value: n, label: String(n) }))} onChange={setStartingScore} />}</Field>
       <Field label="Finish with">{() => <SegmentedControl ariaLabel="Finish with" value={mode} options={OUTS} onChange={setMode} />}</Field>
       <Field label="First to">{() => <SegmentedControl ariaLabel="Legs to win" value={legs} options={[1, 2, 3, 4].map((n) => ({ value: n, label: `${n} leg${n > 1 ? 's' : ''}` }))} onChange={setLegs} />}</Field>
-      <Button variant="primary" icon={Play} disabled={clash} onClick={start}>Start</Button>
+      {error && <Notice tone="danger">{error}</Notice>}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" icon={Radio} busy={busy} disabled={clash} onClick={() => (activeTournamentId ? setConfirmTakeover(true) : goLive())}>Start on scorer &amp; stage</Button>
+        <Button icon={Play} disabled={clash} onClick={startHere}>Play on this device only</Button>
+      </div>
+      <p className="text-sm text-text-muted">"Scorer &amp; stage" gives you a scorer PIN: the tablet does the scoring and the stage screen shows the board. "This device only" scores here and shows nothing else.</p>
+      {confirmTakeover && (
+        <Modal
+          title="Switch the screens to this game?"
+          onClose={() => setConfirmTakeover(false)}
+          footer={
+            <>
+              <Button onClick={() => setConfirmTakeover(false)}>Cancel</Button>
+              <Button variant="primary" onClick={goLive}>Start game</Button>
+            </>
+          }
+        >
+          <p>Something else is live now. The stage, scorer and guest phones will switch to this game. Nothing is deleted: press "Set Live" on the other one to go back.</p>
+        </Modal>
+      )}
     </div>
   );
 }
