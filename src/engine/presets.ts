@@ -1,0 +1,44 @@
+import type { DartSoundKind, FinishType, GameRules, HandSetup, MatchFormat } from './types.ts';
+import type { LibraryItem } from './library.ts';
+import type { TournamentState } from './state.ts';
+
+export const MAX_PRESETS = 5;
+
+/** Stage extras that are normally switched live; a preset sets them before the match starts. */
+export interface StageExtras {
+  scoreCaller?: boolean;
+  callRequire?: boolean;
+  dartSounds?: DartSoundKind[];
+  memes?: boolean;
+}
+
+/** Everything on the one-off match form except the players and team names. */
+export interface MatchPreset {
+  perSide: 1 | 2 | 3;
+  format: MatchFormat;
+  rules: GameRules;
+  ranked: boolean;
+  hand?: HandSetup;
+  checkoutRoutes?: FinishType[];
+  stage: StageExtras;
+}
+
+export type PresetItem = LibraryItem & { kind: 'PRESET'; preset: MatchPreset };
+
+export const presetsOf = (library: LibraryItem[]): PresetItem[] =>
+  library.filter((i): i is PresetItem => i.kind === 'PRESET' && !!i.preset).sort((a, b) => a.name.localeCompare(b.name));
+
+/** Same name = overwrite; otherwise only while there is room. Returns the id to reuse, or null when full. */
+export function presetSlot(existing: PresetItem[], name: string): { id: string | null; full: boolean } {
+  const same = existing.find((p) => p.name.trim().toLocaleLowerCase() === name.trim().toLocaleLowerCase());
+  return same ? { id: same.id, full: false } : { id: null, full: existing.length >= MAX_PRESETS };
+}
+
+/** Copies the stage extras into a freshly built match. */
+export function applyStageExtras(state: TournamentState, stage: StageExtras): void {
+  const v = state.settings.visibility;
+  if (stage.scoreCaller !== undefined) v.scoreCaller = stage.scoreCaller;
+  if (stage.callRequire !== undefined) v.callRequire = stage.callRequire;
+  if (stage.dartSounds) v.dartSounds = stage.dartSounds;
+  if (stage.memes !== undefined) state.settings.memes = { ...state.settings.memes, enabled: stage.memes };
+}
