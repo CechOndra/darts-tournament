@@ -1,0 +1,94 @@
+import { LayoutGrid, Radio, ShieldCheck } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { RouteHeader } from '../../components/RouteHeader.tsx';
+import { ConnectionBadge } from '../../components/StatusIndicators.tsx';
+import { Badge, Button, Notice, Toggle } from '../../components/ui.tsx';
+import { memeSettings } from '../../engine/memes.ts';
+import { DART_SOUND_KINDS, FINISH_TYPES } from '../../engine/types.ts';
+import { useDispatch } from '../../hooks/TransportProvider.tsx';
+import type { TournamentState } from '../../engine/state.ts';
+import { useControl } from '../../hooks/ControlProvider.tsx';
+import { useAsyncAction } from '../../hooks/useTransport.ts';
+import { describeControlError } from '../../services/control/index.ts';
+import { FfaControl } from '../scorer/FfaScorer.tsx';
+import { PinRotation } from './sections/LiveOpsSection.tsx';
+import { ScreensSection } from './sections/ScreensSection.tsx';
+
+/** Admin view of a live free-for-all: the links, a new PIN, and the same board and keypad as the scorer. */
+export function FfaAdmin({ state, isLive, onShowList, lockButton }: { state: TournamentState; isLive: boolean; onShowList: () => void; lockButton: ReactNode }) {
+  const { api, hostToken, activeTournamentId, refreshActive } = useControl();
+  const { busy, error, run } = useAsyncAction();
+  return (
+    <div className="min-h-dvh bg-bg-primary pb-8">
+      <RouteHeader
+        icon={ShieldCheck}
+        title="Free-for-all"
+        subtitle={state.meta?.name}
+        actions={
+          <>
+            {isLive ? (
+              <Badge tone="success">LIVE</Badge>
+            ) : (
+              <Button
+                size="sm"
+                icon={Radio}
+                busy={busy}
+                onClick={() =>
+                  hostToken &&
+                  run(async () => {
+                    await api.setActiveTournament(hostToken, state.meta!.id);
+                    await refreshActive();
+                  }, describeControlError)
+                }
+              >
+                Set Live
+              </Button>
+            )}
+            <ConnectionBadge />
+            <Button size="sm" icon={LayoutGrid} onClick={onShowList}>
+              <span className="hidden sm:inline">All matches</span>
+            </Button>
+            {lockButton}
+          </>
+        }
+      />
+      <main className="mx-auto max-w-7xl space-y-4 p-4">
+        {!isLive && <Notice tone="info">Not live: stage, scorer and guest devices are showing {activeTournamentId ? 'another game' : 'nothing'}.</Notice>}
+        {error && <Notice tone="danger">{error}</Notice>}
+        <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+          <div className="min-w-0 space-y-4">
+            <section className="surface space-y-3 p-4">
+              <h2 className="font-display text-sm tracking-widest text-text-muted uppercase">Screens</h2>
+              <ScreensSection state={state} isLive={isLive} />
+            </section>
+            <FfaExtras state={state} />
+            <section className="surface space-y-3 p-4">
+              <h2 className="font-display text-sm tracking-widest text-text-muted uppercase">Scorer PIN</h2>
+              <PinRotation />
+            </section>
+          </div>
+          <div className="min-w-0">
+            <FfaControl />
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+/** The fun extras, switchable while the game runs. */
+function FfaExtras({ state }: { state: TournamentState }) {
+  const dispatch = useDispatch();
+  const vis = state.settings.visibility;
+  const send = (action: Parameters<typeof dispatch>[0]) => void dispatch(action, { persist: 'immediate' });
+  return (
+    <section className="surface space-y-1 p-4">
+      <h2 className="font-display text-sm tracking-widest text-text-muted uppercase">Extras</h2>
+      <Toggle label="Player pictures" checked={!!state.ffa?.config.photos} onChange={(value) => send({ type: 'FFA_SET_PHOTOS', value })} />
+      <Toggle label="Checkout routes" checked={vis.checkoutRoutes?.length !== 0} onChange={(on) => send({ type: 'UPDATE_VISIBILITY', patch: { checkoutRoutes: on ? [...FINISH_TYPES] : [] } })} />
+      <Toggle label="Memes" checked={memeSettings(state).enabled} onChange={(enabled) => send({ type: 'UPDATE_MEME_SETTINGS', patch: { enabled } })} />
+      <Toggle label="Dart sounds" checked={!!vis.dartSounds?.length} onChange={(on) => send({ type: 'UPDATE_VISIBILITY', patch: { dartSounds: on ? [...DART_SOUND_KINDS] : [] } })} />
+      <Toggle label="Score caller" checked={vis.scoreCaller === true} onChange={(scoreCaller) => send({ type: 'UPDATE_VISIBILITY', patch: { scoreCaller } })} />
+    </section>
+  );
+}

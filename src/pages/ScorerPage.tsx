@@ -8,6 +8,7 @@ import { usePresenceRole } from '../hooks/useTransport.ts';
 import { describeControlError } from '../services/control/index.ts';
 import { sessionStore, type ScorerSession } from '../services/control/sessionStore.ts';
 import { isScorerKickedOut, LIVE_EVENTS } from '../services/tournamentOps.ts';
+import { FfaScorer } from './scorer/FfaScorer.tsx';
 import { ScorerConsole } from './scorer/ScorerConsole.tsx';
 
 export function ScorerPage() {
@@ -87,7 +88,7 @@ function ScorerGate({ tournamentId }: { tournamentId: string }) {
   if (!hydrated) return <NoTournament loading />;
   if (!state) return <NoTournament message="The live tournament could not be loaded." />;
   if (!session) return <PinPad tournamentId={tournamentId} name={state.meta?.name ?? ''} reason={lockReason} onUnlock={(s) => setSession(s)} />;
-  return <ScorerConsole onLock={() => setSession(null)} />;
+  return state.ffa ? <FfaScorer onLock={() => setSession(null)} /> : <ScorerConsole onLock={() => setSession(null)} />;
 }
 
 function PinPad({ tournamentId, name, reason, onUnlock }: { tournamentId: string; name: string; reason: string | null; onUnlock: (s: ScorerSession) => void }) {

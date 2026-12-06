@@ -34,6 +34,7 @@ import { usePresenceRole } from '../hooks/useTransport.ts';
 import { CROWD_EVENT, sendCrowdSound } from '../services/soundboardOps.ts';
 import { FutNameSwitch, GuestFutNamesProvider } from '../hooks/FutNames.tsx';
 import { FutGallery, StatsGuide, UltimateTeamView, FutDetail, HeadToHead } from '../components/fut/FutViews.tsx';
+import { FfaBoard, FfaResults } from '../components/match/FfaBoard.tsx';
 import { ZoomCard } from '../components/cards/ZoomCard.tsx';
 import { futUnlocked, ultimateTeam } from '../engine/stats.ts';
 
@@ -459,6 +460,15 @@ function GuestView() {
   const [follow, setFollow] = useFollowedTeam(state?.meta?.id, state);
   const showEtas = useMemo(() => !!state?.settings.visibility.showMatchEtas && !!projection?.pace.measured, [state, projection]);
   if (!state) return <NoTournament message="The live tournament could not be loaded." />;
+  if (state.ffa) {
+    return (
+      <div className="touch-route min-h-dvh space-y-4 bg-bg-primary p-4">
+        <h1 className="font-display text-lg tracking-wide uppercase">Free-for-all · {state.ffa.config.startingScore}</h1>
+        <FfaBoard game={state.ffa} routes={[]} />
+        <FfaResults game={state.ffa} />
+      </div>
+    );
+  }
   const next = upNextMatch(state);
   const phase = state.live?.phase ?? 'UP_NEXT';
   const tables = allGroupStandings(state);

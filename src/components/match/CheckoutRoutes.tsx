@@ -4,9 +4,9 @@ import { rulesFor, type MatchView } from '../../engine/match.ts';
 import type { TournamentState } from '../../engine/state.ts';
 import type { FinishType } from '../../engine/types.ts';
 
-const TITLE: Record<FinishType, string> = { SINGLE: 'Single out', DOUBLE: 'Double out', TRIPLE: 'Treble out' };
+export const TITLE: Record<FinishType, string> = { SINGLE: 'Single out', DOUBLE: 'Double out', TRIPLE: 'Treble out' };
 
-function Route({ labels, title, tone, xl }: { labels: string[]; title: string; tone: 'gold' | 'white'; xl: boolean }) {
+export function Route({ labels, title, tone, xl }: { labels: string[]; title: string; tone: 'gold' | 'white'; xl: boolean }) {
   const gold = tone === 'gold';
   return (
     <div className={`flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 ${gold ? 'border-accent-gold/60 bg-accent-gold/10' : 'border-border-strong bg-bg-elevated'}`}>

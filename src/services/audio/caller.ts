@@ -48,16 +48,23 @@ function pickVoice(): SpeechSynthesisVoice | null {
   return voice;
 }
 
-/** A name with Czech letters is read by a Czech voice when the device has one; English voices mangle it. */
-const hasCzech = (t: string) => /[áčďéěíňóřšťúůýž]/i.test(t);
+/** Names are read by a Czech voice when the device has one (also names without accents: Ondra, Kaja); English voices mangle them. */
 const czechVoice = () => callerVoices().find((v) => v.lang.toLowerCase().startsWith('cs')) ?? null;
+
+// Browsers fill the voice list late: ask once now so the first announcement already sees the Czech voice.
+if (typeof speechSynthesis !== 'undefined') {
+  speechSynthesis.getVoices();
+  speechSynthesis.addEventListener?.('voiceschanged', () => {
+    voice = undefined;
+  });
+}
 
 export function speak(lines: string[]): void {
   if (!lines.length || isMuted() || typeof speechSynthesis === 'undefined') return;
   for (const raw of lines) {
     // "Hůlková, you require 40": the name alone goes to the Czech voice, the rest stays English.
     const named = /^(.+?), (you require .+)$/.exec(raw);
-    const cs = named && hasCzech(named[1]!) ? czechVoice() : null;
+    const cs = named ? czechVoice() : null;
     if (named && cs) {
       const n = new SpeechSynthesisUtterance(named[1]);
       n.voice = cs;

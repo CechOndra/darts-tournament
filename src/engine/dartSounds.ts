@@ -1,4 +1,4 @@
-import type { DartSoundKind, DartThrow } from './types.ts';
+import type { DartSoundKind } from './types.ts';
 
 export const DART_SOUND_LABEL: Record<DartSoundKind, { name: string; description: string }> = {
   HOT: { name: 'Treble 20 and treble 19', description: 'The big scoring trebles: a bright double ding.' },
@@ -9,7 +9,7 @@ export const DART_SOUND_LABEL: Record<DartSoundKind, { name: string; description
 };
 
 /** One sound per dart, most special first (T20 is a treble, but it gets the T20 sound). Null = silent. */
-export function dartSoundKind(d: Pick<DartThrow, 'segment' | 'multiplier'>): DartSoundKind | null {
+export function dartSoundKind(d: { segment: number; multiplier: number }): DartSoundKind | null {
   if (d.segment === 0 || d.multiplier === 0) return 'MISS';
   if (d.segment === 25 || d.segment === 50) return 'BULL';
   if (d.multiplier === 3) return d.segment === 20 || d.segment === 19 ? 'HOT' : 'TREBLE';

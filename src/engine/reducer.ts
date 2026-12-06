@@ -1,6 +1,8 @@
 import type { EngineAction, RulesPatch } from './actions.ts';
 import { cardsReducer, isCardAction } from './cards.ts';
 import { isMatchAction, matchReducer } from './matchReducer.ts';
+import { ffaThrow, ffaUndo, newFfa } from './ffa.ts';
+import { isValidDart } from './scoring.ts';
 import { hasStarted } from './selectors.ts';
 import { createEmptyState, migrateState, type TournamentState } from './state.ts';
 import {
@@ -38,6 +40,17 @@ export function tournamentReducer(input: TournamentState, action: EngineAction):
   switch (action.type) {
     case 'INITIALIZE':
       return buildTournament(action.setup);
+
+    case 'FFA_THROW': {
+      const { ffa } = state;
+      return ffa && isValidDart(action) ? { ...state, ffa: ffaThrow(ffa, action) } : state;
+    }
+    case 'FFA_UNDO':
+      return state.ffa ? { ...state, ffa: ffaUndo(state.ffa) } : state;
+    case 'FFA_SET_PHOTOS':
+      return state.ffa ? { ...state, ffa: { ...state.ffa, config: { ...state.ffa.config, photos: action.value } } } : state;
+    case 'FFA_RESTART':
+      return state.ffa ? { ...state, ffa: newFfa(state.ffa.config) } : state;
 
     case 'RENAME_TOURNAMENT': {
       const name = cleanName(action.name);

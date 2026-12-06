@@ -11,8 +11,9 @@ import { TournamentScope } from '../hooks/TransportProvider.tsx';
 import { AdminWorkspace } from './admin/AdminWorkspace.tsx';
 import { CreateTournamentWizard } from './admin/CreateTournamentWizard.tsx';
 import { HostGate } from './admin/HostGate.tsx';
-import { MatchHistory } from './admin/MatchHistory.tsx';
+import { HistoryView } from './admin/FfaHistory.tsx';
 import { MatchSetup } from './admin/MatchSetup.tsx';
+import { FfaPage } from './admin/FfaPage.tsx';
 import { PracticePage } from './admin/PracticePage.tsx';
 import { appUrl, openAppWindow } from '../services/links.ts';
 import { createId, getClientId } from '../services/transport/ids.ts';
@@ -43,7 +44,7 @@ function CopyLink({ label, url }: { label: string; url: string }) {
   );
 }
 
-type View = 'list' | 'create' | 'match' | 'history' | 'practice' | 'manage';
+type View = 'list' | 'create' | 'match' | 'history' | 'practice' | 'ffa' | 'manage';
 
 function AdminConsole() {
   const { api, hostToken, setHostToken, activeTournamentId, refreshActive, env } = useControl();
@@ -148,7 +149,7 @@ function AdminConsole() {
       <RouteHeader
         icon={ShieldCheck}
         title="Admin Control"
-        subtitle={view === 'create' ? 'New tournament' : view === 'match' ? 'New match' : view === 'history' ? 'Match history' : view === 'practice' ? 'Practice' : 'Tournaments and matches'}
+        subtitle={view === 'create' ? 'New tournament' : view === 'match' ? 'New match' : view === 'history' ? 'Match history' : view === 'practice' ? 'Practice' : view === 'ffa' ? 'Free-for-all' : 'Tournaments and matches'}
         actions={
           <>
             <ConnectionBadge />
@@ -180,7 +181,7 @@ function AdminConsole() {
             <Button size="sm" icon={LayoutGrid} onClick={() => setView('list')}>
               Back
             </Button>
-            <MatchHistory />
+            <HistoryView />
           </div>
         ) : view === 'practice' ? (
           <div className="space-y-4">
@@ -188,6 +189,13 @@ function AdminConsole() {
               Back
             </Button>
             <PracticePage />
+          </div>
+        ) : view === 'ffa' ? (
+          <div className="space-y-4">
+            <Button size="sm" icon={LayoutGrid} onClick={() => setView('list')}>
+              Back
+            </Button>
+            <FfaPage onStarted={openMatch} />
           </div>
         ) : view === 'match' ? (
           <div className="surface p-4 sm:p-6">
@@ -210,6 +218,7 @@ function AdminConsole() {
               onRematch={rematch}
               onHistory={() => setView('history')}
               onPractice={() => setView('practice')}
+              onFfa={() => setView('ffa')}
               onOpen={(id) => {
                 setSelectedId(id);
                 setView('manage');
