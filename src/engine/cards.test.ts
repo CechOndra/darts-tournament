@@ -13,6 +13,7 @@ import { groupStandings } from './standings.ts';
 import type { TournamentState } from './state.ts';
 import { buildTournament } from './tournament.ts';
 import type { CardSettings, Parity } from './types.ts';
+import { dartsAffectedByCards, visitTouchedByCards } from './cardMarks.ts';
 
 let seq = 0;
 const run = (s: TournamentState, ...actions: EngineAction[]) => actions.reduce(tournamentReducer, s);
@@ -56,6 +57,27 @@ function play(s: TournamentState, teamId: string, card: CardTypeId, extra: { par
 }
 
 const view = (s: TournamentState) => computeMatchView(s)!;
+
+describe('card marks on the visit history', () => {
+  it('marks the darts a card changed, and the visit a card touched', () => {
+    let s = start(make());
+    s = play(s, ids(s).home, 'DOUBLE_EDGED_SWORD');
+    s = run(s, D(20, 3), D(5), MISS());
+    const v = view(s).lastCompletedVisit!;
+    expect(dartsAffectedByCards(v)).toEqual([true, true, false]);
+    expect(visitTouchedByCards(v)).toBe(true);
+    // the sword also doubles the opponent's first dart of their next visit
+    s = run(s, D(20), D(5), D(1));
+    const opponent = view(s).lastCompletedVisit!;
+    expect(dartsAffectedByCards(opponent)).toEqual([true, false, false]);
+    expect(visitTouchedByCards(opponent)).toBe(true);
+    // after that, a visit with no card involved
+    s = run(s, D(20), D(5), D(1));
+    const plain = view(s).lastCompletedVisit!;
+    expect(dartsAffectedByCards(plain)).toEqual([false, false, false]);
+    expect(visitTouchedByCards(plain)).toBe(false);
+  });
+});
 
 describe('card pool', () => {
   it('prints the default copies (Common 4, Silver 3, Rare 2, Legendary 1)', () => {

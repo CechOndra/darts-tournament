@@ -13,6 +13,7 @@ import { CreateTournamentWizard } from './admin/CreateTournamentWizard.tsx';
 import { HostGate } from './admin/HostGate.tsx';
 import { MatchHistory } from './admin/MatchHistory.tsx';
 import { MatchSetup } from './admin/MatchSetup.tsx';
+import { PracticePage } from './admin/PracticePage.tsx';
 import { appUrl, openAppWindow } from '../services/links.ts';
 import { createId, getClientId } from '../services/transport/ids.ts';
 import { createLiveMatch, randomPin } from '../services/tournamentOps.ts';
@@ -42,7 +43,7 @@ function CopyLink({ label, url }: { label: string; url: string }) {
   );
 }
 
-type View = 'list' | 'create' | 'match' | 'history' | 'manage';
+type View = 'list' | 'create' | 'match' | 'history' | 'practice' | 'manage';
 
 function AdminConsole() {
   const { api, hostToken, setHostToken, activeTournamentId, refreshActive, env } = useControl();
@@ -147,7 +148,7 @@ function AdminConsole() {
       <RouteHeader
         icon={ShieldCheck}
         title="Admin Control"
-        subtitle={view === 'create' ? 'New tournament' : view === 'match' ? 'New match' : view === 'history' ? 'Match history' : 'Tournaments and matches'}
+        subtitle={view === 'create' ? 'New tournament' : view === 'match' ? 'New match' : view === 'history' ? 'Match history' : view === 'practice' ? 'Practice' : 'Tournaments and matches'}
         actions={
           <>
             <ConnectionBadge />
@@ -181,6 +182,13 @@ function AdminConsole() {
             </Button>
             <MatchHistory />
           </div>
+        ) : view === 'practice' ? (
+          <div className="space-y-4">
+            <Button size="sm" icon={LayoutGrid} onClick={() => setView('list')}>
+              Back
+            </Button>
+            <PracticePage />
+          </div>
         ) : view === 'match' ? (
           <div className="surface p-4 sm:p-6">
             <h2 className="mb-4 font-display text-lg tracking-wide uppercase">New match</h2>
@@ -201,6 +209,7 @@ function AdminConsole() {
               onCreate={() => setView('match')}
               onRematch={rematch}
               onHistory={() => setView('history')}
+              onPractice={() => setView('practice')}
               onOpen={(id) => {
                 setSelectedId(id);
                 setView('manage');

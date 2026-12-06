@@ -124,7 +124,7 @@ export function LibrarySection() {
 
   return (
     <details className="surface p-4">
-      <summary className="cursor-pointer font-display text-lg tracking-wide uppercase">Player and team library ({items.filter((i) => i.kind !== 'PRESET').length})</summary>
+      <summary className="cursor-pointer font-display text-lg tracking-wide uppercase">Player and team library ({items.filter((i) => i.kind === 'PLAYER' || i.kind === 'TEAM').length})</summary>
       <div className="mt-3 space-y-4">
         <PhotoHelp />
         {(error || fileError) && <Notice tone="danger">{error || fileError}</Notice>}
