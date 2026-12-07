@@ -4,7 +4,7 @@ import { Button, Field, Modal, Notice, SegmentedControl, TextInput, Toggle } fro
 import { FFA_MAX_PLAYERS, newFfa, shuffled } from '../../engine/ffa.ts';
 import type { LibraryItem } from '../../engine/library.ts';
 import { createEmptyState } from '../../engine/state.ts';
-import { DART_SOUND_KINDS, FINISH_TYPES, type CheckoutMode } from '../../engine/types.ts';
+import { DEFAULT_DART_SOUNDS, FINISH_TYPES, type CheckoutMode } from '../../engine/types.ts';
 import { useControl } from '../../hooks/ControlProvider.tsx';
 import { useAsyncAction } from '../../hooks/useTransport.ts';
 import { describeControlError } from '../../services/control/index.ts';
@@ -74,7 +74,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
         meta: { id, name: names.join(', '), createdAt: Date.now(), kind: 'FFA' as const, ranked },
         settings: {
           ...base.settings,
-          visibility: { ...base.settings.visibility, checkoutRoutes: routes ? [...FINISH_TYPES] : [], dartSounds: sounds ? [...DART_SOUND_KINDS] : [], scoreCaller: caller, winSong, legSong, callNext },
+          visibility: { ...base.settings.visibility, checkoutRoutes: routes ? [...FINISH_TYPES] : [], dartSounds: sounds ? [...DEFAULT_DART_SOUNDS] : [], scoreCaller: caller, winSong, legSong, callNext },
           memes: { ...base.settings.memes, enabled: memes },
         },
         ffa: game,

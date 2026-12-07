@@ -103,6 +103,8 @@ export interface HistoryFilter {
   excluded?: string[];
   /** 0 or missing = any. */
   startingScore?: number;
+  /** Legs needed to win (1 = best of 1, 2 = best of 3 ...); 0 or missing = any. */
+  legsToWin?: number;
 }
 
 const DAY_MS = 86_400_000;
@@ -113,6 +115,7 @@ export const filterRecords = (records: MatchRecord[], f: HistoryFilter, now: num
       (r) =>
         r.power === f.power &&
         (!f.startingScore || r.startingScore === f.startingScore) &&
+        (!f.legsToWin || r.legs[r.winner] === f.legsToWin) &&
         (f.type === 'ALL' || r.ranked === (f.type === 'RANKED')) &&
         (!f.days || now - r.at <= f.days * DAY_MS) &&
         (!f.source || f.source === 'ALL' || !!r.tournament === (f.source === 'TOURNAMENTS')) &&

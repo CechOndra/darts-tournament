@@ -63,12 +63,16 @@ const SYNTH: Record<DartSoundKind, () => void> = {
     ping(1320, 0.05, 0.4, 'triangle', 0.18);
   },
   MISS: swoosh,
+  HIGH: () => {
+    ping(180, 0, 0.1, 'sine', 0.45);
+    ping(90, 0, 0.14, 'triangle', 0.3);
+  },
 };
 
 /** Project files public/darts/<kind>.mp3 (hot, treble, double, bull, miss), found once at start; every device gets them. */
 const fileUrl = new Map<string, string>();
 if (typeof fetch !== 'undefined') {
-  for (const k of ['HOT', 'TREBLE', 'DOUBLE', 'BULL', 'MISS']) {
+  for (const k of ['HOT', 'TREBLE', 'DOUBLE', 'BULL', 'MISS', 'HIGH']) {
     const url = `${import.meta.env.BASE_URL}darts/${k.toLowerCase()}.mp3`;
     fetch(url, { method: 'HEAD' })
       .then((r) => r.ok && (r.headers.get('content-type') ?? '').startsWith('audio') && fileUrl.set(k, url))

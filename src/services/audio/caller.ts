@@ -85,6 +85,12 @@ export function speak(lines: string[]): void {
 }
 
 /** Is there a referee clip (file or upload) for this key? */
+/** Plays the referee clip for a key, if there is one. */
+export async function playCalloutClip(key: string): Promise<void> {
+  const url = await calloutClip(key);
+  if (url && !isMuted()) void new Audio(url).play().catch(() => undefined);
+}
+
 export const hasCallout = (key: string): Promise<boolean> => calloutClip(key).then((u) => !!u);
 
 const clipExists = new Map<string, Promise<string | null>>();

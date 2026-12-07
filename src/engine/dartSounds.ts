@@ -5,6 +5,7 @@ export const DART_SOUND_LABEL: Record<DartSoundKind, { name: string; description
   TREBLE: { name: 'Other trebles', description: 'A single bell.' },
   DOUBLE: { name: 'Doubles', description: 'A short wooden knock (can get a lot on a finish).' },
   BULL: { name: 'Bull and outer bull', description: 'A low thud with a ding.' },
+  HIGH: { name: 'Single 20, 19 and 18', description: 'A dart thudding into the board. Off unless you switch it on.' },
   MISS: { name: 'Misses', description: 'A swoosh, like an arrow flying past your ear.' },
 };
 
@@ -14,5 +15,5 @@ export function dartSoundKind(d: { segment: number; multiplier: number }): DartS
   if (d.segment === 25 || d.segment === 50) return 'BULL';
   if (d.multiplier === 3) return d.segment === 20 || d.segment === 19 ? 'HOT' : 'TREBLE';
   if (d.multiplier === 2) return 'DOUBLE';
-  return null;
+  return d.segment >= 18 ? 'HIGH' : null;
 }
