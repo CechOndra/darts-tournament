@@ -14,6 +14,7 @@ export function LiveSwitches({ state }: { state: TournamentState }) {
   return (
     <div className="divide-y divide-border-subtle">
       <Toggle label="Win song" description="Plays when a match or game is won." checked={v.winSong !== false} onChange={(winSong) => set({ winSong })} />
+      <Toggle label="Leg-win sound" description="A short sound when a leg is won but the match goes on." checked={v.legSong !== false} onChange={(legSong) => set({ legSong })} />
       <Toggle
         label="Score caller"
         description="The stage announces every visit like a TV caller (One hundred and eighty!). Uses the stage PC's built-in voice."
@@ -27,6 +28,7 @@ export function LiveSwitches({ state }: { state: TournamentState }) {
         disabled={v.scoreCaller !== true}
         onChange={(callRequire) => set({ callRequire })}
       />
+      <Toggle label="Caller: next player" description="Names who throws next after each visit (not when you require already does)." checked={v.callNext !== false} disabled={v.scoreCaller !== true} onChange={(callNext) => set({ callNext })} />
       {v.soundboardFeature !== false && (
         <Toggle
           label="Crowd buttons"

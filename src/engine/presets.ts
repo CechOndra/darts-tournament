@@ -8,6 +8,8 @@ export const MAX_PRESETS = 5;
 export interface StageExtras {
   scoreCaller?: boolean;
   winSong?: boolean;
+  legSong?: boolean;
+  callNext?: boolean;
   callRequire?: boolean;
   dartSounds?: DartSoundKind[];
   memes?: boolean;
@@ -40,6 +42,8 @@ export function applyStageExtras(state: TournamentState, stage: StageExtras): vo
   const v = state.settings.visibility;
   if (stage.scoreCaller !== undefined) v.scoreCaller = stage.scoreCaller;
   if (stage.winSong !== undefined) v.winSong = stage.winSong;
+  if (stage.legSong !== undefined) v.legSong = stage.legSong;
+  if (stage.callNext !== undefined) v.callNext = stage.callNext;
   if (stage.callRequire !== undefined) v.callRequire = stage.callRequire;
   if (stage.dartSounds) v.dartSounds = stage.dartSounds;
   if (stage.memes !== undefined) state.settings.memes = { ...state.settings.memes, enabled: stage.memes };

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { calloutKey } from '../../engine/caller.ts';
+import { hasCallout } from '../../services/audio/caller.ts';
 import { ffaView } from '../../engine/ffa.ts';
 import type { MatchView } from '../../engine/match.ts';
 import { detectMeme, MEME_BY_ID, memeSettings, type MemeId } from '../../engine/memes.ts';
@@ -14,12 +16,12 @@ export function MemeOverlay({ state, view }: { state: TournamentState; view: Mat
   settingsRef.current = settings;
   const [shown, setShown] = useState<{ id: MemeId; url: string | null; key: number } | null>(null);
 
-  const show = (id: MemeId) => {
+  const show = (id: MemeId, quiet = false) => {
     const def = MEME_BY_ID[id];
     const s = settingsRef.current;
     void pickVariant(def.file).then((name) => {
       void memeImage(name).then((url) => setShown({ id, url, key: Date.now() }));
-      void playMemeAudio(name, def.caption, s.speech);
+      if (!quiet) void playMemeAudio(name, def.caption, s.speech);
     });
   };
 
@@ -36,7 +38,11 @@ export function MemeOverlay({ state, view }: { state: TournamentState; view: Mat
     const s = settingsRef.current;
     if (!s.enabled) return;
     const id = detectMeme(done.leg, done.visit, s);
-    if (id && !s.off.includes(id)) show(id);
+    if (id && !s.off.includes(id)) {
+      // A referee clip for this score (when the caller is on) speaks for itself: the meme's own sound would talk over it.
+      const key = calloutKey(done.visit, state.ffa ? ffaView(state.ffa).winner !== null : !!view?.winner);
+      void (state.settings.visibility.scoreCaller === true ? hasCallout(key) : Promise.resolve(false)).then((quiet) => show(id, quiet));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 

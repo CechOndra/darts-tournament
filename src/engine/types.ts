@@ -242,6 +242,10 @@ export interface VisibilitySettings {
   soundboardFeature?: boolean;
   /** The win song plays when a match or game is won. Missing = on. */
   winSong?: boolean;
+  /** A short sound when a leg is won that does not decide the match or game. Missing = on. */
+  legSong?: boolean;
+  /** Caller names the next thrower after each visit (unless "you require" already does). Missing = on. */
+  callNext?: boolean;
   /** Stage announces each visit ("One hundred and eighty!"). Missing = off. */
   scoreCaller?: boolean;
   /** Caller also says "Anna, you require 40" on a finish. Missing = on. */

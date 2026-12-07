@@ -144,9 +144,10 @@ const legClip = (url: string): Promise<string | null> => {
   return p;
 };
 let legSong: HTMLAudioElement | null = null;
+export const legFile = (n: number): string => `audio/leg-win${n > 1 ? `-${n}` : ''}.mp3`;
 export async function playLegSong(): Promise<void> {
   if (isMuted() || !isAudioUnlocked()) return;
-  const found = (await Promise.all([1, 2, 3, 4].map((n) => legClip(`${import.meta.env.BASE_URL}audio/leg-win${n > 1 ? `-${n}` : ''}.mp3`)))).filter((u): u is string => !!u);
+  const found = (await Promise.all([1, 2, 3, 4].map((n) => overrideUrl(`legwin:${n}`) ?? legClip(`${import.meta.env.BASE_URL}${legFile(n)}`)))).filter((u): u is string => !!u);
   if (!found.length) return;
   legSong?.pause();
   legSong = new Audio(found[Math.floor(Math.random() * found.length)]);

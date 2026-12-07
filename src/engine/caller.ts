@@ -36,6 +36,11 @@ export function callerLines(state: TournamentState, view: MatchView, visit: Visi
       lines.push(`${name ? `${name}, ` : ''}you require ${turn.remaining}`);
     }
   }
+  // No "you require" line: say who throws next.
+  if (state.settings.visibility.callNext !== false && turn && turn.darts.length === 0 && lines.length === 1) {
+    const pl = state.players[turn.playerId];
+    if (pl) lines.push(`${stageName(pl, state.settings.visibility.stageNames)}, your throw`);
+  }
   return lines;
 }
 
@@ -48,6 +53,8 @@ export function ffaCallerLines(state: TournamentState, game: FfaGame, visit: Ffa
   const left = view.remaining[next]!;
   if (state.settings.visibility.callRequire !== false && view.winner === null && view.visit.length === 0 && left <= 170 && bestCheckout(left, 3, game.config.mode)) {
     lines.push(`${ffaLabels(game.config)[next]}, you require ${left}`);
+  } else if (state.settings.visibility.callNext !== false && view.winner === null && view.visit.length === 0) {
+    lines.push(`${ffaLabels(game.config)[next]}, your throw`);
   }
   return lines;
 }

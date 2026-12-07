@@ -63,7 +63,7 @@ export function speak(lines: string[]): void {
   if (!lines.length || isMuted() || typeof speechSynthesis === 'undefined') return;
   for (const raw of lines) {
     // "Hůlková, you require 40": the name alone goes to the Czech voice, the rest stays English.
-    const named = /^(.+?), (you require .+)$/.exec(raw);
+    const named = /^(.+?), (you require .+|your throw)$/.exec(raw);
     const cs = named ? czechVoice() : null;
     if (named && cs) {
       const n = new SpeechSynthesisUtterance(named[1]);
@@ -83,6 +83,9 @@ export function speak(lines: string[]): void {
     speechSynthesis.speak(u);
   }
 }
+
+/** Is there a referee clip (file or upload) for this key? */
+export const hasCallout = (key: string): Promise<boolean> => calloutClip(key).then((u) => !!u);
 
 const clipExists = new Map<string, Promise<string | null>>();
 function calloutClip(key: string): Promise<string | null> {
@@ -108,7 +111,8 @@ export async function callScore(key: string, lines: string[], requireAfterClip: 
   if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
   const url = await calloutClip(key);
   if (!url) return speak(lines);
-  const rest = requireAfterClip ? lines.slice(1) : [];
+  // After a clip only the "you require" line needs the admin's say-so; naming the next thrower always follows.
+  const rest = lines.slice(1).filter((l) => requireAfterClip || !l.includes('you require'));
   const clip = new Audio(url);
   clip.onended = () => speak(rest);
   clip.play().catch(() => speak(lines));

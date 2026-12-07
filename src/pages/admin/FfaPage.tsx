@@ -42,6 +42,8 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
   const [sounds, setSounds] = useState(true);
   const [caller, setCaller] = useState(true);
   const [winSong, setWinSong] = useState(true);
+  const [legSong, setLegSong] = useState(true);
+  const [callNext, setCallNext] = useState(true);
 
   useEffect(() => {
     if (hostToken) api.listLibrary(hostToken).then(setLibrary, (err) => setLoadError(describeLibraryError(err)));
@@ -72,7 +74,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
         meta: { id, name: names.join(', '), createdAt: Date.now(), kind: 'FFA' as const, ranked },
         settings: {
           ...base.settings,
-          visibility: { ...base.settings.visibility, checkoutRoutes: routes ? [...FINISH_TYPES] : [], dartSounds: sounds ? [...DART_SOUND_KINDS] : [], scoreCaller: caller, winSong },
+          visibility: { ...base.settings.visibility, checkoutRoutes: routes ? [...FINISH_TYPES] : [], dartSounds: sounds ? [...DART_SOUND_KINDS] : [], scoreCaller: caller, winSong, legSong, callNext },
           memes: { ...base.settings.memes, enabled: memes },
         },
         ffa: game,
@@ -125,7 +127,9 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
         <Toggle label="Memes" description="The stage meme pop-ups (180, bust, and so on). Which ones are on follows your normal meme settings." checked={memes} onChange={setMemes} />
         <Toggle label="Dart sounds" description="A sound for treble, double, bull and miss darts." checked={sounds} onChange={setSounds} />
         <Toggle label="Win song" description="Plays when someone wins." checked={winSong} onChange={setWinSong} />
+        <Toggle label="Leg-win sound" description="A short sound when a leg is won but the game goes on." checked={legSong} onChange={setLegSong} />
         <Toggle label="Score caller" description="Announces each visit's score and the finish." checked={caller} onChange={setCaller} />
+        <Toggle label="Caller: next player" description="Names who throws next after each visit." checked={callNext} disabled={!caller} onChange={setCallNext} />
       </fieldset>
       {error && <Notice tone="danger">{error}</Notice>}
       <Button variant="primary" icon={Radio} busy={busy} disabled={clash} onClick={() => (activeTournamentId ? setConfirmTakeover(true) : goLive())}>Start game</Button>

@@ -103,7 +103,7 @@ describe('free-for-all history, memes and caller', () => {
     const v = ffaView(g);
     expect(v.lastCompleted!.visit.scored).toBe(180);
     expect(detectMeme({ visits: v.lastCompleted!.leg }, v.lastCompleted!.visit)).toBe('MAXIMUM');
-    expect(ffaCallerLines(createEmptyState(), g, v.lastCompleted!.visit)).toEqual(['One hundred and eighty!']);
+    expect(ffaCallerLines(createEmptyState(), g, v.lastCompleted!.visit)).toHaveProperty('0', 'One hundred and eighty!');
     const low = play(newFfa({ ...config, startingScore: 100 }), T(20), { segment: 0, multiplier: 0 }, { segment: 0, multiplier: 0 });
     expect(ffaCallerLines(createEmptyState(), low, ffaView(low).lastCompleted!.visit)).toEqual(['60', 'B, you require 100']);
   });
@@ -191,5 +191,20 @@ describe('checkout rate and best leg', () => {
     expect(ffaTotals([summarizeFfa(state)!])[0]).toMatchObject({ checkoutPct: 25 });
     const single = { ...state, ffa: play(newFfa({ ...cfg, mode: 'STRAIGHT_OUT' }), M, M, M, M, M, M, D20) };
     expect(summarizeFfa(single)!.players[0]).toMatchObject({ doubleDarts: 0 });
+  });
+});
+
+describe('caller names the next player', () => {
+  it('says who is next unless "you require" already does, and can be switched off', async () => {
+    const { ffaCallerLines } = await import('./caller.ts');
+    const { createEmptyState } = await import('./state.ts');
+    const g = play(newFfa({ ...config, startingScore: 501 }), T20, S1, S1);
+    const visit = ffaView(g).lastCompleted!.visit;
+    const base = createEmptyState();
+    expect(ffaCallerLines(base, g, visit)).toEqual(['62', 'B, your throw']);
+    const off = { ...base, settings: { ...base.settings, visibility: { ...base.settings.visibility, callNext: false } } };
+    expect(ffaCallerLines(off, g, visit)).toEqual(['62']);
+    const finish = play(newFfa({ ...config, startingScore: 100 }), T20, S1, S1);
+    expect(ffaCallerLines(base, finish, ffaView(finish).lastCompleted!.visit)[1]).toBe('B, you require 100');
   });
 });

@@ -44,7 +44,7 @@ export function useLegSong(state: TournamentState | null, view: MatchView | null
   const legs = ffa ? ffa.legWinners.length : view ? view.legsWon.home + view.legsWon.away : 0;
   const over = ffa ? ffa.winner !== null : !!view?.winner;
   const prev = useRef<number | null>(null);
-  const on = state?.settings.visibility.winSong !== false;
+  const on = state?.settings.visibility.legSong !== false;
   useEffect(() => {
     if (!known) return;
     const before = prev.current;

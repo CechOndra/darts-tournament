@@ -303,7 +303,7 @@ describe('score caller', () => {
     s = run(s, { type: 'START_MATCH', matchId: m.id, at: 1 }, { type: 'SET_LEG_START', legIndex: 0, firstTeam: 'home', resolvedBy: 'MANUAL' }, { type: 'BEGIN_PLAY' });
     s = run(s, D(20, 3), D(20, 3), D(20, 3));
     let v = computeMatchView(s)!;
-    expect(callerLines(s, v, v.lastCompletedVisit!)).toEqual(['One hundred and eighty!']);
+    expect(callerLines(s, v, v.lastCompletedVisit!)).toHaveProperty('0', 'One hundred and eighty!');
     s = run(s, MISS(), MISS(), MISS());
     v = computeMatchView(s)!;
     expect(callerLines(s, v, v.lastCompletedVisit!)[0]).toBe('No score');
