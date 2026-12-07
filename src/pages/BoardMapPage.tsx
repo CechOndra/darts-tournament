@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveTournamentId } from '../hooks/ControlProvider.tsx';
 import { TournamentScope, useTournamentState } from '../hooks/TransportProvider.tsx';
 import { useMatchView } from '../hooks/useMatch.ts';
+import { PRACTICE_EVENT, type PracticeEvent } from '../services/boardMapEvents.ts';
+import { useTransportContext } from '../hooks/TransportProvider.tsx';
 
 /** Projection-mapping canvas: pure black, a second projector aimed at the real dartboard (Milestone 6). */
 
@@ -68,10 +70,17 @@ interface Hit { segment: number; multiplier: number; n: number }
 
 export function BoardMapPage() {
   const id = useLiveTournamentId();
-  return <div className="h-dvh overflow-hidden bg-black">{id ? <TournamentScope tournamentId={id}><Board /></TournamentScope> : <Board />}</div>;
+  return <div className="h-dvh overflow-hidden bg-black">{id ? <TournamentScope tournamentId={id}><Board scoped /></TournamentScope> : <Board />}</div>;
 }
 
-function Board() {
+/** Practice drills arrive as live events (they are not tournament state). Must sit inside a TournamentScope. */
+function PracticeFeed({ onEvent }: { onEvent: (e: PracticeEvent) => void }) {
+  const { transport } = useTransportContext();
+  useEffect(() => transport?.onLiveEvent((e) => e.type === PRACTICE_EVENT && onEvent(e.payload as PracticeEvent)), [transport, onEvent]);
+  return null;
+}
+
+function Board({ scoped = false }: { scoped?: boolean }) {
   const state = useTournamentState();
   const view = useMatchView(state);
   const [saved, setSaved] = useState(load);
@@ -83,6 +92,14 @@ function Board() {
     setHit({ segment, multiplier, n: ++n.current });
     setTimeout(() => setHit((h) => (h && h.n === n.current ? null : h)), 1200);
   };
+  const [practice, setPractice] = useState<PracticeEvent | null>(null);
+  const lastPractice = useRef(0);
+  const onPractice = useCallback((e: PracticeEvent) => {
+    setPractice(e.active ? e : null);
+    if (e.active && e.dart && e.n > lastPractice.current) fire(e.dart.segment, e.dart.multiplier);
+    lastPractice.current = e.active ? e.n : 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const drag = useRef<number | null>(null);
   const { pts, glow, colors, sizes } = saved;
 
@@ -97,18 +114,20 @@ function Board() {
   }, []);
 
   // A new dart: the last dart of the current visit, or the first dart of a later one. Not on first load.
+  // Free-for-all keeps its darts in one list (the checkout dart opens a fresh leg), so count darts overall there.
+  const ffaDarts = state?.ffa?.darts;
   const leg = view?.currentLeg;
   const visit = leg?.visits[leg.visits.length - 1];
-  const dart = visit?.darts[visit.darts.length - 1];
-  const key = view && visit ? `${view.match.id}-${view.currentLegIndex}-${visit.visitIndex}` : '';
-  const count = visit?.darts.length ?? 0;
+  const dart = ffaDarts ? ffaDarts[ffaDarts.length - 1] : visit?.darts[visit.darts.length - 1];
+  const key = ffaDarts ? 'ffa' : view && visit ? `${view.match.id}-${view.currentLegIndex}-${visit.visitIndex}` : '';
+  const count = ffaDarts ? ffaDarts.length : (visit?.darts.length ?? 0);
   const prev = useRef<{ key: string; count: number } | null>(null);
   const n = useRef(0);
   useEffect(() => {
     const before = prev.current;
     prev.current = { key, count };
     if (!before || !dart) return;
-    const added = before.key === key ? count > before.count : count === 1 && key !== before.key;
+    const added = ffaDarts ? key === before.key && count === before.count + 1 : before.key === key ? count > before.count : count === 1 && key !== before.key;
     if (!added) return;
     setHit({ segment: dart.segment, multiplier: dart.multiplier, n: ++n.current });
     const t = setTimeout(() => setHit(null), 1200);
@@ -122,8 +141,11 @@ function Board() {
   const parity = demo.parity ?? (mods?.parity && (!mods.parityDart1Only || dartNo === 0) ? mods.parity : null);
   const bottom = demo.bottom || (!!mods?.bottomHalf && (!mods.bottomHalfDart1Only || dartNo === 0));
   const clock = demo.clock || (mods?.shotClockSeconds && turn && dartNo < turn.maxDarts ? mods.shotClockSeconds : 0);
-  const allowed = (seg: number) => (!parity || (seg % 2 === 0) === (parity === 'EVEN')) && (!bottom || (seg >= 1 && seg <= 10));
-  const masked = !!parity || bottom;
+  // A practice drill's current target (e.g. around the clock) lights like a mask: only that segment, bulls for 25.
+  const target = practice?.target ?? null;
+  const allowed = (seg: number) => (!parity || (seg % 2 === 0) === (parity === 'EVEN')) && (!bottom || (seg >= 1 && seg <= 10)) && (target === null || seg === target);
+  const masked = !!parity || bottom || target !== null;
+  const bullOk = target === null || target === 25;
 
   const transform = useMemo(() => matrix3d(pts), [pts]);
   // The ambient light (board glow + surround) is a throwing aid: it switches off while any effect shows, for contrast.
@@ -176,6 +198,7 @@ function Board() {
 
   return (
     <div className="relative h-full w-full select-none" onPointerMove={move} onPointerUp={() => (drag.current = null)}>
+      {scoped && <PracticeFeed onEvent={onPractice} />}
       <style>{`
         @keyframes bm-hit{0%{opacity:1}100%{opacity:0}}
         svg.bm path,svg.bm circle{transition:fill-opacity .25s}
@@ -189,8 +212,8 @@ function Board() {
         {big && <path key={`s${hit.n}`} d={annulus(sizes.surIn, sizes.surOut)} fillRule="evenodd" fill={colors.hit} className="bm-hit" />}
         {numbers}
         {beds}
-        <circle cx={C} cy={C} r={RINGS.outerBull[1]} {...fill(masked && !bottom && parity !== "EVEN", hit?.segment === 25)} stroke={stroke} strokeWidth={0.6} />
-        <circle cx={C} cy={C} r={RINGS.bull[1]} {...fill(masked && !bottom && parity !== 'ODD', hit?.segment === 50)} stroke={stroke} strokeWidth={0.6} />
+        <circle cx={C} cy={C} r={RINGS.outerBull[1]} {...fill(masked && bullOk && !bottom && parity !== "EVEN", hit?.segment === 25)} stroke={stroke} strokeWidth={0.6} />
+        <circle cx={C} cy={C} r={RINGS.bull[1]} {...fill(masked && bullOk && !bottom && parity !== 'ODD', hit?.segment === 50)} stroke={stroke} strokeWidth={0.6} />
         {calibrating && <circle cx={C} cy={C} r={R} fill="none" stroke="#0f0" strokeWidth={1.5} />}
         {clock > 0 && <circle key={`${key}-${demo.n}`} cx={C} cy={C} r={sizes.numOut + 8} pathLength={100} fill="none" stroke={colors.clock} strokeWidth={7} strokeDasharray="100" style={{ animation: `bm-clock ${clock}s linear forwards`, transform: 'rotate(-90deg)', transformOrigin: `${C}px ${C}px` }} />}
         {big && <circle key={hit.n} cx={C} cy={C} r={10} fill="none" stroke={colors.hit} strokeWidth={5} style={{ animation: 'bm-shock 1.2s ease-out forwards' }} />}

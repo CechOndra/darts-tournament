@@ -6,7 +6,9 @@ import { bestRecords, drillLabel, drillThrow, drillUndo, drillView, finishableNu
 import type { LibraryItem } from '../../engine/library.ts';
 import { dartLabel } from '../../engine/scoring.ts';
 import type { CheckoutMode } from '../../engine/types.ts';
-import { useControl } from '../../hooks/ControlProvider.tsx';
+import { useControl, useLiveTournamentId } from '../../hooks/ControlProvider.tsx';
+import { TournamentScope, useTransportContext } from '../../hooks/TransportProvider.tsx';
+import { drillTarget, PRACTICE_EVENT, type PracticeEvent } from '../../services/boardMapEvents.ts';
 import { useKeypadPrefs } from '../../hooks/useKeypadPrefs.ts';
 import { useAsyncAction } from '../../hooks/useTransport.ts';
 import { describeControlError } from '../../services/control/index.ts';
@@ -35,6 +37,21 @@ const OUTS: { value: CheckoutMode; label: string }[] = [
 
 const num = (v: string, min: number, max: number, fallback: number) => Math.min(max, Math.max(min, Math.floor(Number(v)) || fallback));
 
+/** Tells the projector page (/#/board-map) what to light while a drill runs. Only mounted during a drill. */
+function PracticeBroadcast({ session }: { session: DrillSession }) {
+  const { transport } = useTransportContext();
+  const view = drillView(session);
+  const target = drillTarget(session, view);
+  const n = session.darts.length;
+  const dart = session.darts[n - 1] ?? null;
+  useEffect(() => {
+    void transport?.emitLiveEvent<PracticeEvent>(PRACTICE_EVENT, { active: true, target, dart, n });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [transport, n, target]);
+  useEffect(() => () => void transport?.emitLiveEvent<PracticeEvent>(PRACTICE_EVENT, { active: false, target: null, dart: null, n: 0 }), [transport]);
+  return null;
+}
+
 /** Host-only practice: pick a player and a drill, play it with the keypad, and keep the results per player. */
 export function PracticePage() {
   const { api, hostToken } = useControl();
@@ -58,6 +75,7 @@ export function PracticePage() {
   const [hint, setHint] = useState(false);
   const [saved, setSaved] = useState(false);
   const keypad = useKeypadPrefs('MODIFIER');
+  const liveId = useLiveTournamentId();
 
   useEffect(() => {
     if (hostToken) api.listLibrary(hostToken).then(setLibrary, (err) => setLoadError(describeLibraryError(err)));
@@ -102,6 +120,11 @@ export function PracticePage() {
     const { result } = view;
     return (
       <div className="space-y-4">
+        {liveId && (
+          <TournamentScope tournamentId={liveId}>
+            <PracticeBroadcast session={session} />
+          </TournamentScope>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="font-display text-lg tracking-wide uppercase">
             {player?.name ?? 'Practice'} · {drillLabel(session.config)}
