@@ -193,6 +193,7 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
         <fieldset className="space-y-1">
           <legend className="mb-1 font-display text-sm tracking-widest text-text-muted uppercase">Stage extras</legend>
           <Toggle label="Win song" description="Plays when the match is won." checked={stage.winSong !== false} onChange={(winSong) => setStage((x) => ({ ...x, winSong }))} />
+          <Toggle label="Game-on sound" description="Plays when the match starts." checked={stage.gameOn !== false} onChange={(gameOn) => setStage((x) => ({ ...x, gameOn }))} />
           <Toggle label="Leg-win sound" description="A short sound when a leg is won but the match goes on." checked={stage.legSong !== false} onChange={(legSong) => setStage((x) => ({ ...x, legSong }))} />
           <Toggle label="Score caller" description="The stage announces every visit." checked={stage.scoreCaller === true} onChange={(scoreCaller) => setStage((x) => ({ ...x, scoreCaller }))} />
           <Toggle label="Caller: you require..." checked={stage.callRequire !== false} disabled={stage.scoreCaller !== true} onChange={(callRequire) => setStage((x) => ({ ...x, callRequire }))} />

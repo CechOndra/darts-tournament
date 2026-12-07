@@ -9,6 +9,7 @@ export interface StageExtras {
   scoreCaller?: boolean;
   winSong?: boolean;
   legSong?: boolean;
+  gameOn?: boolean;
   callNext?: boolean;
   callRequire?: boolean;
   dartSounds?: DartSoundKind[];
@@ -43,6 +44,7 @@ export function applyStageExtras(state: TournamentState, stage: StageExtras): vo
   if (stage.scoreCaller !== undefined) v.scoreCaller = stage.scoreCaller;
   if (stage.winSong !== undefined) v.winSong = stage.winSong;
   if (stage.legSong !== undefined) v.legSong = stage.legSong;
+  if (stage.gameOn !== undefined) v.gameOn = stage.gameOn;
   if (stage.callNext !== undefined) v.callNext = stage.callNext;
   if (stage.callRequire !== undefined) v.callRequire = stage.callRequire;
   if (stage.dartSounds) v.dartSounds = stage.dartSounds;
