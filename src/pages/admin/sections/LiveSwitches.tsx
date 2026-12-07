@@ -14,6 +14,7 @@ export function LiveSwitches({ state }: { state: TournamentState }) {
   return (
     <div className="divide-y divide-border-subtle">
       <Toggle label="Win song" description="Plays when a match or game is won." checked={v.winSong !== false} onChange={(winSong) => set({ winSong })} />
+      <Toggle label="Game-on sound" description="Plays when the match starts." checked={v.gameOn !== false} onChange={(gameOn) => set({ gameOn })} />
       <Toggle label="Leg-win sound" description="A short sound when a leg is won but the match goes on." checked={v.legSong !== false} onChange={(legSong) => set({ legSong })} />
       <Toggle
         label="Score caller"

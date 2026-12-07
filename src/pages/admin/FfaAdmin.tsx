@@ -5,7 +5,7 @@ import { ConnectionBadge } from '../../components/StatusIndicators.tsx';
 import { Badge, Button, Notice, Toggle } from '../../components/ui.tsx';
 import { wheelSeconds } from '../../engine/ffa.ts';
 import { memeSettings } from '../../engine/memes.ts';
-import { DART_SOUND_KINDS, FINISH_TYPES } from '../../engine/types.ts';
+import { DEFAULT_DART_SOUNDS, FINISH_TYPES } from '../../engine/types.ts';
 import { useDispatch } from '../../hooks/TransportProvider.tsx';
 import type { TournamentState } from '../../engine/state.ts';
 import { useControl } from '../../hooks/ControlProvider.tsx';
@@ -94,8 +94,9 @@ function FfaExtras({ state }: { state: TournamentState }) {
       <Toggle label="Player pictures" checked={!!state.ffa?.config.photos} onChange={(value) => send({ type: 'FFA_SET_PHOTOS', value })} />
       <Toggle label="Checkout routes" checked={vis.checkoutRoutes?.length !== 0} onChange={(on) => send({ type: 'UPDATE_VISIBILITY', patch: { checkoutRoutes: on ? [...FINISH_TYPES] : [] } })} />
       <Toggle label="Memes" checked={memeSettings(state).enabled} onChange={(enabled) => send({ type: 'UPDATE_MEME_SETTINGS', patch: { enabled } })} />
-      <Toggle label="Dart sounds" checked={!!vis.dartSounds?.length} onChange={(on) => send({ type: 'UPDATE_VISIBILITY', patch: { dartSounds: on ? [...DART_SOUND_KINDS] : [] } })} />
+      <Toggle label="Dart sounds" checked={!!vis.dartSounds?.length} onChange={(on) => send({ type: 'UPDATE_VISIBILITY', patch: { dartSounds: on ? [...DEFAULT_DART_SOUNDS] : [] } })} />
       <Toggle label="Win song" checked={vis.winSong !== false} onChange={(winSong) => send({ type: 'UPDATE_VISIBILITY', patch: { winSong } })} />
+      <Toggle label="Game-on sound" checked={vis.gameOn !== false} onChange={(gameOn) => send({ type: 'UPDATE_VISIBILITY', patch: { gameOn } })} />
       <Toggle label="Leg-win sound" checked={vis.legSong !== false} onChange={(legSong) => send({ type: 'UPDATE_VISIBILITY', patch: { legSong } })} />
       <Toggle label="Score caller" checked={vis.scoreCaller === true} onChange={(scoreCaller) => send({ type: 'UPDATE_VISIBILITY', patch: { scoreCaller } })} />
       <Toggle label="Caller: next player" checked={vis.callNext !== false} disabled={vis.scoreCaller !== true} onChange={(callNext) => send({ type: 'UPDATE_VISIBILITY', patch: { callNext } })} />

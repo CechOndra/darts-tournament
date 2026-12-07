@@ -2,7 +2,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { ffaView } from '../engine/ffa.ts';
 import type { MatchView } from '../engine/match.ts';
 import type { TournamentState } from '../engine/state.ts';
-import { isAudioUnlocked, isMuted, onAudioChange, fadeOutWinSong, playLegSong, playWinSong, stopWinSong } from '../services/audio/sound.ts';
+import { isAudioUnlocked, isMuted, onAudioChange, fadeOutWinSong, playGameOn, playLegSong, playWinSong, stopWinSong } from '../services/audio/sound.ts';
 
 const subscribe = (cb: () => void) => onAudioChange(cb);
 
@@ -51,4 +51,19 @@ export function useLegSong(state: TournamentState | null, view: MatchView | null
     prev.current = legs;
     if (before !== null && legs > before && !over && on) void playLegSong();
   }, [known, legs, over, on]);
+}
+
+/** "Game on": a match going from the pre-match screen into play, or the first dart of a free-for-all game. */
+export function useGameOn(state: TournamentState | null): void {
+  const phase = state?.live?.phase ?? null;
+  const darts = state?.ffa?.darts.length ?? null;
+  const prev = useRef<{ phase: string | null; darts: number | null } | null>(null);
+  const on = state?.settings.visibility.gameOn !== false;
+  useEffect(() => {
+    const before = prev.current;
+    prev.current = { phase, darts };
+    if (!before || !on) return;
+    if (state?.ffa ? before.darts === 0 && darts === 1 : before.phase === 'PRE_MATCH' && phase === 'IN_PROGRESS') void playGameOn();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, darts]);
 }

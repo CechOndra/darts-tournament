@@ -244,6 +244,8 @@ export interface VisibilitySettings {
   winSong?: boolean;
   /** A short sound when a leg is won that does not decide the match or game. Missing = on. */
   legSong?: boolean;
+  /** "Game on" sound when a match or game starts. Missing = on. */
+  gameOn?: boolean;
   /** Caller names the next thrower after each visit (unless "you require" already does). Missing = on. */
   callNext?: boolean;
   /** Stage announces each visit ("One hundred and eighty!"). Missing = off. */
@@ -263,8 +265,10 @@ export interface VisibilitySettings {
 export type FutNameMode = 'FULL' | 'NICKNAME';
 
 /** Sounds that can play for a single dart. */
-export const DART_SOUND_KINDS = ['HOT', 'TREBLE', 'DOUBLE', 'BULL', 'MISS'] as const;
+export const DART_SOUND_KINDS = ['HOT', 'TREBLE', 'DOUBLE', 'BULL', 'MISS', 'HIGH'] as const;
 export type DartSoundKind = (typeof DART_SOUND_KINDS)[number];
+/** What "dart sounds on" switches on: the plain-hit sound for single 20, 19 and 18 is opt-in. */
+export const DEFAULT_DART_SOUNDS: DartSoundKind[] = DART_SOUND_KINDS.filter((k) => k !== 'HIGH');
 
 export const FINISH_TYPES = ['SINGLE', 'DOUBLE', 'TRIPLE'] as const;
 export type FinishType = (typeof FINISH_TYPES)[number];

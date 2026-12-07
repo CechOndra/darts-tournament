@@ -87,6 +87,8 @@ export interface FfaFilter {
   size: number;
   /** 0 = any starting score. */
   startingScore: number;
+  /** 0 = any number of legs to win. */
+  legsToWin?: number;
   mode: CheckoutMode | 'ANY';
   /** Only games this library player took part in ('' = all). */
   playerId: string;
@@ -102,6 +104,7 @@ export const filterFfa = (records: FfaRecord[], f: FfaFilter, now: number): FfaR
         (!f.days || now - r.at <= f.days * DAY_MS) &&
         (!f.size || r.players.length === f.size) &&
         (!f.startingScore || r.startingScore === f.startingScore) &&
+        (!f.legsToWin || r.legsToWin === f.legsToWin) &&
         (f.mode === 'ANY' || r.mode === f.mode) &&
         (!f.playerId || r.players.some((p) => p.id === f.playerId)),
     )

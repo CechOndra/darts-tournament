@@ -57,6 +57,7 @@ export async function unlockAudio(): Promise<void> {
   const c = audio();
   if (c && c.state !== 'running') await c.resume().catch(() => undefined);
   ensureWinSong();
+  warmAudio();
   listeners.forEach((l) => l());
 }
 
@@ -127,6 +128,21 @@ export function playWinSong(): void {
   winSong!.currentTime = 0;
   winSong!.volume = WIN_SONG_VOLUME;
   void winSong!.play().catch(() => undefined);
+}
+
+/** "Game on": plays when a match or game starts (audio/game-on.mp3; nothing if missing). */
+export async function playGameOn(): Promise<void> {
+  if (isMuted() || !isAudioUnlocked()) return;
+  const url = await legClip(`${import.meta.env.BASE_URL}audio/game-on.mp3`);
+  if (url) void new Audio(url).play().catch(() => undefined);
+}
+
+/** Download the shipped sounds once the page may play audio, so the first use is not delayed by the network. */
+export function warmAudio(): void {
+  const base = import.meta.env.BASE_URL;
+  for (const f of ['callouts/100.mp3', 'callouts/140.mp3', 'callouts/180.mp3', 'audio/game-on.mp3', 'audio/game-win.mp3', ...[1, 2, 3, 4].map(legFile), ...['hot', 'treble', 'double', 'bull', 'miss', 'high'].map((k) => `darts/${k}.mp3`)]) {
+    void fetch(`${base}${f}`).catch(() => undefined);
+  }
 }
 
 export function stopWinSong(): void {

@@ -59,7 +59,7 @@ function FfaHistory() {
         <SegmentedControl ariaLabel="Period" value={filter.days} options={[{ value: 0, label: 'All time' }, { value: 90, label: '3 months' }, { value: 30, label: '30 days' }]} onChange={(v) => set('days', v)} />
         <SegmentedControl ariaLabel="Game type" value={filter.type} options={[{ value: 'RANKED', label: 'Counted' }, { value: 'FUN', label: 'Fun' }, { value: 'ALL', label: 'Both' }]} onChange={(v) => set('type', v)} />
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Select aria-label="Player" value={filter.playerId} onChange={(e) => set('playerId', e.target.value)}>
           <option value="">Any player</option>
           {everyone.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -71,6 +71,10 @@ function FfaHistory() {
         <Select aria-label="Starting score" value={filter.startingScore} onChange={(e) => set('startingScore', Number(e.target.value))}>
           <option value={0}>Any starting score</option>
           {[301, 501, 701].map((n) => <option key={n} value={n}>{n}</option>)}
+        </Select>
+        <Select aria-label="Legs to win" value={filter.legsToWin ?? 0} onChange={(e) => set('legsToWin', Number(e.target.value))}>
+          <option value={0}>Any number of legs</option>
+          {[1, 2, 3, 4].map((n) => <option key={n} value={n}>First to {n}</option>)}
         </Select>
         <Select aria-label="Finish" value={filter.mode} onChange={(e) => set('mode', e.target.value as FfaFilter['mode'])}>
           <option value="ANY">Any finish</option>

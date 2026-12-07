@@ -231,42 +231,42 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
   const me = view.current;
   const photo = (i: number, size: number) => game.config.photos && (game.config.ids?.[i] || game.config.avatars?.[i]) ? <Avatar name={labels[i]!} src={game.config.avatars?.[i] ?? null} size={size} /> : null;
   const others = labels.map((_, i) => i).filter((i) => i !== me);
-  const mine = (view.legs[view.leg] ?? []).filter((v) => v.player === me && v.complete).slice(-6).reverse();
+  const mine = (view.legs[view.leg] ?? []).filter((v) => v.player === me && v.complete).slice(-8).reverse();
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${others.length}, minmax(0, 1fr))` }}>
         {others.map((i) => (
-          <div key={i} className="flex min-w-0 items-center gap-1.5 rounded-md bg-bg-elevated p-1.5">
-            {photo(i, 28)}
+          <div key={i} className="flex min-w-0 items-center gap-2 rounded-md bg-bg-elevated p-2">
+            {photo(i, 44)}
             <LegDots game={game} won={view.legsWon[i]!} vertical />
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="truncate font-display text-xs tracking-wide uppercase">{labels[i]}</p>
-              <p className="font-display text-2xl font-bold tabular-nums">{view.remaining[i]}</p>
-              <p className="truncate text-[0.65rem] text-text-muted">Avg {view.stats[i]!.average.toFixed(1)}{view.lastVisit[i] && <> · {view.lastVisit[i]!.bust ? 'BUST' : view.lastVisit[i]!.scored}</>}</p>
+              <p className="truncate font-display text-base tracking-wide uppercase">{labels[i]}</p>
+              <p className="font-display text-4xl font-bold tabular-nums">{view.remaining[i]}</p>
+              <p className="truncate text-sm text-text-muted">Avg {view.stats[i]!.average.toFixed(1)}{view.lastVisit[i] && <> · {view.lastVisit[i]!.bust ? 'BUST' : view.lastVisit[i]!.scored}</>}</p>
             </div>
           </div>
         ))}
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 lg:flex-row">
-        <div className="flex flex-col items-center gap-2 rounded-md bg-sky-300 p-3 text-center text-slate-900 lg:w-5/12">
-          <div className="flex items-center gap-3">
-            {photo(me, 56)}
+        <div className="flex min-h-0 flex-col items-center gap-3 rounded-md bg-sky-300 p-4 text-center text-slate-900 lg:w-5/12">
+          <div className="flex items-center gap-4">
+            {photo(me, 84)}
             <LegDots game={game} won={view.legsWon[me]!} vertical active />
-            <p className="truncate font-display text-2xl tracking-wide uppercase">{labels[me]}</p>
+            <p className="truncate font-display text-4xl tracking-wide uppercase">{labels[me]}</p>
           </div>
-          <p className="font-display text-[8rem] leading-none font-bold tabular-nums">{view.remaining[me]}</p>
-          <div className="flex gap-1">
+          <p className="font-display text-[clamp(7rem,15vw,13rem)] leading-none font-bold tabular-nums">{view.remaining[me]}</p>
+          <div className="flex gap-2">
             {[0, 1, 2].map((d) => (
-              <span key={d} className={`flex h-10 w-16 items-center justify-center rounded-md border font-mono text-lg font-bold ${view.visit[d] ? 'border-slate-900/60 bg-white/60' : 'border-dashed border-slate-900/40'}`}>
+              <span key={d} className={`flex h-14 w-20 items-center justify-center rounded-md border font-mono text-2xl font-bold ${view.visit[d] ? 'border-slate-900/60 bg-white/60' : 'border-dashed border-slate-900/40'}`}>
                 {view.visit[d] ? dartLabel(view.visit[d]!) : d + 1}
               </span>
             ))}
           </div>
-          <p className="text-sm">Avg {view.stats[me]!.average.toFixed(1)} · Leg {view.leg + 1}</p>
+          <p className="text-xl font-semibold">Avg {view.stats[me]!.average.toFixed(1)} · Leg {view.leg + 1}</p>
           {mine.length > 0 && (
-            <ul className="w-full space-y-0.5 text-sm">
+            <ul className="min-h-0 w-full flex-1 space-y-1 overflow-y-auto text-xl">
               {mine.map((v) => (
-                <li key={v.visitIndex} className="flex justify-between gap-2 border-t border-slate-900/20 pt-0.5">
+                <li key={v.visitIndex} className="flex justify-between gap-2 rounded-md bg-white/40 px-3 py-1.5">
                   <span className="truncate font-mono">{v.darts.map((d) => dartLabel(d)).join(' ')}</span>
                   <span className="font-bold">{v.bust ? 'BUST' : v.scored}</span>
                 </li>

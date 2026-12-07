@@ -67,5 +67,19 @@ export async function playMemeAudio(file: string, caption: string, speech: boole
   }
 }
 
+/** Fetches every shipped meme image and sound once, so the first meme of a game does not wait for the network. */
+export async function warmMemes(files: string[]): Promise<void> {
+  for (const file of files) {
+    for (let n = 1; n <= MAX_VARIANTS; n++) {
+      const name = n === 1 ? file : `${file}-${n}`;
+      const img = await memeImage(name);
+      if (img) new Image().src = img;
+      const snd = await memeSound(name);
+      if (snd) void fetch(snd).catch(() => undefined);
+      if (n > 1 && !img && !snd) break;
+    }
+  }
+}
+
 export const MEME_TEST_EVENT = 'MEME_TEST';
 

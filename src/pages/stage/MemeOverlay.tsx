@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { calloutKey } from '../../engine/caller.ts';
-import { hasCallout } from '../../services/audio/caller.ts';
+import { hasCallout, playCalloutClip } from '../../services/audio/caller.ts';
 import { ffaView } from '../../engine/ffa.ts';
 import type { MatchView } from '../../engine/match.ts';
-import { detectMeme, MEME_BY_ID, memeSettings, type MemeId } from '../../engine/memes.ts';
+import { detectMeme, MEME_BY_ID, MEMES, memeSettings, type MemeId } from '../../engine/memes.ts';
 import type { TournamentState } from '../../engine/state.ts';
 import { useTransportContext } from '../../hooks/TransportProvider.tsx';
-import { MEME_TEST_EVENT, memeImage, pickVariant, playMemeAudio } from '../../services/memeAssets.ts';
+import { MEME_TEST_EVENT, memeImage, pickVariant, playMemeAudio, warmMemes } from '../../services/memeAssets.ts';
 
 /** Shows the meme for the visit that just finished (bottom-right, score stays readable). */
 export function MemeOverlay({ state, view }: { state: TournamentState; view: MatchView | null }) {
@@ -14,6 +14,7 @@ export function MemeOverlay({ state, view }: { state: TournamentState; view: Mat
   const settings = memeSettings(state);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  useEffect(() => void warmMemes(MEMES.map((m) => m.file)), []);
   const [shown, setShown] = useState<{ id: MemeId; url: string | null; key: number } | null>(null);
 
   const show = (id: MemeId, quiet = false) => {
@@ -42,6 +43,8 @@ export function MemeOverlay({ state, view }: { state: TournamentState; view: Mat
       // A referee clip for this score (when the caller is on) speaks for itself: the meme's own sound would talk over it.
       const key = calloutKey(done.visit, state.ffa ? ffaView(state.ffa).winner !== null : !!view?.winner);
       void (state.settings.visibility.scoreCaller === true ? hasCallout(key) : Promise.resolve(false)).then((quiet) => show(id, quiet));
+      // The 180 meme has no sound of its own: it uses the 180 callout (the caller plays it when it is on, so never twice).
+      if (id === 'MAXIMUM' && state.settings.visibility.scoreCaller !== true) void playCalloutClip('180');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);

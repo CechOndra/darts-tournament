@@ -51,6 +51,11 @@ export function MatchHistory() {
     localStorage.setItem(EXCLUDED_KEY, JSON.stringify(excluded));
     setFilter({ ...filter, excluded });
   };
+  const setCounted = (all: boolean) => {
+    const excluded = all ? [] : tournaments.map(([id]) => id);
+    localStorage.setItem(EXCLUDED_KEY, JSON.stringify(excluded));
+    setFilter({ ...filter, excluded });
+  };
   const shown = filterRecords(records, filter, Date.now());
   const totals = playerTotals(shown);
   const known = (id: string) => (totals.some((t) => t.id === id) ? id : '');
@@ -67,6 +72,7 @@ export function MatchHistory() {
         <SegmentedControl ariaLabel="Match type" value={filter.type} options={[{ value: 'RANKED', label: 'Ranked' }, { value: 'FUN', label: 'Fun' }, { value: 'ALL', label: 'Both' }]} onChange={(type) => setFilter({ ...filter, type })} />
         <SegmentedControl ariaLabel="Game" value={filter.power ? 'POWER' : 'NORMAL'} options={[{ value: 'NORMAL', label: 'Normal' }, { value: 'POWER', label: 'Power cards' }]} onChange={(v) => setFilter({ ...filter, power: v === 'POWER' })} />
         <SegmentedControl ariaLabel="Start score" value={filter.startingScore ?? 0} options={[{ value: 0, label: 'Any score' }, { value: 301, label: '301' }, { value: 501, label: '501' }]} onChange={(startingScore) => setFilter({ ...filter, startingScore })} />
+        <SegmentedControl ariaLabel="Match length" value={filter.legsToWin ?? 0} options={[{ value: 0, label: 'Any length' }, { value: 1, label: 'BO1' }, { value: 2, label: 'BO3' }, { value: 3, label: 'BO5' }, { value: 4, label: 'BO7' }]} onChange={(legsToWin) => setFilter({ ...filter, legsToWin })} />
         <SegmentedControl ariaLabel="Source" value={filter.source ?? 'ALL'} options={[{ value: 'ALL', label: 'Everything' }, { value: 'MATCHES', label: 'Matches' }, { value: 'TOURNAMENTS', label: 'Tournaments' }]} onChange={(source) => setFilter({ ...filter, source })} />
       </div>
 
@@ -74,6 +80,8 @@ export function MatchHistory() {
         <fieldset className="surface flex flex-wrap gap-x-5 gap-y-2 p-3 text-sm">
           <legend className="sr-only">Tournaments counted</legend>
           <span className="text-text-muted">Tournaments counted:</span>
+          <button type="button" className="font-semibold underline" onClick={() => setCounted(true)}>All</button>
+          <button type="button" className="font-semibold underline" onClick={() => setCounted(false)}>None</button>
           {tournaments.map(([id, name]) => (
             <label key={id} className="flex cursor-pointer items-center gap-2">
               <input type="checkbox" checked={!filter.excluded?.includes(id)} onChange={(e) => toggleTournament(id, e.target.checked)} />
