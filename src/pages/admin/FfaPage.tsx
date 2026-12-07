@@ -43,6 +43,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
   const [caller, setCaller] = useState(true);
   const [winSong, setWinSong] = useState(true);
   const [legSong, setLegSong] = useState(true);
+  const [gameOn, setGameOn] = useState(true);
   const [callNext, setCallNext] = useState(true);
 
   useEffect(() => {
@@ -74,7 +75,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
         meta: { id, name: names.join(', '), createdAt: Date.now(), kind: 'FFA' as const, ranked },
         settings: {
           ...base.settings,
-          visibility: { ...base.settings.visibility, checkoutRoutes: routes ? [...FINISH_TYPES] : [], dartSounds: sounds ? [...DEFAULT_DART_SOUNDS] : [], scoreCaller: caller, winSong, legSong, callNext },
+          visibility: { ...base.settings.visibility, checkoutRoutes: routes ? [...FINISH_TYPES] : [], dartSounds: sounds ? [...DEFAULT_DART_SOUNDS] : [], scoreCaller: caller, winSong, legSong, gameOn, callNext },
           memes: { ...base.settings.memes, enabled: memes },
         },
         ffa: game,
@@ -127,6 +128,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
         <Toggle label="Memes" description="The stage meme pop-ups (180, bust, and so on). Which ones are on follows your normal meme settings." checked={memes} onChange={setMemes} />
         <Toggle label="Dart sounds" description="A sound for treble, double, bull and miss darts." checked={sounds} onChange={setSounds} />
         <Toggle label="Win song" description="Plays when someone wins." checked={winSong} onChange={setWinSong} />
+        <Toggle label="Game-on sound" description="Plays when the first dart is thrown." checked={gameOn} onChange={setGameOn} />
         <Toggle label="Leg-win sound" description="A short sound when a leg is won but the game goes on." checked={legSong} onChange={setLegSong} />
         <Toggle label="Score caller" description="Announces each visit's score and the finish." checked={caller} onChange={setCaller} />
         <Toggle label="Caller: next player" description="Names who throws next after each visit." checked={callNext} disabled={!caller} onChange={setCallNext} />
