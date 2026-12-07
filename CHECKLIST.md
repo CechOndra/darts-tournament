@@ -101,6 +101,20 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 - [ ] 6.5 "Close card on stage" on the tablet closes the card on the real stage PC
 - [ ] 6.6 New memes on the stage (bust, 180, bed and breakfast, same score) animate smoothly, and the bust and ton-plus sounds are the right volume
 
+## 7. Free-for-all, sounds and stats (merged to main, not yet tried on real devices)
+
+- [ ] 7.1 Free-for-all with 4-8 library players: stage, scorer (Normal, Compact and Focus look) and a guest phone all stay in step; the wheel hides who is next until it stops
+- [ ] 7.2 Focus look on the real tablet: thrower's card, other players in one row, history of visits, finishing route under the keypad
+- [ ] 7.3 Win song, leg-win sounds (4 variants), game-on sound: audible on the stage and on a tablet with Sound on; each can be switched off in the extras
+- [ ] 7.4 Caller: "Name, your throw" after a visit, "Name, you require 40" instead on a finish; names are read by a Czech voice (Admin > Sounds shows which voice was found; Windows needs the Czech speech pack)
+- [ ] 7.5 Referee clips 100, 140, 180 play instead of the meme sound (no two sounds at once); 180 plays once with the caller on and off
+- [ ] 7.6 Memes: bed and breakfast only for single 1-5-20, three of a kind (spiders / baseball), same score with the three switches in Admin > Memes; new images and sounds look and sound right
+- [ ] 7.7 Dart sounds: the single 20/19/18 thud (off by default), the miss swoosh, no delay on the first dart
+- [ ] 7.8 Scorer rematch (one-off match): Rematch button asks for the Admin PIN, changes BO and 301/501, the tablet carries on unlocked, the old match stays in history
+- [ ] 7.9 Admin > Settings > Admin PIN: changing or turning off needs the admin username and password
+- [ ] 7.10 History: checkout %, best leg (1v1 and free-for-all), 301/501 and BO filters, tournaments All/None; free-for-all games show a tag, not "Free-for-all:" in the name
+- [ ] 7.11 Admin page of a free-for-all has no keypad (settings and a live board only)
+
 ## Done
 
 (ticked items move here with the date and your note)
