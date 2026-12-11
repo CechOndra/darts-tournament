@@ -278,6 +278,13 @@ function PreMatchPhase() {
   const { transport } = useTransportContext();
   const view = useMatchView(state);
   const { duty, next } = useDuty(state);
+  // A bull-off entered on the board starts the game by itself, after a moment to see who won (remote phones do this in RemoteDriver).
+  const boardBullOff = !isRemote(state) && !!view?.setup?.firstTeam && !!view.setup.bullOff && !holdsPreMatchCard(state, view);
+  useEffect(() => {
+    if (!boardBullOff) return;
+    const t = setTimeout(() => void dispatch({ type: 'BEGIN_PLAY' }, { persist: 'immediate' }), 3000);
+    return () => clearTimeout(t);
+  }, [boardBullOff, dispatch]);
   if (!view) return null;
   const ready = !!view.setup?.firstTeam;
   return (
@@ -516,7 +523,7 @@ function RemoteDriver({ state }: { state: TournamentState }) {
   };
   const startKey = phase === 'UP_NEXT' && match && allReady(state) && !teamsToChoose(state).length ? match.id : null;
   const tossKey = phase === 'PRE_MATCH' && setup && !setup.firstTeam && setup.decision === 'VIRTUAL_COIN_TOSS' ? `toss-${view!.match.id}` : null;
-  const preCards = !!view && view.teamIds && (['home', 'away'] as const).some((s) => handOf(state.cards, view.teamIds[s]).some((i) => CARD_BY_ID[i.cardTypeId].timing === 'PRE_MATCH'));
+  const preCards = !!view && holdsPreMatchCard(state, view);
   const beginKey = phase === 'PRE_MATCH' && setup?.firstTeam && !preCards ? `begin-${view!.match.id}` : null;
   useEffect(() => {
     if (!driver) return;
@@ -526,7 +533,7 @@ function RemoteDriver({ state }: { state: TournamentState }) {
   // Game on after the coin has landed on every phone (or straight away for a tapped choice).
   useEffect(() => {
     if (!driver || !beginKey) return;
-    const t = setTimeout(() => void dispatch({ type: 'BEGIN_PLAY' }, { persist: 'immediate' }), setup?.resolvedBy === 'COIN_TOSS' ? 5600 : 1500);
+    const t = setTimeout(() => void dispatch({ type: 'BEGIN_PLAY' }, { persist: 'immediate' }), setup?.resolvedBy === 'COIN_TOSS' ? 5600 : setup?.bullOff ? 3000 : 1500);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [driver, beginKey]);
@@ -550,3 +557,7 @@ function PhoneExtras({ state, view, legStart }: { state: TournamentState; view: 
     </div>
   );
 }
+
+/** Someone holds a card played before the first dart: the Begin button then stays manual. */
+const holdsPreMatchCard = (state: TournamentState, view: MatchView): boolean =>
+  (['home', 'away'] as const).some((s) => handOf(state.cards, view.teamIds[s]).some((i) => CARD_BY_ID[i.cardTypeId].timing === 'PRE_MATCH'));

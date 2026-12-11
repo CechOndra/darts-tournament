@@ -483,6 +483,10 @@ export interface LegSetup {
   order?: Partial<Record<Side, string[]>>;
   /** How the starting team was determined (shown on stage). */
   resolvedBy: 'AUTO' | 'COIN_TOSS' | 'BULL_UP' | 'SHOOTOUT' | 'MANUAL' | 'CARD' | null;
+  /** Bull-off entered on the drawn board: where each side's darts landed (kept after it is decided). */
+  bullOff?: Partial<Record<Side, import('./bullOff.ts').BullDart[]>>;
+  /** How many bull-offs ended level and were thrown again. */
+  bullOffTies?: number;
 }
 
 export type LegDecision = 'VIRTUAL_COIN_TOSS' | 'CLOSEST_TO_BULL_1P' | 'CLOSEST_TO_BULL_2P' | 'HIGH_SCORE_2DART_SHOOTOUT' | 'MANUAL_CHOICE';

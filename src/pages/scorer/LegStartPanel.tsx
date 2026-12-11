@@ -7,6 +7,8 @@ import type { TournamentState } from '../../engine/state.ts';
 import type { LegDecision, Side } from '../../engine/types.ts';
 import { useDispatch, useTransportContext } from '../../hooks/TransportProvider.tsx';
 import { runCoinToss } from '../../services/matchOps.ts';
+import { isBullDecision } from '../../engine/bullOff.ts';
+import { BullOffPanel, BullOffResult } from './BullOff.tsx';
 
 const DECISION_PROMPT: Record<LegDecision, { title: string; resolvedBy: 'BULL_UP' | 'SHOOTOUT' | 'MANUAL' | 'COIN_TOSS' }> = {
   VIRTUAL_COIN_TOSS: { title: 'Virtual coin toss', resolvedBy: 'COIN_TOSS' },
@@ -42,7 +44,13 @@ export function LegStartPanel({ state, view, compact = false }: { state: Tournam
       <div className="space-y-3 rounded-lg border border-accent-gold/50 bg-accent-gold/5 p-4">
         <p className="text-xs text-text-muted">{ruleText(state, view)}</p>
         <p className="font-display text-lg tracking-wide uppercase">{prompt.title}</p>
-        {setup.decision === 'VIRTUAL_COIN_TOSS' ? (
+        {isBullDecision(setup.decision) ? (
+          <BullOffPanel
+            state={state}
+            view={view}
+            onManual={(s) => void dispatch({ type: 'SET_LEG_START', legIndex, firstTeam: s, resolvedBy: 'BULL_UP' }, { persist: 'immediate' })}
+          />
+        ) : setup.decision === 'VIRTUAL_COIN_TOSS' ? (
           <Button size="lg" variant="gold" icon={Coins} className="w-full" onClick={() => void runCoinToss(transport, legIndex)}>
             Flip Coin
           </Button>
@@ -116,6 +124,7 @@ export function LegStartPanel({ state, view, compact = false }: { state: Tournam
           );
         })}
       </div>
+      {!compact && <BullOffResult state={state} view={view} />}
       {overridden && (
         <Notice tone="warning">
           <span className="flex items-start gap-2">
