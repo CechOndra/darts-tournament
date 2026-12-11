@@ -55,6 +55,8 @@ export interface PresenceMeta {
   /** Scorer PIN version the client unlocked with (kickout on mismatch). */
   pinVersion: number | null;
   label?: string;
+  /** Remote play: the side this scorer phone claimed (null = none yet). */
+  seat?: string | null;
   joinedAt: number;
 }
 
