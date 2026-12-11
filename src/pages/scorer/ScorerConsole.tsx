@@ -22,6 +22,7 @@ import { CARD_BY_ID } from '../../engine/cardCatalog.ts';
 import { startableTeams } from '../../engine/matchReducer.ts';
 import { isOneOff, isRemote } from '../../engine/oneOff.ts';
 import { UndoResponder, useUndoAsk } from './RemoteUndo.tsx';
+import { PhoneBar, PhoneScoreboard, useIsPhone } from './PhoneScorer.tsx';
 import { ALL, allReady, ReadyPanel, remoteSides, SeatBadge, useMayScore, useSeat } from './RemoteSeat.tsx';
 import { teamsToChoose } from '../../engine/hands.ts';
 import { HandChooser } from './HandChooser.tsx';
@@ -51,7 +52,9 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
   const scorers = countActiveScorers(peers);
   const phase = state.live?.phase ?? 'UP_NEXT';
   const tournamentDefault = state.settings.table.defaultKeypad;
-  const keypad = useKeypadPrefs(tournamentDefault, state.settings.table.defaultBullLabels);
+  const phone = useIsPhone();
+  // Phones default to Double/Triple + 1-20 with 25 / 50 bulls; a layout picked on the phone still wins.
+  const keypad = useKeypadPrefs(phone ? 'MODIFIER' : tournamentDefault, phone ? 'numbers' : state.settings.table.defaultBullLabels);
   const [practice, setPractice] = useState(false);
   const [keypadOpen, setKeypadOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -74,13 +77,10 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
           Warning: multiple scorer devices connected. Rotate PIN in admin
         </div>
       )}
-      <RouteHeader
-        icon={Crosshair}
-        title="Table Scorer"
-        subtitle={`${state.meta?.name ?? ''} · ${phase.replace('_', ' ')}`}
-        actions={
+      {(() => {
+        const actions = (
           <>
-            <SeatBadge />
+            {!phone && <SeatBadge />}
             <CloseStageCard state={state} />
             <DeviceSound />
             <PingIndicator />
@@ -112,9 +112,20 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
               <span className="hidden xl:inline">Lock</span>
             </Button>
           </>
+        );
+        return phone ? (
+          <PhoneBar title={state.meta?.name ?? 'Scorer'} extra={<><SeatBadge /><PingIndicator /></>}>{actions}</PhoneBar>
+        ) : (
+          <RouteHeader icon={Crosshair} title="Table Scorer" subtitle={`${state.meta?.name ?? ''} · ${phase.replace('_', ' ')}`} actions={actions} />
+        );
+      })()}
+      <main
+        className={
+          phone && phase === 'IN_PROGRESS' && !inPractice
+            ? 'flex min-h-0 flex-1 flex-col overflow-hidden p-2'
+            : 'flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 md:grid md:grid-cols-2 md:overflow-hidden'
         }
-      />
-      <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 md:grid md:grid-cols-2 md:overflow-hidden">
+      >
         {inPractice ? (
           <PracticePanel state={state} keypad={keypad} onExit={() => setPractice(false)} />
         ) : (
@@ -131,7 +142,7 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
                 <UpNextPhase onPractice={() => setPractice(true)} />
               ))}
             {phase === 'PRE_MATCH' && <PreMatchPhase />}
-            {phase === 'IN_PROGRESS' && <InProgressPhase keypad={keypad} />}
+            {phase === 'IN_PROGRESS' && <InProgressPhase keypad={keypad} phone={phone} />}
             {phase === 'POST_MATCH' && <PostMatchPhase />}
           </>
         )}
@@ -295,7 +306,7 @@ function PreMatchPhase() {
   );
 }
 
-function InProgressPhase({ keypad }: { keypad: KeypadControl }) {
+function InProgressPhase({ keypad, phone }: { keypad: KeypadControl; phone: boolean }) {
   const state = useTournamentState()!;
   const { transport } = useTransportContext();
   const view = useMatchView(state);
@@ -341,6 +352,57 @@ function InProgressPhase({ keypad }: { keypad: KeypadControl }) {
     }
   };
 
+  const notes = (
+    <>
+      {turn && !myTurn && view.live.awaitingNextLeg == null && (
+        <p role="status" className="rounded-md bg-accent-info/15 px-3 py-2 text-center font-semibold">Waiting for {teamName(state, turn.teamId)} to throw</p>
+      )}
+      {undoAsk.pending && <p role="status" className="rounded-md bg-accent-warning/15 px-3 py-2 text-center text-sm font-semibold">Asked {teamName(state, lastTeam!)} to allow the undo…</p>}
+      {undoAsk.declined && <p role="status" className="rounded-md bg-accent-danger/15 px-3 py-2 text-center text-sm font-semibold">The undo was declined</p>}
+      {isRemote(state) && lastTeam && <UndoResponder ownerLabel={teamName(state, lastTeam)} undoUntil={undoUntil} />}
+    </>
+  );
+  const pad =
+    view.live.awaitingNextLeg != null && !view.winner ? (
+      <LegDone state={state} view={view} canUndo={canUndo} onUndo={() => void undoDart(transport)} />
+    ) : (
+      <DartKeypad
+        layout={keypad.layout}
+        stickyModifier={keypad.prefs.stickyModifier}
+        bullLabels={keypad.bullLabels}
+        onDart={onDart}
+        onUndo={() => (canUndo ? void undoDart(transport) : mySide && lastTeam && undoAsk.ask(mySide, teamName(state, mySide), lastTeam))}
+        disabled={!turn || !myTurn}
+        canUndo={canUndo || (canAsk && !undoAsk.pending)}
+        isDimmed={isDimmed}
+        undoLabel={canUndo ? undoLabel : canAsk ? 'Ask to undo' : undoLabel}
+      />
+    );
+
+  if (phone) {
+    const legStart = view.dartsThrownInLeg === 0;
+    // A first-throw decision (coin, bull-up) must be made before anyone can score.
+    const deciding = legStart && !!view.setup && !view.setup.firstTeam;
+    return (
+      <div className="flex min-h-0 flex-1 flex-col gap-2">
+        <PhoneScoreboard state={state} view={view} />
+        {turn && (
+          <div className="flex shrink-0 items-center justify-between gap-2">
+            <p className="min-w-0 truncate text-xs text-text-muted">
+              <span className="font-semibold text-text-primary">{thrower?.name}</span> · Leg {view.currentLegIndex + 1}
+            </p>
+            <VisitSlots view={view} size="md" style={state.settings.theme?.dartSlots} total={state.settings.visibility.visitTotal} />
+          </div>
+        )}
+        {!legStart && <CheckoutRoutes state={state} view={view} limit={1} />}
+        <ActiveEffects state={state} view={view} />
+        <PhoneExtras state={state} view={view} legStart={legStart && !deciding} />
+        {notes}
+        <div className="min-h-0 flex-1">{deciding ? <LegStartPanel state={state} view={view} compact /> : pad}</div>
+      </div>
+    );
+  }
+
   return (
     <>
       <Panel>
@@ -362,27 +424,8 @@ function InProgressPhase({ keypad }: { keypad: KeypadControl }) {
         )}
       </Panel>
       <Panel className="p-3">
-        {turn && !myTurn && view.live.awaitingNextLeg == null && (
-          <p role="status" className="rounded-md bg-accent-info/15 px-3 py-2 text-center font-semibold">Waiting for {teamName(state, turn.teamId)} to throw</p>
-        )}
-        {undoAsk.pending && <p role="status" className="rounded-md bg-accent-warning/15 px-3 py-2 text-center text-sm font-semibold">Asked {teamName(state, lastTeam!)} to allow the undo…</p>}
-        {undoAsk.declined && <p role="status" className="rounded-md bg-accent-danger/15 px-3 py-2 text-center text-sm font-semibold">The undo was declined</p>}
-        {isRemote(state) && lastTeam && <UndoResponder ownerLabel={teamName(state, lastTeam)} undoUntil={undoUntil} />}
-        {view.live.awaitingNextLeg != null && !view.winner ? (
-          <LegDone state={state} view={view} canUndo={canUndo} onUndo={() => void undoDart(transport)} />
-        ) : (
-        <DartKeypad
-          layout={keypad.layout}
-          stickyModifier={keypad.prefs.stickyModifier}
-          bullLabels={keypad.bullLabels}
-          onDart={onDart}
-          onUndo={() => (canUndo ? void undoDart(transport) : mySide && lastTeam && undoAsk.ask(mySide, teamName(state, mySide), lastTeam))}
-          disabled={!turn || !myTurn}
-          canUndo={canUndo || (canAsk && !undoAsk.pending)}
-          isDimmed={isDimmed}
-          undoLabel={canUndo ? undoLabel : canAsk ? 'Ask to undo' : undoLabel}
-        />
-        )}
+        {notes}
+        {pad}
       </Panel>
     </>
   );
@@ -487,4 +530,22 @@ function RemoteDriver({ state }: { state: TournamentState }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [driver, beginKey]);
   return null;
+}
+
+/** Phone: power cards and the leg's starting order open in a sheet instead of taking screen space. */
+function PhoneExtras({ state, view, legStart }: { state: TournamentState; view: MatchView; legStart: boolean }) {
+  const [open, setOpen] = useState<'cards' | 'order' | null>(null);
+  const cards = (['home', 'away'] as const).reduce((n, s) => n + handOf(state.cards, view.teamIds[s]).length, 0);
+  if (!cards && !legStart) return null;
+  return (
+    <div className="flex shrink-0 gap-2">
+      {cards > 0 && <Button size="sm" onClick={() => setOpen('cards')}>Power cards ({cards})</Button>}
+      {legStart && <Button size="sm" onClick={() => setOpen('order')}>Starting order</Button>}
+      {open && (
+        <Modal title={open === 'cards' ? 'Power cards' : 'Starting order'} onClose={() => setOpen(null)}>
+          {open === 'cards' ? <CardHands state={state} view={view} /> : <LegStartPanel state={state} view={view} />}
+        </Modal>
+      )}
+    </div>
+  );
 }

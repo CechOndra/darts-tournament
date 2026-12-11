@@ -87,7 +87,7 @@ function SpecialRow({ disabled, onDart, onUndo, canUndo, after, isDimmed, undoLa
         MISS 0
       </button>
       <button type="button" disabled={!canUndo} onClick={onUndo} className={`${KEY} col-span-3 gap-2 border-border-strong bg-text-muted/20 font-sans text-sm text-text-primary`}>
-        <Undo2 size={18} aria-hidden /> <span className="truncate">{undoLabel ?? 'Undo Last Dart'}</span>
+        <Undo2 size={18} aria-hidden /> <span className="truncate">{undoLabel ?? (<><span className="md:hidden">Undo</span><span className="hidden md:inline">Undo Last Dart</span></>)}</span>
       </button>
     </div>
   );

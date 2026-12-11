@@ -1,3 +1,4 @@
+import { useIsPhone } from '../../pages/scorer/PhoneScorer.tsx';
 import { Trophy } from 'lucide-react';
 import { checkoutLines } from '../../engine/checkout.ts';
 import { DEFAULT_RULES } from '../../engine/defaults.ts';
@@ -115,7 +116,8 @@ export type FfaLook = 'normal' | 'compact' | 'focus';
 /** `waiting`: remote play, not this phone's turn (the keypad is locked and says who is up). `canUndo` overrides the default. */
 export function FfaPlay({ game, routes, look = 'normal', onSpin, onSkip, onDart, onUndo, resultActions, waiting, canUndo, undoLabel, notice }: { game: FfaGame; routes?: readonly FinishType[]; look?: FfaLook; onSpin?: () => void; onSkip?: () => void; onDart: (segment: number, multiplier: Multiplier) => void; onUndo: () => void; resultActions: ReactNode; waiting?: string; canUndo?: boolean; undoLabel?: string; notice?: ReactNode }) {
   const compact = look !== 'normal';
-  const keypad = useKeypadPrefs(compact ? 'STACKED_ROWS' : 'MODIFIER');
+  const phone = useIsPhone();
+  const keypad = useKeypadPrefs(compact && !phone ? 'STACKED_ROWS' : 'MODIFIER', phone ? 'numbers' : undefined);
   const turning = useRecent(game.config.spin?.at, wheelSeconds(game.config) * 1000 + 2500);
   const view = ffaView(game);
   const keys = <DartKeypad layout={keypad.layout} stickyModifier={keypad.prefs.stickyModifier} bullLabels={keypad.bullLabels} onDart={onDart} onUndo={onUndo} disabled={!!waiting} canUndo={canUndo ?? game.darts.length > 0} undoLabel={undoLabel} />;

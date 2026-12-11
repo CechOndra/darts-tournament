@@ -23,7 +23,8 @@ export function Route({ labels, title, tone, xl }: { labels: string[]; title: st
 }
 
 /** Live checkout suggestions for the current thrower (score <= 180), one line per kind of finish. */
-export function CheckoutRoutes({ state, view, size = 'md' }: { state: TournamentState; view: MatchView; size?: 'md' | 'xl' }) {
+/** `limit`: show only the first few lines (the phone scorer has room for one). */
+export function CheckoutRoutes({ state, view, size = 'md', limit }: { state: TournamentState; view: MatchView; size?: 'md' | 'xl'; limit?: number }) {
   const turn = view.turn;
   const rules = rulesFor(state, view.match);
   const shown = state.settings.visibility.checkoutRoutes;
@@ -41,7 +42,7 @@ export function CheckoutRoutes({ state, view, size = 'md' }: { state: Tournament
   if (!lines.length) return note(shown && shown.length < 3 ? 'None of the shown finishes is possible this visit.' : 'No checkout this visit. Set up a finish.');
   return (
     <div className="flex flex-col gap-2">
-      {lines.map((l) => (
+      {lines.slice(0, limit).map((l) => (
         <Route key={l.type} labels={l.route.labels} title={l.bonus ? `${TITLE[l.type]} +${l.bonus} PT` : TITLE[l.type]} tone={l.bonus ? 'gold' : 'white'} xl={xl} />
       ))}
     </div>
