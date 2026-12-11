@@ -21,6 +21,7 @@ import { restrictedPoints } from '../../engine/cardEffects.ts';
 import { CARD_BY_ID } from '../../engine/cardCatalog.ts';
 import { startableTeams } from '../../engine/matchReducer.ts';
 import { isOneOff, isRemote } from '../../engine/oneOff.ts';
+import { UndoResponder, useUndoAsk } from './RemoteUndo.tsx';
 import { ALL, allReady, ReadyPanel, remoteSides, SeatBadge, useMayScore, useSeat } from './RemoteSeat.tsx';
 import { teamsToChoose } from '../../engine/hands.ts';
 import { HandChooser } from './HandChooser.tsx';
@@ -300,12 +301,28 @@ function InProgressPhase({ keypad }: { keypad: KeypadControl }) {
   const view = useMatchView(state);
   const [busy, setBusy] = useState(false);
   const mayScore = useMayScore();
+  const seat = useSeat();
+  const undoAsk = useUndoAsk();
   if (!view) return null;
   const turn = view.turn;
   const matchThrows = state.throws.filter((t) => t.matchId === view.match.id).length;
   const myTurn = mayScore(turn?.teamId);
   // Remote play: undo only takes back your own side's darts.
-  const canUndo = (matchThrows > 0 || view.plays.length > 0) && mayScore(lastThrowTeam(state, view.match.id) ?? turn?.teamId);
+  const lastTeam = lastThrowTeam(state, view.match.id);
+  const canUndo = (matchThrows > 0 || view.plays.length > 0) && mayScore(lastTeam ?? turn?.teamId);
+  // Someone threw after you: ask their phone instead (it does the undo, so only one phone writes).
+  const mySide = isRemote(state) && seat && seat !== ALL ? seat : null;
+  const canAsk = !canUndo && !!mySide && !!lastTeam && state.throws.some((t) => t.matchId === view.match.id && t.teamId === mySide);
+  const undoUntil = async (side: string) => {
+    for (let i = 0; i < 40; i++) {
+      const s = transport.getSnapshot()?.state;
+      const last = s?.live ? s.throws.findLast((t) => t.matchId === s.live!.matchId) : undefined;
+      if (!last) return;
+      await undoDart(transport);
+      const gone = !transport.getSnapshot()?.state.throws.some((t) => t.id === last.id);
+      if (gone && last.teamId === side) return;
+    }
+  };
   // Undo is strictly last-in-first-out: say when the next undo takes back a card.
   const lastPlay = view.plays[view.plays.length - 1];
   const undoLabel = lastPlay && lastPlay.afterThrowCount >= matchThrows ? `Undo Card: ${CARD_BY_ID[lastPlay.cardTypeId].name}` : undefined;
@@ -348,6 +365,9 @@ function InProgressPhase({ keypad }: { keypad: KeypadControl }) {
         {turn && !myTurn && view.live.awaitingNextLeg == null && (
           <p role="status" className="rounded-md bg-accent-info/15 px-3 py-2 text-center font-semibold">Waiting for {teamName(state, turn.teamId)} to throw</p>
         )}
+        {undoAsk.pending && <p role="status" className="rounded-md bg-accent-warning/15 px-3 py-2 text-center text-sm font-semibold">Asked {teamName(state, lastTeam!)} to allow the undo…</p>}
+        {undoAsk.declined && <p role="status" className="rounded-md bg-accent-danger/15 px-3 py-2 text-center text-sm font-semibold">The undo was declined</p>}
+        {isRemote(state) && lastTeam && <UndoResponder ownerLabel={teamName(state, lastTeam)} undoUntil={undoUntil} />}
         {view.live.awaitingNextLeg != null && !view.winner ? (
           <LegDone state={state} view={view} canUndo={canUndo} onUndo={() => void undoDart(transport)} />
         ) : (
@@ -356,11 +376,11 @@ function InProgressPhase({ keypad }: { keypad: KeypadControl }) {
           stickyModifier={keypad.prefs.stickyModifier}
           bullLabels={keypad.bullLabels}
           onDart={onDart}
-          onUndo={() => void undoDart(transport)}
+          onUndo={() => (canUndo ? void undoDart(transport) : mySide && lastTeam && undoAsk.ask(mySide, teamName(state, mySide), lastTeam))}
           disabled={!turn || !myTurn}
-          canUndo={canUndo}
+          canUndo={canUndo || (canAsk && !undoAsk.pending)}
           isDimmed={isDimmed}
-          undoLabel={undoLabel}
+          undoLabel={canUndo ? undoLabel : canAsk ? 'Ask to undo' : undoLabel}
         />
         )}
       </Panel>

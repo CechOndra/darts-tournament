@@ -184,3 +184,15 @@ describe('resolveTransportEnv', () => {
     expect(local.localServerUrl).toBe('http://192.168.1.5:3000');
   });
 });
+
+describe('headDiverges', () => {
+  const local = { version: 5, updatedAt: 100, originClientId: 'a' };
+  it('re-reads a newer head or a same-version fork, never an older head or our own write', async () => {
+    const { headDiverges } = await import('./protocol.ts');
+    expect(headDiverges({ ...local, version: 6 }, local)).toBe(true);
+    expect(headDiverges({ ...local, originClientId: 'b' }, local)).toBe(true);
+    expect(headDiverges({ ...local, updatedAt: 99 }, local)).toBe(true);
+    expect(headDiverges({ ...local, version: 4, originClientId: 'b' }, local)).toBe(false);
+    expect(headDiverges(local, local)).toBe(false);
+  });
+});
