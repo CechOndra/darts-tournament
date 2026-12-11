@@ -1,10 +1,10 @@
-import { Check, Hourglass, Smartphone, Users } from 'lucide-react';
+import { AlertTriangle, Check, Hourglass, Smartphone, Users } from 'lucide-react';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { AdminPinGate } from '../../components/AdminPinGate.tsx';
-import { Button } from '../../components/ui.tsx';
+import { Button, Modal } from '../../components/ui.tsx';
 import { ffaLabels } from '../../engine/ffa.ts';
 import { isRemote } from '../../engine/oneOff.ts';
-import { useDispatch, useTournamentState } from '../../hooks/TransportProvider.tsx';
+import { useDispatch, useTournamentState, useTransportContext } from '../../hooks/TransportProvider.tsx';
 import type { TournamentState } from '../../engine/state.ts';
 
 /** Who this phone scores for: a team id (one-off), a player name (free-for-all) or ALL. */
@@ -107,6 +107,11 @@ export function useMayScore(): (side: string | undefined) => boolean {
 /** Remote matches: asks "who are you?" once per phone, then lets the scorer render. */
 export function RemoteSeatGate({ state, children }: { state: TournamentState; children: ReactNode }) {
   const [seat, setSeat] = useState<string | null>(() => readSeat(state));
+  const { transport, status } = useTransportContext();
+  // Tell the other phones which side this one took, so the picker can warn about a double claim.
+  useEffect(() => {
+    if (status === 'connected') void transport.updatePresence({ seat: isRemote(state) ? seat : null });
+  }, [transport, status, seat, state]);
   if (!isRemote(state)) return <>{children}</>;
   const pick = (s: string | null) => {
     writeSeat(state, s);
@@ -120,17 +125,23 @@ export function RemoteSeatGate({ state, children }: { state: TournamentState; ch
 export function SeatBadge() {
   const { seat, choose } = useContext(SeatContext);
   const state = useTournamentState();
+  const { transport, peers } = useTransportContext();
   if (!state || !isRemote(state) || seat === null) return null;
   const label = seat === ALL ? 'Everyone' : (remoteSides(state).find((s) => s.key === seat)?.label ?? seat);
+  const twice = seat !== ALL && peers.some((p) => p.clientId !== transport.clientId && p.role === 'scorer' && p.seat === seat);
   return (
-    <Button size="sm" icon={Smartphone} onClick={choose} title="Change who this phone scores for">
-      <span className="max-w-32 truncate">{label}</span>
+    <Button size="sm" icon={twice ? AlertTriangle : Smartphone} onClick={choose} title={twice ? `Another phone is also ${label}: tap to change` : 'Change who this phone scores for'} className={twice ? 'animate-pulse border-accent-warning text-accent-warning' : ''}>
+      <span className="max-w-32 truncate">{twice ? `${label} (2 phones)` : label}</span>
     </Button>
   );
 }
 
 function SeatPicker({ state, onPick }: { state: TournamentState; onPick: (seat: string) => void }) {
   const [askAll, setAskAll] = useState(false);
+  const [confirm, setConfirm] = useState<Side | null>(null);
+  const { transport, peers } = useTransportContext();
+  const taken = new Set(peers.filter((p) => p.clientId !== transport.clientId && p.role === 'scorer' && p.seat).map((p) => p.seat!));
+  const choose = (s: Side) => (taken.has(s.key) || taken.has(ALL) ? setConfirm(s) : onPick(s.key));
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-bg-primary p-4 text-center">
       <Users size={40} className="text-accent-gold" aria-hidden />
@@ -138,14 +149,22 @@ function SeatPicker({ state, onPick }: { state: TournamentState; onPick: (seat: 
       <p className="max-w-md text-text-muted">Remote play: this phone enters the darts of the side you pick. The others score on their own phones.</p>
       <div className="grid w-full max-w-md gap-3">
         {remoteSides(state).map((s) => (
-          <Button key={s.key} size="lg" variant="primary" className="min-h-16 text-xl" onClick={() => onPick(s.key)}>
-            I am {s.label}
+          <Button key={s.key} size="lg" variant={taken.has(s.key) ? 'secondary' : 'primary'} className="min-h-16 text-xl" onClick={() => choose(s)}>
+            <span className="flex flex-col">
+              I am {s.label}
+              {taken.has(s.key) && <span className="text-xs font-normal text-accent-warning">Already on another phone</span>}
+            </span>
           </Button>
         ))}
         <Button size="lg" onClick={() => setAskAll(true)}>
           Score for everyone (admin)
         </Button>
       </div>
+      {confirm && (
+        <Modal title={`${confirm.label} is already taken`} onClose={() => setConfirm(null)} footer={<><Button onClick={() => setConfirm(null)}>Pick again</Button><Button variant="danger" onClick={() => onPick(confirm.key)}>Use this phone too</Button></>}>
+          <p>{taken.has(confirm.key) ? `Another phone is already scoring for ${confirm.label}.` : 'Another phone is scoring for everyone.'} Two phones on one side can both enter darts. Are you sure this is you?</p>
+        </Modal>
+      )}
       {askAll && (
         <AdminPinGate title="Score for everyone" confirmLabel="Score for everyone" onClose={() => setAskAll(false)} onConfirm={async () => onPick(ALL)}>
           This phone can then enter every player's darts, for example when someone's phone died.
