@@ -7,6 +7,7 @@ import { Button } from '../../components/ui.tsx';
 import { ffaLabels, ffaView, shuffled, wheelRemaining, wheelSeconds } from '../../engine/ffa.ts';
 import { ALL, allReady, ReadyPanel, SeatBadge, useMayScore, useSeat } from './RemoteSeat.tsx';
 import { UndoResponder, useUndoAsk } from './RemoteUndo.tsx';
+import { PhoneBar, useIsPhone } from './PhoneScorer.tsx';
 import { useTransportContext } from '../../hooks/TransportProvider.tsx';
 import { isRemote } from '../../engine/oneOff.ts';
 import { useDispatch, useTournamentState } from '../../hooks/TransportProvider.tsx';
@@ -127,24 +128,41 @@ export function FfaScorer({ onLock }: { onLock: () => void }) {
   usePresenceRole('scorer', true);
   const state = useTournamentState();
   // Per tablet: compact = every player a column; focus = the thrower gets the screen.
-  const [look, setLook] = useState<FfaLook>(() => (localStorage.getItem(LOOK_KEY) as FfaLook | null) ?? (localStorage.getItem('darts.ffa.compact') === '1' ? 'compact' : 'normal'));
+  const phone = useIsPhone();
+  // Per device: compact = every player a column; focus = the thrower gets the screen (the phone default).
+  const [saved, setLook] = useState<FfaLook | null>(() => (localStorage.getItem(LOOK_KEY) as FfaLook | null) ?? (localStorage.getItem('darts.ffa.compact') === '1' ? 'compact' : null));
+  const look: FfaLook = saved ?? (phone ? 'focus' : 'normal');
   const next = LOOKS[(LOOKS.findIndex((l) => l.id === look) + 1) % LOOKS.length]!;
   const cycle = () => {
     localStorage.setItem(LOOK_KEY, next.id);
     setLook(next.id);
   };
   const compact = look !== 'normal';
+  const title = `Free-for-all · ${state?.ffa?.config.startingScore ?? ''}`;
+  const controls = (
+    <>
+      <Button size="sm" icon={next.icon} onClick={cycle} title={`Switch to the ${next.label.toLowerCase()}`}>{next.label}</Button>
+      {!phone && <SeatBadge />}
+      <DeviceSound />
+      <FullscreenButton />
+      <Button size="sm" icon={LockKeyhole} onClick={onLock}>Lock</Button>
+    </>
+  );
+  if (phone) {
+    return (
+      <div className="touch-route flex h-dvh flex-col bg-bg-primary">
+        <PhoneBar title={title} extra={<SeatBadge />}>{controls}</PhoneBar>
+        <div className={`flex min-h-0 flex-1 flex-col gap-2 p-2 ${compact ? '' : 'overflow-y-auto'}`}>
+          <FfaControl look={look} />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={`touch-route flex min-h-dvh flex-col gap-3 bg-bg-primary ${compact ? 'h-dvh p-2' : 'p-4'}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-display text-lg tracking-wide uppercase">Free-for-all · {state?.ffa?.config.startingScore}</h1>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" icon={next.icon} onClick={cycle} title={`Switch to the ${next.label.toLowerCase()}`}>{next.label}</Button>
-          <SeatBadge />
-          <DeviceSound />
-          <FullscreenButton />
-          <Button size="sm" icon={LockKeyhole} onClick={onLock}>Lock</Button>
-        </div>
+        <h1 className="font-display text-lg tracking-wide uppercase">{title}</h1>
+        <div className="flex flex-wrap gap-2">{controls}</div>
       </div>
       <FfaControl look={look} />
     </div>

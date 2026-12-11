@@ -126,7 +126,7 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 - [ ] 8.4 "Score for everyone (admin)" asks for the admin PIN and then lets one phone enter both sides
 - [ ] 8.5 Rematch (tablet or admin): both phones move to the new match without typing the PIN again and keep their side
 - [ ] 8.6 Free-for-all with Remote play: 3+ phones, each picks a player, order shuffle/wheel still fine
-- [ ] 8.7 Phone layout of the 1v1 scorer is usable (scroll down to the keypad; try Keypad layout if keys feel small)
+- [ ] 8.7 Phone scorer (any phone, also as a tablet backup): one-line top bar with the menu button, both scores, keypad fits without scrolling (Double/Triple + 1-20, 25 / 50); free-for-all opens in the Focus look; a tablet still shows the old layout
 
 ## Done
 
