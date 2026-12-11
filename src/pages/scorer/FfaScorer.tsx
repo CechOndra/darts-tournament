@@ -7,7 +7,7 @@ import { Button } from '../../components/ui.tsx';
 import { ffaLabels, ffaView, shuffled, wheelRemaining, wheelSeconds } from '../../engine/ffa.ts';
 import { ALL, allReady, ReadyPanel, SeatBadge, useMayScore, useSeat } from './RemoteSeat.tsx';
 import { UndoResponder, useUndoAsk } from './RemoteUndo.tsx';
-import { PhoneBar, useIsPhone } from './PhoneScorer.tsx';
+import { PhoneBar, PhoneFullscreen, useIsPhone } from './PhoneScorer.tsx';
 import { useTransportContext } from '../../hooks/TransportProvider.tsx';
 import { isRemote } from '../../engine/oneOff.ts';
 import { useDispatch, useTournamentState } from '../../hooks/TransportProvider.tsx';
@@ -151,7 +151,7 @@ export function FfaScorer({ onLock }: { onLock: () => void }) {
   if (phone) {
     return (
       <div className="touch-route flex h-dvh flex-col bg-bg-primary">
-        <PhoneBar title={title} extra={<SeatBadge />}>{controls}</PhoneBar>
+        <PhoneBar title={title} extra={<><SeatBadge /><PhoneFullscreen /></>}>{controls}</PhoneBar>
         <div className={`flex min-h-0 flex-1 flex-col gap-2 p-2 ${compact ? '' : 'overflow-y-auto'}`}>
           <FfaControl look={look} />
         </div>

@@ -36,15 +36,16 @@ function Choice({ selected, title, description, onClick }: { selected: boolean; 
 }
 
 /** Per-tablet keypad choice. Stored on this device only; never changes tournament data. */
-export function KeypadSettings({ keypad, tournamentDefault, onPractice }: { keypad: KeypadControl; tournamentDefault: KeypadLayout; onPractice?: () => void }) {
+/** `phone`: phones default to Double/Triple, not the Admin's tablet layout. */
+export function KeypadSettings({ keypad, tournamentDefault, phone = false, onPractice }: { keypad: KeypadControl; tournamentDefault: KeypadLayout; phone?: boolean; onPractice?: () => void }) {
   const { prefs, update, layout } = keypad;
   return (
     <div className="space-y-4">
       <div role="radiogroup" aria-label="Keypad layout" className="grid gap-2 sm:grid-cols-2">
         <Choice
           selected={prefs.layout === null}
-          title={`Tournament default: ${KEYPAD_LABEL[tournamentDefault].name}`}
-          description="Follow whatever the Admin picked."
+          title={`Default: ${KEYPAD_LABEL[phone ? 'MODIFIER' : tournamentDefault].name}`}
+          description={phone ? 'The phone layout.' : 'What the Admin picked for the tablets.'}
           onClick={() => update({ layout: null })}
         />
         {KEYPAD_LAYOUTS.map((l) => (

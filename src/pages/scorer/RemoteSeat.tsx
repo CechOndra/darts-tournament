@@ -112,6 +112,8 @@ export function RemoteSeatGate({ state, children }: { state: TournamentState; ch
   useEffect(() => {
     if (status === 'connected') void transport.updatePresence({ seat: isRemote(state) ? seat : null });
   }, [transport, status, seat, state]);
+  // Locked out (PIN changed, Lock pressed): this phone no longer holds its side.
+  useEffect(() => () => void transport.updatePresence({ seat: null }), [transport]);
   if (!isRemote(state)) return <>{children}</>;
   const pick = (s: string | null) => {
     writeSeat(state, s);
@@ -128,7 +130,7 @@ export function SeatBadge() {
   const { transport, peers } = useTransportContext();
   if (!state || !isRemote(state) || seat === null) return null;
   const label = seat === ALL ? 'Everyone' : (remoteSides(state).find((s) => s.key === seat)?.label ?? seat);
-  const twice = seat !== ALL && peers.some((p) => p.clientId !== transport.clientId && p.role === 'scorer' && p.seat === seat);
+  const twice = seat !== ALL && peers.some((p) => p.clientId !== transport.clientId && p.role === 'scorer' && p.unlocked && p.seat === seat);
   return (
     <Button size="sm" icon={twice ? AlertTriangle : Smartphone} onClick={choose} title={twice ? `Another phone is also ${label}: tap to change` : 'Change who this phone scores for'} className={twice ? 'animate-pulse border-accent-warning text-accent-warning' : ''}>
       <span className="max-w-32 truncate">{twice ? `${label} (2 phones)` : label}</span>
@@ -140,7 +142,7 @@ function SeatPicker({ state, onPick }: { state: TournamentState; onPick: (seat: 
   const [askAll, setAskAll] = useState(false);
   const [confirm, setConfirm] = useState<Side | null>(null);
   const { transport, peers } = useTransportContext();
-  const taken = new Set(peers.filter((p) => p.clientId !== transport.clientId && p.role === 'scorer' && p.seat).map((p) => p.seat!));
+  const taken = new Set(peers.filter((p) => p.clientId !== transport.clientId && p.role === 'scorer' && p.unlocked && p.seat).map((p) => p.seat!));
   const choose = (s: Side) => (taken.has(s.key) || taken.has(ALL) ? setConfirm(s) : onPick(s.key));
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-bg-primary p-4 text-center">
