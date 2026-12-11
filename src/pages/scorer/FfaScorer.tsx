@@ -5,7 +5,9 @@ import { useRecent } from '../../components/match/FfaWheel.tsx';
 import { FullscreenButton } from '../../components/StatusIndicators.tsx';
 import { Button } from '../../components/ui.tsx';
 import { ffaLabels, ffaView, shuffled, wheelRemaining, wheelSeconds } from '../../engine/ffa.ts';
-import { allReady, ReadyPanel, SeatBadge, useMayScore } from './RemoteSeat.tsx';
+import { ALL, allReady, ReadyPanel, SeatBadge, useMayScore, useSeat } from './RemoteSeat.tsx';
+import { UndoResponder, useUndoAsk } from './RemoteUndo.tsx';
+import { useTransportContext } from '../../hooks/TransportProvider.tsx';
 import { isRemote } from '../../engine/oneOff.ts';
 import { useDispatch, useTournamentState } from '../../hooks/TransportProvider.tsx';
 import { usePresenceRole } from '../../hooks/useTransport.ts';
@@ -19,13 +21,31 @@ export function FfaControl({ look = 'normal' }: { look?: FfaLook }) {
   const turning = useRecent(game?.config.spin?.at, (game ? wheelSeconds(game.config) : 5) * 1000 + 2500);
   const wheelBusy = turning || !!(game?.config.wheel && !game.config.wheelDone);
   const mayScore = useMayScore();
+  const seat = useSeat();
+  const undoAsk = useUndoAsk();
+  const { transport } = useTransportContext();
   if (!game) return null;
   const send = (action: Parameters<typeof dispatch>[0]) => void dispatch(action, { persist: 'immediate' });
   // Remote play: players are keyed by name, which survives reordering.
   const view = ffaView(game);
   const { names } = game.config;
   const myTurn = view.winner !== null || mayScore(names[view.current]);
-  const mineLast = !view.latest || mayScore(names[view.latest.visit.player]);
+  const lastName = view.latest ? names[view.latest.visit.player] : undefined;
+  const mineLast = !view.latest || mayScore(lastName);
+  const labels = ffaLabels(game.config);
+  const labelOf = (name: string) => labels[names.indexOf(name)] ?? name;
+  // Someone threw after you: ask their phone, which undoes everyone's darts back to and including your latest.
+  const mySide = isRemote(state) && seat && seat !== ALL ? seat : null;
+  const canAsk = !mineLast && !!mySide && !!lastName && ffaView(game).legs.flat().some((v) => names[v.player] === mySide && v.darts.length > 0);
+  const undoUntil = async (side: string) => {
+    for (let i = 0; i < 60; i++) {
+      const g = transport.getSnapshot()?.state.ffa;
+      const latest = g && ffaView(g).latest;
+      if (!g || !latest) return;
+      await transport.dispatch({ type: 'FFA_UNDO' }, { persist: 'immediate' });
+      if (g.config.names[latest.visit.player] === side) return;
+    }
+  };
   if (isRemote(state) && game.darts.length === 0 && !allReady(state!)) {
     return (
       <section className="surface mx-auto w-full max-w-md p-4">
@@ -49,9 +69,17 @@ export function FfaControl({ look = 'normal' }: { look?: FfaLook }) {
       look={look}
       routes={state?.settings.visibility.checkoutRoutes}
       onDart={(segment, multiplier) => myTurn && send({ type: 'FFA_THROW', segment, multiplier })}
-      onUndo={() => mineLast && send({ type: 'FFA_UNDO' })}
-      waiting={myTurn ? undefined : ffaLabels(game.config)[view.current]}
-      canUndo={game.darts.length > 0 && mineLast}
+      onUndo={() => (mineLast ? send({ type: 'FFA_UNDO' }) : mySide && lastName && undoAsk.ask(mySide, labelOf(mySide), lastName))}
+      waiting={myTurn ? undefined : labels[view.current]}
+      canUndo={game.darts.length > 0 && (mineLast || (canAsk && !undoAsk.pending))}
+      undoLabel={!mineLast && canAsk ? 'Ask to undo' : undefined}
+      notice={
+        <>
+          {undoAsk.pending && <p role="status" className="rounded-md bg-accent-warning/15 px-3 py-2 text-center text-sm font-semibold">Asked {labelOf(lastName ?? '')} to allow the undo…</p>}
+          {undoAsk.declined && <p role="status" className="rounded-md bg-accent-danger/15 px-3 py-2 text-center text-sm font-semibold">The undo was declined</p>}
+          {isRemote(state) && lastName && <UndoResponder ownerLabel={labelOf(lastName)} undoUntil={undoUntil} />}
+        </>
+      }
       resultActions={
         <>
           <Button variant="primary" icon={RotateCcw} onClick={() => send({ type: 'FFA_RESTART' })}>Play again</Button>

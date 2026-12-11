@@ -2,7 +2,7 @@ import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseClient } from '../supabase/client.ts';
 import { BaseTransport, withTimeout, type PersistResult } from './BaseTransport.ts';
 import { createId } from './ids.ts';
-import { BROADCAST_EVENTS, channelName, INLINE_STATE_MAX_BYTES, payloadBytes, shouldInlineState } from './protocol.ts';
+import { BROADCAST_EVENTS, channelName, headDiverges, INLINE_STATE_MAX_BYTES, payloadBytes, shouldInlineState } from './protocol.ts';
 import type { LiveEvent, PresenceMeta, StateDelta, StateEnvelope, ThrowLogEntry, TransportConfig } from './types.ts';
 
 interface TournamentRow {
@@ -16,7 +16,12 @@ interface TournamentRow {
 interface HeadRow {
   id: string;
   version: number;
+  updated_at_ms: number;
+  origin_client_id: string | null;
 }
+
+/** How often a connected client double-checks the head row (tiny; catches missed realtime messages and forks). */
+const HEAD_CHECK_MS = 4000;
 
 interface StateHint {
   version: number;
@@ -53,6 +58,7 @@ export class SupabaseTransport<S, A> extends BaseTransport<S, A> {
   private manualDisconnect = false;
   private lastResyncRequest = 0;
   private resyncTimer: ReturnType<typeof setTimeout> | null = null;
+  private headTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(config: TransportConfig<S, A>, options: SupabaseTransportOptions) {
     super(config);
@@ -102,8 +108,8 @@ export class SupabaseTransport<S, A> extends BaseTransport<S, A> {
         for (const entries of Object.values(state)) {
           const latest = entries[entries.length - 1];
           if (latest) {
-            const { clientId, role, unlocked, pinVersion, label, joinedAt } = latest;
-            peers.push({ clientId, role, unlocked, pinVersion, label, joinedAt });
+            const { clientId, role, unlocked, pinVersion, label, seat, joinedAt } = latest;
+            peers.push({ clientId, role, unlocked, pinVersion, label, seat, joinedAt });
           }
         }
         this.setPeers(peers);
@@ -112,10 +118,7 @@ export class SupabaseTransport<S, A> extends BaseTransport<S, A> {
         'postgres_changes',
         { event: '*', schema: 'public', table: 'tournament_heads', filter: `id=eq.${this.tournamentId}` },
         (change) => {
-          const row = change.new as Partial<HeadRow>;
-          if (typeof row.version === 'number' && row.version > (this.envelope?.version ?? 0)) {
-            void this.refreshFromDatabase(false);
-          }
+          this.onHead(change.new as Partial<HeadRow>);
         },
       );
 
@@ -142,10 +145,25 @@ export class SupabaseTransport<S, A> extends BaseTransport<S, A> {
       });
     });
     await withTimeout(subscribed, 15_000, 'Supabase realtime subscribe');
+    this.headTimer = setInterval(() => void this.checkHead(), HEAD_CHECK_MS);
+  }
+
+  private async checkHead() {
+    if (this.status !== 'connected') return;
+    const { data } = await this.client.from('tournament_heads').select('id, version, updated_at_ms, origin_client_id').eq('id', this.tournamentId).maybeSingle<HeadRow>();
+    if (data) this.onHead(data);
+  }
+
+  private onHead(row: Partial<HeadRow>) {
+    if (typeof row.version !== 'number') return;
+    const head = { version: Number(row.version), updatedAt: Number(row.updated_at_ms ?? 0), originClientId: row.origin_client_id ?? 'database' };
+    if (headDiverges(head, this.envelope)) void this.refreshFromDatabase(true).catch(() => undefined);
   }
 
   protected async doDisconnect(): Promise<void> {
     this.manualDisconnect = true;
+    if (this.headTimer) clearInterval(this.headTimer);
+    this.headTimer = null;
     if (this.channel) {
       await this.channel.untrack().catch(() => undefined);
       await this.client.removeChannel(this.channel);

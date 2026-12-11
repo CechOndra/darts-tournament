@@ -54,6 +54,17 @@ export type VersionStamp = Pick<StateEnvelope<unknown>, 'version' | 'updatedAt' 
  * Deterministic ordering so every client converges on the same snapshot even if
  * two devices dispatch concurrently at the same version.
  */
+/**
+ * The database head differs from what this client shows and must be re-read (and win).
+ * Same version with another author is a fork two devices made at once: without this the
+ * losing device keeps its copy until the next change, which never comes while it waits its turn.
+ */
+export function headDiverges(head: VersionStamp, local: VersionStamp | null): boolean {
+  if (!local) return true;
+  if (head.version !== local.version) return head.version > local.version;
+  return head.updatedAt !== local.updatedAt || head.originClientId !== local.originClientId;
+}
+
 export function isNewer(candidate: VersionStamp, current: VersionStamp | null): boolean {
   if (!current) return true;
   if (candidate.version !== current.version) return candidate.version > current.version;

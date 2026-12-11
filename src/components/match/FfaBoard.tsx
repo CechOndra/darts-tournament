@@ -113,15 +113,16 @@ export function FfaResults({ game, size = 'md', children }: { game: FfaGame; siz
 export type FfaLook = 'normal' | 'compact' | 'focus';
 
 /** `waiting`: remote play, not this phone's turn (the keypad is locked and says who is up). `canUndo` overrides the default. */
-export function FfaPlay({ game, routes, look = 'normal', onSpin, onSkip, onDart, onUndo, resultActions, waiting, canUndo }: { game: FfaGame; routes?: readonly FinishType[]; look?: FfaLook; onSpin?: () => void; onSkip?: () => void; onDart: (segment: number, multiplier: Multiplier) => void; onUndo: () => void; resultActions: ReactNode; waiting?: string; canUndo?: boolean }) {
+export function FfaPlay({ game, routes, look = 'normal', onSpin, onSkip, onDart, onUndo, resultActions, waiting, canUndo, undoLabel, notice }: { game: FfaGame; routes?: readonly FinishType[]; look?: FfaLook; onSpin?: () => void; onSkip?: () => void; onDart: (segment: number, multiplier: Multiplier) => void; onUndo: () => void; resultActions: ReactNode; waiting?: string; canUndo?: boolean; undoLabel?: string; notice?: ReactNode }) {
   const compact = look !== 'normal';
   const keypad = useKeypadPrefs(compact ? 'STACKED_ROWS' : 'MODIFIER');
   const turning = useRecent(game.config.spin?.at, wheelSeconds(game.config) * 1000 + 2500);
   const view = ffaView(game);
-  const keys = <DartKeypad layout={keypad.layout} stickyModifier={keypad.prefs.stickyModifier} bullLabels={keypad.bullLabels} onDart={onDart} onUndo={onUndo} disabled={!!waiting} canUndo={canUndo ?? game.darts.length > 0} />;
-  const pad = waiting ? (
+  const keys = <DartKeypad layout={keypad.layout} stickyModifier={keypad.prefs.stickyModifier} bullLabels={keypad.bullLabels} onDart={onDart} onUndo={onUndo} disabled={!!waiting} canUndo={canUndo ?? game.darts.length > 0} undoLabel={undoLabel} />;
+  const pad = waiting || notice ? (
     <div className="flex min-h-0 flex-col gap-2">
-      <p role="status" className="rounded-md bg-accent-info/15 px-3 py-2 text-center font-semibold">Waiting for {waiting} to throw</p>
+      {waiting && <p role="status" className="rounded-md bg-accent-info/15 px-3 py-2 text-center font-semibold">Waiting for {waiting} to throw</p>}
+      {notice}
       {keys}
     </div>
   ) : (
