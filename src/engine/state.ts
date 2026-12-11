@@ -46,6 +46,8 @@ export interface TournamentState {
   stageOverlay?: StageOverlay | null;
   /** "Call admin" from the scorer tablet. */
   helpRequest?: HelpRequest | null;
+  /** Remote play: sides (team ids, or player names in a free-for-all) that pressed Ready. Cleared when play starts. */
+  ready?: string[];
   /** Free-for-all game (meta.kind 'FFA'): no teams or matches, the dart log lives in here. */
   ffa?: FfaGame;
 }

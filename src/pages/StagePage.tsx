@@ -1,4 +1,4 @@
-import { Coins, Target, Volume2, VolumeX } from 'lucide-react';
+import { Target, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ActiveEffects } from '../components/cards/ActiveEffects.tsx';
 import { CheckoutRoutes } from '../components/match/CheckoutRoutes.tsx';
@@ -20,14 +20,13 @@ import { MatchOver } from '../components/match/MatchOver.tsx';
 import { matchLabel, playersOfTeam, teamName, upNextMatch } from '../engine/selectors.ts';
 import { allGroupStandings } from '../engine/standings.ts';
 import type { TournamentState } from '../engine/state.ts';
-import type { Side } from '../engine/types.ts';
 import { useLiveTournamentId } from '../hooks/ControlProvider.tsx';
+import { CoinTossOverlay } from '../components/match/CoinToss.tsx';
 import { TournamentScope, useTournamentState, useTransportContext } from '../hooks/TransportProvider.tsx';
 import { useDuty, useMatchView } from '../hooks/useMatch.ts';
 import { usePresenceRole } from '../hooks/useTransport.ts';
 import { useGameOn, useLegSong, useSoundState, useWinSong } from '../hooks/useSound.ts';
 import { setMuted, unlockAudio } from '../services/audio/sound.ts';
-import { MATCH_EVENTS } from '../services/matchOps.ts';
 import { HelpBanner, useHelpAlert } from '../components/HelpBanner.tsx';
 import { CardEventsOverlay } from './stage/CardEventsOverlay.tsx';
 import { MemeOverlay } from './stage/MemeOverlay.tsx';
@@ -375,45 +374,3 @@ function VisitFlash({ view }: { view: MatchView }) {
   );
 }
 
-function CoinTossOverlay({ state, view }: { state: TournamentState; view: MatchView | null }) {
-  const { transport } = useTransportContext();
-  const [toss, setToss] = useState<{ result: Side; revealed: boolean } | null>(null);
-  useEffect(
-    () =>
-      transport.onLiveEvent((e) => {
-        if (e.type !== MATCH_EVENTS.COIN_TOSS) return;
-        const { result } = e.payload as { result: Side };
-        setToss({ result, revealed: false });
-        setTimeout(() => setToss((t) => (t ? { ...t, revealed: true } : t)), 2100);
-        setTimeout(() => setToss(null), 5500);
-      }),
-    [transport],
-  );
-  if (!toss || !view) return null;
-  const face = (side: Side) => (
-    <div className={`coin-face ${side === 'away' ? 'coin-back' : ''}`}>
-      <span className="line-clamp-3 font-display text-5xl leading-tight font-bold break-words uppercase">{teamName(state, view.teamIds[side])}</span>
-    </div>
-  );
-  return (
-    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-12 rounded-lg bg-bg-primary/95">
-      <div className="coin-stage">
-        <div className={`coin ${toss.result === 'home' ? 'coin-land-home' : 'coin-land-away'}`} aria-hidden>
-          {face('home')}
-          {face('away')}
-        </div>
-      </div>
-      <p className="font-display text-6xl uppercase">
-        {toss.revealed ? (
-          <>
-            <span className="text-accent-gold">{teamName(state, view.teamIds[toss.result])}</span> throws first
-          </>
-        ) : (
-          <span className="inline-flex items-center gap-4 text-text-muted">
-            <Coins size={56} aria-hidden /> Coin toss
-          </span>
-        )}
-      </p>
-    </div>
-  );
-}

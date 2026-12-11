@@ -5,7 +5,8 @@ import { useRecent } from '../../components/match/FfaWheel.tsx';
 import { FullscreenButton } from '../../components/StatusIndicators.tsx';
 import { Button } from '../../components/ui.tsx';
 import { ffaLabels, ffaView, shuffled, wheelRemaining, wheelSeconds } from '../../engine/ffa.ts';
-import { SeatBadge, useMayScore } from './RemoteSeat.tsx';
+import { allReady, ReadyPanel, SeatBadge, useMayScore } from './RemoteSeat.tsx';
+import { isRemote } from '../../engine/oneOff.ts';
 import { useDispatch, useTournamentState } from '../../hooks/TransportProvider.tsx';
 import { usePresenceRole } from '../../hooks/useTransport.ts';
 import { DeviceSound } from './DeviceSound.tsx';
@@ -25,6 +26,13 @@ export function FfaControl({ look = 'normal' }: { look?: FfaLook }) {
   const { names } = game.config;
   const myTurn = view.winner !== null || mayScore(names[view.current]);
   const mineLast = !view.latest || mayScore(names[view.latest.visit.player]);
+  if (isRemote(state) && game.darts.length === 0 && !allReady(state!)) {
+    return (
+      <section className="surface mx-auto w-full max-w-md p-4">
+        <ReadyPanel state={state!} />
+      </section>
+    );
+  }
   return (
     <>
     {game.darts.length === 0 && !wheelBusy && <FfaOrder names={ffaLabels(game.config)} onOrder={(order) => send({ type: 'FFA_ORDER', order })} />}

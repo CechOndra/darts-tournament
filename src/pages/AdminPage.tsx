@@ -8,7 +8,7 @@ import { isRemote, rematchState } from '../engine/oneOff.ts';
 import { recallPin } from '../services/pinMemory.ts';
 import { migrateState, type TournamentState } from '../engine/state.ts';
 import { useControl } from '../hooks/ControlProvider.tsx';
-import { TournamentScope } from '../hooks/TransportProvider.tsx';
+import { TournamentScope, useTournamentState } from '../hooks/TransportProvider.tsx';
 import { AdminWorkspace } from './admin/AdminWorkspace.tsx';
 import { CreateTournamentWizard } from './admin/CreateTournamentWizard.tsx';
 import { HostGate } from './admin/HostGate.tsx';
@@ -125,7 +125,7 @@ function AdminConsole() {
               </div>
               {/* Pinned to this match, so a link sent to someone keeps showing it after you switch screens. */}
               <div className="flex flex-wrap justify-center gap-2">
-                <CopyLink label="Copy scorer link" url={appUrl('scorer', selectedId)} />
+                <ScorerLink id={selectedId} />
                 <CopyLink label="Copy watch link" url={appUrl('', selectedId)} />
               </div>
               <p className="text-sm text-text-muted">To send online: the scorer link needs the PIN and lets them enter darts. The watch link only shows the match.</p>
@@ -231,4 +231,10 @@ function AdminConsole() {
       </main>
     </div>
   );
+}
+
+/** Remote players' phones must follow the live match (a rematch is a new match), so their link is not pinned. */
+function ScorerLink({ id }: { id: string }) {
+  const remote = isRemote(useTournamentState());
+  return <CopyLink label={remote ? 'Copy invite link' : 'Copy scorer link'} url={appUrl('scorer', remote ? null : id)} />;
 }

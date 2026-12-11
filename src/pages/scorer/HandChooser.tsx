@@ -6,6 +6,7 @@ import { CARD_BY_ID, RARITY_LABEL, type CardRarity, type CardTypeId } from '../.
 import { cardCost, rarityIn } from '../../engine/cardConfig.ts';
 import { draftOffer, handProblem, pickableCards } from '../../engine/hands.ts';
 import { teamName } from '../../engine/selectors.ts';
+import { isRemote } from '../../engine/oneOff.ts';
 import type { TournamentState } from '../../engine/state.ts';
 import { useDispatch } from '../../hooks/TransportProvider.tsx';
 
@@ -15,7 +16,8 @@ export function HandChooser({ state, teamId }: { state: TournamentState; teamId:
   const settings = state.settings.cards;
   const hand = settings.hand!;
   const drafting = hand.method === 'DRAFT';
-  const [shown, setShown] = useState(!hand.hidden);
+  // Remote: the phone is the side's own, nobody else is looking.
+  const [shown, setShown] = useState(!hand.hidden || isRemote(state));
   // Draft: positions in the offer (it can hold the same card twice). Pick: card ids, repeats allowed.
   const [slots, setSlots] = useState<number[]>([]);
   const [picked, setPicked] = useState<CardTypeId[]>([]);
