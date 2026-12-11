@@ -112,12 +112,21 @@ export function FfaResults({ game, size = 'md', children }: { game: FfaGame; siz
 /** Board, then the keypad (or the result once decided). `resultActions` are the buttons shown under the result. `compact` is the all-on-one-screen scorer look. */
 export type FfaLook = 'normal' | 'compact' | 'focus';
 
-export function FfaPlay({ game, routes, look = 'normal', onSpin, onSkip, onDart, onUndo, resultActions }: { game: FfaGame; routes?: readonly FinishType[]; look?: FfaLook; onSpin?: () => void; onSkip?: () => void; onDart: (segment: number, multiplier: Multiplier) => void; onUndo: () => void; resultActions: ReactNode }) {
+/** `waiting`: remote play, not this phone's turn (the keypad is locked and says who is up). `canUndo` overrides the default. */
+export function FfaPlay({ game, routes, look = 'normal', onSpin, onSkip, onDart, onUndo, resultActions, waiting, canUndo }: { game: FfaGame; routes?: readonly FinishType[]; look?: FfaLook; onSpin?: () => void; onSkip?: () => void; onDart: (segment: number, multiplier: Multiplier) => void; onUndo: () => void; resultActions: ReactNode; waiting?: string; canUndo?: boolean }) {
   const compact = look !== 'normal';
   const keypad = useKeypadPrefs(compact ? 'STACKED_ROWS' : 'MODIFIER');
   const turning = useRecent(game.config.spin?.at, wheelSeconds(game.config) * 1000 + 2500);
   const view = ffaView(game);
-  const pad = <DartKeypad layout={keypad.layout} stickyModifier={keypad.prefs.stickyModifier} bullLabels={keypad.bullLabels} onDart={onDart} onUndo={onUndo} canUndo={game.darts.length > 0} />;
+  const keys = <DartKeypad layout={keypad.layout} stickyModifier={keypad.prefs.stickyModifier} bullLabels={keypad.bullLabels} onDart={onDart} onUndo={onUndo} disabled={!!waiting} canUndo={canUndo ?? game.darts.length > 0} />;
+  const pad = waiting ? (
+    <div className="flex min-h-0 flex-col gap-2">
+      <p role="status" className="rounded-md bg-accent-info/15 px-3 py-2 text-center font-semibold">Waiting for {waiting} to throw</p>
+      {keys}
+    </div>
+  ) : (
+    keys
+  );
   // The wheel stays up while it turns and for a moment after, then the keypad takes over.
   if (view.pendingStart || turning) return <FfaWheelPanel game={game} size={compact ? 280 : 360} onSpin={onSpin} onSkip={onSkip} />;
   if (compact && view.winner === null) return look === 'focus' ? <FfaFocus game={game} routes={routes} onDart={onDart} pad={pad} /> : <FfaCompact game={game} routes={routes} onDart={onDart} pad={pad} />;

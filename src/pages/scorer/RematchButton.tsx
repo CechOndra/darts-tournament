@@ -4,7 +4,8 @@ import { AdminPinGate } from '../../components/AdminPinGate.tsx';
 import { Button, Field, SegmentedControl } from '../../components/ui.tsx';
 import { useControl } from '../../hooks/ControlProvider.tsx';
 import { useTournamentState } from '../../hooks/TransportProvider.tsx';
-import { rematchState } from '../../engine/oneOff.ts';
+import { isRemote, rematchState } from '../../engine/oneOff.ts';
+import { recallPin } from '../../services/pinMemory.ts';
 import { MATCH_FORMATS, type MatchFormat, type StartingScore } from '../../engine/types.ts';
 import { sessionStore } from '../../services/control/sessionStore.ts';
 import { createLiveMatch, randomPin } from '../../services/tournamentOps.ts';
@@ -23,7 +24,8 @@ export function RematchButton({ className }: { className?: string }) {
   const start = async (hostToken: string) => {
     const base = { ...state, settings: { ...state.settings, rules: { ...state.settings.rules, startingScore: score }, structure: { ...state.settings.structure, groupFormat: format } } };
     const next = rematchState(base, `match-${createId().slice(0, 8).toLowerCase()}`, Date.now());
-    const pin = randomPin();
+    // Remote phones follow to the new match on their own when the PIN stays the same.
+    const pin = (isRemote(state) && recallPin(state.meta!.id)) || randomPin();
     await createLiveMatch(api, hostToken, next, pin, getClientId());
     // Log this tablet in to the new match, so it carries straight on.
     sessionStore.setScorer(next.meta!.id, await api.scorerLogin(next.meta!.id, pin));

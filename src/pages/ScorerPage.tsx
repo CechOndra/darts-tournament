@@ -8,7 +8,12 @@ import { usePresenceRole } from '../hooks/useTransport.ts';
 import { describeControlError } from '../services/control/index.ts';
 import { sessionStore, type ScorerSession } from '../services/control/sessionStore.ts';
 import { isScorerKickedOut, LIVE_EVENTS } from '../services/tournamentOps.ts';
+import { isRemote } from '../engine/oneOff.ts';
+import { recallPin, rememberPin } from '../services/pinMemory.ts';
 import { FfaScorer } from './scorer/FfaScorer.tsx';
+import { RemoteSeatGate } from './scorer/RemoteSeat.tsx';
+
+const LAST_PIN = 'last-scorer';
 import { ScorerConsole } from './scorer/ScorerConsole.tsx';
 
 export function ScorerPage() {
@@ -87,23 +92,28 @@ function ScorerGate({ tournamentId }: { tournamentId: string }) {
 
   if (!hydrated) return <NoTournament loading />;
   if (!state) return <NoTournament message="The live tournament could not be loaded." />;
-  if (!session) return <PinPad tournamentId={tournamentId} name={state.meta?.name ?? ''} reason={lockReason} onUnlock={(s) => setSession(s)} />;
-  return state.ffa ? <FfaScorer onLock={() => setSession(null)} /> : <ScorerConsole onLock={() => setSession(null)} />;
+  if (!session) return <PinPad tournamentId={tournamentId} name={state.meta?.name ?? ''} reason={lockReason} autoTry={isRemote(state)} onUnlock={(s) => setSession(s)} />;
+  return <RemoteSeatGate state={state}>{state.ffa ? <FfaScorer onLock={() => setSession(null)} /> : <ScorerConsole onLock={() => setSession(null)} />}</RemoteSeatGate>;
 }
 
-function PinPad({ tournamentId, name, reason, onUnlock }: { tournamentId: string; name: string; reason: string | null; onUnlock: (s: ScorerSession) => void }) {
+function PinPad({ tournamentId, name, reason, autoTry, onUnlock }: { tournamentId: string; name: string; reason: string | null; autoTry: boolean; onUnlock: (s: ScorerSession) => void }) {
   const { api } = useControl();
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const submit = useCallback(
-    async (code: string) => {
+    async (code: string, silent = false) => {
       setBusy(true);
       setError(null);
       try {
-        onUnlock(await api.scorerLogin(tournamentId, code));
+        const s = await api.scorerLogin(tournamentId, code);
+        // A remote rematch keeps the PIN: remembering it lets this phone follow without typing again.
+        rememberPin(tournamentId, code);
+        rememberPin(LAST_PIN, code);
+        onUnlock(s);
       } catch (err) {
+        if (silent) return;
         setError(describeControlError(err));
         setPin('');
       } finally {
@@ -112,6 +122,13 @@ function PinPad({ tournamentId, name, reason, onUnlock }: { tournamentId: string
     },
     [api, tournamentId, onUnlock],
   );
+
+  // Remote play: after a rematch the phone lands here on the new match; try the PIN it last used.
+  useEffect(() => {
+    const last = autoTry ? (recallPin(tournamentId) ?? recallPin(LAST_PIN)) : null;
+    if (last) void submit(last, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const press = (d: string) => {
     if (busy) return;

@@ -80,3 +80,6 @@ export function rematchState(state: TournamentState, id: string, createdAt: numb
     cards: dealStartingHands(syncInstances(emptyCards(), settings.cards), teams.map((t) => t.id), settings.cards.hand?.method === 'RANDOM' ? settings.cards.startingHandSize : 0, hashString(id)),
   };
 }
+
+/** Remote play: players at different boards, each phone scores only its own side. */
+export const isRemote = (state: TournamentState | null | undefined): boolean => !!state?.meta?.remote;

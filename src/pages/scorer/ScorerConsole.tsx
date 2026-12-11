@@ -18,7 +18,8 @@ import { Button, Modal, Notice } from '../../components/ui.tsx';
 import { restrictedPoints } from '../../engine/cardEffects.ts';
 import { CARD_BY_ID } from '../../engine/cardCatalog.ts';
 import { startableTeams } from '../../engine/matchReducer.ts';
-import { isOneOff } from '../../engine/oneOff.ts';
+import { isOneOff, isRemote } from '../../engine/oneOff.ts';
+import { SeatBadge, useMayScore } from './RemoteSeat.tsx';
 import { teamsToChoose } from '../../engine/hands.ts';
 import { HandChooser } from './HandChooser.tsx';
 import { MatchOver } from '../../components/match/MatchOver.tsx';
@@ -59,7 +60,7 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
 
   return (
     <div className="touch-route flex h-dvh flex-col overflow-hidden bg-bg-primary">
-      {scorers > 1 && (
+      {scorers > 1 && !isRemote(state) && (
         <div role="alert" className="animate-pulse bg-accent-danger px-4 py-2 text-center font-display text-lg font-bold tracking-wide text-text-primary uppercase">
           <ShieldAlert size={22} className="mr-2 inline align-[-4px]" aria-hidden />
           Warning: multiple scorer devices connected. Rotate PIN in admin
@@ -71,6 +72,7 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
         subtitle={`${state.meta?.name ?? ''} · ${phase.replace('_', ' ')}`}
         actions={
           <>
+            <SeatBadge />
             <CloseStageCard state={state} />
             <DeviceSound />
             <PingIndicator />
@@ -104,7 +106,7 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
           </>
         }
       />
-      <main className="grid min-h-0 flex-1 grid-cols-2 gap-3 p-3">
+      <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 md:grid md:grid-cols-2 md:overflow-hidden">
         {inPractice ? (
           <PracticePanel state={state} keypad={keypad} onExit={() => setPractice(false)} />
         ) : (
@@ -144,7 +146,7 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
 }
 
 const Panel = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
-  <section className={`surface flex min-h-0 flex-col gap-3 overflow-hidden p-4 ${className}`}>{children}</section>
+  <section className={`surface flex min-h-0 flex-col gap-3 overflow-hidden p-4 max-md:shrink-0 ${className}`}>{children}</section>
 );
 
 function UpNextPhase({ onPractice }: { onPractice: () => void }) {
@@ -282,10 +284,13 @@ function InProgressPhase({ keypad }: { keypad: KeypadControl }) {
   const { transport } = useTransportContext();
   const view = useMatchView(state);
   const [busy, setBusy] = useState(false);
+  const mayScore = useMayScore();
   if (!view) return null;
   const turn = view.turn;
   const matchThrows = state.throws.filter((t) => t.matchId === view.match.id).length;
-  const canUndo = matchThrows > 0 || view.plays.length > 0;
+  const myTurn = mayScore(turn?.teamId);
+  // Remote play: undo only takes back your own side's darts.
+  const canUndo = (matchThrows > 0 || view.plays.length > 0) && mayScore(lastThrowTeam(state, view.match.id) ?? turn?.teamId);
   // Undo is strictly last-in-first-out: say when the next undo takes back a card.
   const lastPlay = view.plays[view.plays.length - 1];
   const undoLabel = lastPlay && lastPlay.afterThrowCount >= matchThrows ? `Undo Card: ${CARD_BY_ID[lastPlay.cardTypeId].name}` : undefined;
@@ -325,8 +330,11 @@ function InProgressPhase({ keypad }: { keypad: KeypadControl }) {
         )}
       </Panel>
       <Panel className="p-3">
+        {turn && !myTurn && view.live.awaitingNextLeg == null && (
+          <p role="status" className="rounded-md bg-accent-info/15 px-3 py-2 text-center font-semibold">Waiting for {teamName(state, turn.teamId)} to throw</p>
+        )}
         {view.live.awaitingNextLeg != null && !view.winner ? (
-          <LegDone state={state} view={view} onUndo={() => void undoDart(transport)} />
+          <LegDone state={state} view={view} canUndo={canUndo} onUndo={() => void undoDart(transport)} />
         ) : (
         <DartKeypad
           layout={keypad.layout}
@@ -334,7 +342,7 @@ function InProgressPhase({ keypad }: { keypad: KeypadControl }) {
           bullLabels={keypad.bullLabels}
           onDart={onDart}
           onUndo={() => void undoDart(transport)}
-          disabled={!turn}
+          disabled={!turn || !myTurn}
           canUndo={canUndo}
           isDimmed={isDimmed}
           undoLabel={undoLabel}
@@ -346,7 +354,7 @@ function InProgressPhase({ keypad }: { keypad: KeypadControl }) {
 }
 
 /** BO3+: a leg just ended. The stage keeps showing it until the scorer starts the next leg. */
-function LegDone({ state, view, onUndo }: { state: TournamentState; view: MatchView; onUndo: () => void }) {
+function LegDone({ state, view, canUndo, onUndo }: { state: TournamentState; view: MatchView; canUndo: boolean; onUndo: () => void }) {
   const dispatch = useDispatch();
   const leg = view.currentLeg;
   const winner = leg.winner ? teamName(state, view.teamIds[leg.winner]) : '';
@@ -364,7 +372,7 @@ function LegDone({ state, view, onUndo }: { state: TournamentState; view: MatchV
       <Button size="lg" variant="primary" icon={Play} className="min-h-28 w-full max-w-md text-2xl" onClick={() => void dispatch({ type: 'NEXT_LEG' }, { persist: 'immediate' })}>
         Start Leg {view.currentLegIndex + 2}
       </Button>
-      <Button icon={RotateCcw} className="border-accent-warning/60 text-accent-warning" onClick={onUndo}>
+      <Button icon={RotateCcw} className="border-accent-warning/60 text-accent-warning" disabled={!canUndo} onClick={onUndo}>
         Undo Last Dart (reopen leg)
       </Button>
     </div>
@@ -377,6 +385,7 @@ function PostMatchPhase() {
   const { transport } = useTransportContext();
   const view = useMatchView(state);
   const { duty, next } = useDuty(state);
+  const mayScore = useMayScore();
   if (!view) return null;
   return (
     <>
@@ -390,7 +399,7 @@ function PostMatchPhase() {
           {isOneOff(state) ? 'Finish Match' : END_MATCH_LABEL[state.settings.table.endMatchLabel ?? 'END_SCOREKEEPING_PASS']}
         </Button>
         {isOneOff(state) && <RematchButton className="min-h-16" />}
-        <Button size="lg" icon={RotateCcw} className="min-h-16 border-accent-warning/60 text-accent-warning" onClick={() => void undoDart(transport)}>
+        <Button size="lg" icon={RotateCcw} className="min-h-16 border-accent-warning/60 text-accent-warning" disabled={!mayScore(lastThrowTeam(state, view.match.id))} onClick={() => void undoDart(transport)}>
           Undo Last Dart (Reopen Match)
         </Button>
         <p className="text-center text-xs text-text-muted">Entered the wrong finishing dart? One tap removes it and resumes the leg.</p>
@@ -398,3 +407,6 @@ function PostMatchPhase() {
     </>
   );
 }
+
+/** The side that threw the match's latest dart. */
+const lastThrowTeam = (state: TournamentState, matchId: string): string | undefined => state.throws.findLast((t) => t.matchId === matchId)?.teamId;

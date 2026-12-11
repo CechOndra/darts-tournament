@@ -188,7 +188,7 @@ export function AdminWorkspace({
                 </Section>
               )}
               <Section id="section-live" title="Live Operations" icon={KeyRound} open={open.live} onToggle={() => toggle('live')}
-                badge={scorers > 1 ? <Badge tone="danger">{scorers} scorers</Badge> : undefined}>
+                badge={scorers > 1 && !state.meta?.remote ? <Badge tone="danger">{scorers} scorers</Badge> : undefined}>
                 <LiveOpsSection state={state} />
               </Section>
               {!oneOff && (

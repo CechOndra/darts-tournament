@@ -4,7 +4,8 @@ import { QrCode } from '../components/JoinQr.tsx';
 import { RouteHeader } from '../components/RouteHeader.tsx';
 import { ConnectionBadge } from '../components/StatusIndicators.tsx';
 import { Button, Modal, Notice } from '../components/ui.tsx';
-import { rematchState } from '../engine/oneOff.ts';
+import { isRemote, rematchState } from '../engine/oneOff.ts';
+import { recallPin } from '../services/pinMemory.ts';
 import { migrateState, type TournamentState } from '../engine/state.ts';
 import { useControl } from '../hooks/ControlProvider.tsx';
 import { TournamentScope } from '../hooks/TransportProvider.tsx';
@@ -91,7 +92,7 @@ function AdminConsole() {
     const previous = await api.getTournamentState(id);
     if (!previous) return;
     const next = rematchState(migrateState(previous as TournamentState), `match-${createId().slice(0, 8).toLowerCase()}`, Date.now());
-    const pin = randomPin();
+    const pin = (isRemote(next) && recallPin(id)) || randomPin();
     await createLiveMatch(api, hostToken, next, pin, getClientId());
     openMatch(next.meta!.id, pin);
   };

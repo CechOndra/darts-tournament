@@ -115,6 +115,16 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 - [ ] 7.10 History: checkout %, best leg (1v1 and free-for-all), 301/501 and BO filters, tournaments All/None; free-for-all games show a tag, not "Free-for-all:" in the name
 - [ ] 7.11 Admin page of a free-for-all has no keypad (settings and a live board only)
 
+## 8. Remote play (two phones at two boards, real Supabase)
+
+- [ ] 8.1 New match with "Remote play" on: send the scorer link + PIN (Share invite under Live Operations), both phones type the PIN and see "Who are you?"
+- [ ] 8.2 Each phone picks its side: keypad works only on your turn, the other phone shows "Waiting for X to throw", darts show up on both phones within a second
+- [ ] 8.3 Undo works only for your own last darts
+- [ ] 8.4 "Score for everyone (admin)" asks for the admin PIN and then lets one phone enter both sides
+- [ ] 8.5 Rematch (tablet or admin): both phones move to the new match without typing the PIN again and keep their side
+- [ ] 8.6 Free-for-all with Remote play: 3+ phones, each picks a player, order shuffle/wheel still fine
+- [ ] 8.7 Phone layout of the 1v1 scorer is usable (scroll down to the keypad; try Keypad layout if keys feel small)
+
 ## Done
 
 (ticked items move here with the date and your note)
