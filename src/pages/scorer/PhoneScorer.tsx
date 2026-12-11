@@ -1,4 +1,6 @@
-import { Menu } from 'lucide-react';
+import { Maximize, Menu } from 'lucide-react';
+import { FullscreenButton } from '../../components/StatusIndicators.tsx';
+import { useFullscreen } from '../../hooks/useTransport.ts';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button, Modal } from '../../components/ui.tsx';
 import type { MatchView } from '../../engine/match.ts';
@@ -24,7 +26,7 @@ export function useIsPhone(): boolean {
 export function PhoneBar({ title, children, extra }: { title: string; children: ReactNode; extra?: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
-    <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border-subtle px-2">
+    <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-border-subtle px-2 pt-[env(safe-area-inset-top)]">
       <p className="min-w-0 flex-1 truncate font-display text-sm font-bold tracking-wide uppercase">{title}</p>
       {extra}
       <Button size="sm" icon={Menu} aria-label="Scorer controls" onClick={() => setOpen(true)} />
@@ -61,4 +63,32 @@ export function PhoneScoreboard({ state, view }: { state: TournamentState; view:
     );
   };
   return <div className="flex shrink-0 gap-2">{(['home', 'away'] as const).map(side)}</div>;
+}
+
+/** Opened from the home-screen icon: already without the browser bar. */
+const standalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+
+/**
+ * Fullscreen where the browser allows it (Android). iPhone Safari has no fullscreen for web pages:
+ * the button explains Add to Home Screen instead, which opens the app without the browser bar.
+ */
+export function PhoneFullscreen() {
+  const { supported } = useFullscreen();
+  const [tip, setTip] = useState(false);
+  if (supported) return <FullscreenButton />;
+  if (standalone()) return null;
+  return (
+    <>
+      <Button size="sm" icon={Maximize} aria-label="Full screen" onClick={() => setTip(true)} />
+      {tip && (
+        <Modal title="Full screen on iPhone" onClose={() => setTip(false)}>
+          <ol className="list-decimal space-y-2 pl-5">
+            <li>Tap the Share button in Safari (the square with the arrow).</li>
+            <li>Choose <strong>Add to Home Screen</strong>.</li>
+            <li>Open Darts Live from the new icon: the scorer runs without the browser bar.</li>
+          </ol>
+        </Modal>
+      )}
+    </>
+  );
 }

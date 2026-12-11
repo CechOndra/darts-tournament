@@ -16,7 +16,23 @@ import { RemoteSeatGate } from './scorer/RemoteSeat.tsx';
 const LAST_PIN = 'last-scorer';
 import { ScorerConsole } from './scorer/ScorerConsole.tsx';
 
+/** "Add to Home Screen" from the scorer gives an icon that opens the scorer (not the guest page). */
+function useScorerManifest() {
+  useEffect(() => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    const title = document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]');
+    const before = [link?.getAttribute('href'), title?.content] as const;
+    link?.setAttribute('href', './manifest-scorer.json');
+    if (title) title.content = 'Darts Scorer';
+    return () => {
+      if (before[0]) link?.setAttribute('href', before[0]);
+      if (title && before[1]) title.content = before[1];
+    };
+  }, []);
+}
+
 export function ScorerPage() {
+  useScorerManifest();
   const id = useLiveTournamentId();
   if (id === undefined) return <NoTournament loading />;
   if (id === null) return <NoTournament />;

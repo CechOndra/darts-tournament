@@ -22,7 +22,7 @@ import { CARD_BY_ID } from '../../engine/cardCatalog.ts';
 import { startableTeams } from '../../engine/matchReducer.ts';
 import { isOneOff, isRemote } from '../../engine/oneOff.ts';
 import { UndoResponder, useUndoAsk } from './RemoteUndo.tsx';
-import { PhoneBar, PhoneScoreboard, useIsPhone } from './PhoneScorer.tsx';
+import { PhoneBar, PhoneFullscreen, PhoneScoreboard, useIsPhone } from './PhoneScorer.tsx';
 import { ALL, allReady, ReadyPanel, remoteSides, SeatBadge, useMayScore, useSeat } from './RemoteSeat.tsx';
 import { teamsToChoose } from '../../engine/hands.ts';
 import { HandChooser } from './HandChooser.tsx';
@@ -114,7 +114,7 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
           </>
         );
         return phone ? (
-          <PhoneBar title={state.meta?.name ?? 'Scorer'} extra={<><SeatBadge /><PingIndicator /></>}>{actions}</PhoneBar>
+          <PhoneBar title={state.meta?.name ?? 'Scorer'} extra={<><SeatBadge /><PhoneFullscreen /></>}>{actions}</PhoneBar>
         ) : (
           <RouteHeader icon={Crosshair} title="Table Scorer" subtitle={`${state.meta?.name ?? ''} · ${phase.replace('_', ' ')}`} actions={actions} />
         );
@@ -122,7 +122,7 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
       <main
         className={
           phone && phase === 'IN_PROGRESS' && !inPractice
-            ? 'flex min-h-0 flex-1 flex-col overflow-hidden p-2'
+            ? 'flex min-h-0 flex-1 flex-col overflow-hidden p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]'
             : 'flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 md:grid md:grid-cols-2 md:overflow-hidden'
         }
       >
@@ -155,6 +155,7 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
           <KeypadSettings
             keypad={keypad}
             tournamentDefault={tournamentDefault}
+            phone={phone}
             onPractice={
               practiceAllowed
                 ? () => {

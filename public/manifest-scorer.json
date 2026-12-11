@@ -1,0 +1,19 @@
+{
+  "name": "Darts Scorer",
+  "short_name": "Darts Scorer",
+  "description": "Multi-device darts tournament scoring, broadcast stage and guest companion.",
+  "start_url": "./#/scorer",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0f17",
+  "theme_color": "#0b0f17",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
