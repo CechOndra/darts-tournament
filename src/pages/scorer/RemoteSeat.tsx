@@ -1,10 +1,10 @@
-import { Smartphone, Users } from 'lucide-react';
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { Check, Hourglass, Smartphone, Users } from 'lucide-react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { AdminPinGate } from '../../components/AdminPinGate.tsx';
 import { Button } from '../../components/ui.tsx';
 import { ffaLabels } from '../../engine/ffa.ts';
 import { isRemote } from '../../engine/oneOff.ts';
-import { useTournamentState } from '../../hooks/TransportProvider.tsx';
+import { useDispatch, useTournamentState } from '../../hooks/TransportProvider.tsx';
 import type { TournamentState } from '../../engine/state.ts';
 
 /** Who this phone scores for: a team id (one-off), a player name (free-for-all) or ALL. */
@@ -58,6 +58,45 @@ interface SeatCtx {
   choose: () => void;
 }
 const SeatContext = createContext<SeatCtx>({ seat: ALL, choose: () => undefined });
+
+/** This phone's seat (ALL when not remote). */
+export const useSeat = (): string | null => useContext(SeatContext).seat;
+
+/** Every side pressed Ready. */
+export const allReady = (state: TournamentState): boolean => remoteSides(state).every((s) => state.ready?.includes(s.key));
+
+/** Remote play: every side presses Ready on its own phone; the game starts once all have. */
+export function ReadyPanel({ state }: { state: TournamentState }) {
+  const seat = useSeat();
+  const dispatch = useDispatch();
+  const sides = remoteSides(state);
+  const ready = state.ready ?? [];
+  const mine = seat === ALL ? sides.map((s) => s.key) : seat ? [seat] : [];
+  const [want, setWant] = useState<boolean | null>(null);
+  const isReady = mine.length > 0 && mine.every((k) => ready.includes(k));
+  // Two phones pressing at once: the losing write is thrown away, so keep sending until the state shows it.
+  useEffect(() => {
+    if (want === null) return;
+    for (const side of mine.filter((k) => ready.includes(k) !== want)) void dispatch({ type: 'SET_READY', side, ready: want }, { persist: 'immediate' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [want, ready.join('|')]);
+  return (
+    <div className="flex flex-col items-center gap-4 text-center">
+      <ul className="grid w-full gap-2">
+        {sides.map((s) => (
+          <li key={s.key} className={`flex items-center justify-between gap-2 rounded-md border px-3 py-2 font-semibold ${ready.includes(s.key) ? 'border-accent-success bg-accent-success/10' : 'border-border-subtle'}`}>
+            <span className="truncate">{s.label}</span>
+            {ready.includes(s.key) ? <Check size={20} className="text-accent-success" aria-label="ready" /> : <Hourglass size={18} className="text-text-muted" aria-label="not ready" />}
+          </li>
+        ))}
+      </ul>
+      <Button size="lg" variant={isReady ? 'secondary' : 'primary'} icon={Check} className="min-h-20 w-full text-2xl" onClick={() => setWant(!isReady)}>
+        {isReady ? 'Not ready after all' : "I'm ready"}
+      </Button>
+      <p className="text-sm text-text-muted">The game starts when everyone is ready.</p>
+    </div>
+  );
+}
 
 /** May this device enter darts for `side` (team id or player name)? Always yes when not remote. */
 export function useMayScore(): (side: string | undefined) => boolean {

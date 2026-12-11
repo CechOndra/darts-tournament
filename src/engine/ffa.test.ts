@@ -73,6 +73,18 @@ describe('free-for-all in the shared state', () => {
     s = tournamentReducer(tournamentReducer(s, { type: 'FFA_THROW', segment: 1, multiplier: 1 }), { type: 'FFA_RESTART' });
     expect(s.ffa!.darts).toHaveLength(0);
   });
+  it('remote Ready: sides toggle in and out, and Play again clears them', async () => {
+    const { tournamentReducer } = await import('./reducer.ts');
+    const { createEmptyState } = await import('./state.ts');
+    let s: TournamentState = { ...createEmptyState(), ffa: newFfa(config) };
+    s = tournamentReducer(s, { type: 'SET_READY', side: 'A', ready: true });
+    s = tournamentReducer(s, { type: 'SET_READY', side: 'B', ready: true });
+    s = tournamentReducer(s, { type: 'SET_READY', side: 'A', ready: true });
+    expect(s.ready).toEqual(['B', 'A']);
+    s = tournamentReducer(s, { type: 'SET_READY', side: 'B', ready: false });
+    expect(s.ready).toEqual(['A']);
+    expect(tournamentReducer(s, { type: 'FFA_RESTART' }).ready).toBeUndefined();
+  });
 });
 
 describe('free-for-all history, memes and caller', () => {

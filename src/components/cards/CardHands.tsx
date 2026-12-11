@@ -12,6 +12,8 @@ import { useTransportContext } from '../../hooks/TransportProvider.tsx';
 import { playCard } from '../../services/cardOps.ts';
 import { useRarityOf } from '../../hooks/useCardLook.ts';
 import { Button, Modal } from '../ui.tsx';
+import { isRemote } from '../../engine/oneOff.ts';
+import { useMayScore } from '../../pages/scorer/RemoteSeat.tsx';
 import { CardIcon, RARITY_VAR } from './PowerCard.tsx';
 
 /** Scorer: tactile buttons for the cards each team in the match holds (enabled only when legal). */
@@ -21,6 +23,9 @@ export function CardHands({ state, view, only }: { state: TournamentState; view:
   const [busy, setBusy] = useState(false);
   const rarityOf = useRarityOf();
   const hidden = !!state.settings.cards.hand?.hidden;
+  // Remote: your own hand is always open and only yours is playable; the other side's shows only when hands are not hidden.
+  const remote = isRemote(state);
+  const mayScore = useMayScore();
   // Which hidden hand is open; it covers itself again when the turn or the phase changes.
   const turnKey = `${view.live.phase}|${view.turn?.legIndex}|${view.turn?.visitIndex}|${view.plays.length}`;
   const [peek, setPeek] = useState<string | null>(null);
@@ -46,18 +51,20 @@ export function CardHands({ state, view, only }: { state: TournamentState; view:
   });
   // A hidden hand must not give away whether it holds anything playable right now.
   if (hands.every((h) => !(hidden ? handOf(state.cards, h.teamId) : h.cards).length)) return null;
+  const visible = remote ? hands.filter((h) => mayScore(h.teamId) || !hidden) : hands;
 
   return (
     <div className="grid grid-cols-2 gap-2" aria-label="Power cards">
-      {hands.map(({ side, teamId, cards, energy }) => {
-        const open = !hidden || peek === teamId;
+      {visible.map(({ side, teamId, cards, energy }) => {
+        const mine = !remote || mayScore(teamId);
+        const open = remote || !hidden || peek === teamId;
         return (
         <div key={side} className="min-w-0 space-y-1">
           <p className="truncate text-[11px] font-medium tracking-wide text-text-muted uppercase">
             {teamName(state, teamId)} cards
             {energy ? ` · energy ${energy.left}/${energy.amount}` : ''}
           </p>
-          {hidden && (
+          {hidden && !remote && (
             <Button size="sm" icon={open ? EyeOff : Eye} onClick={() => setPeek(open ? null : teamId)}>
               {open ? 'Hide' : `Show cards (${handOf(state.cards, teamId).length})`}
             </Button>
@@ -73,7 +80,7 @@ export function CardHands({ state, view, only }: { state: TournamentState; view:
                 <button
                   key={inst.instanceId}
                   type="button"
-                  disabled={!check.ok || busy}
+                  disabled={!check.ok || busy || !mine}
                   title={check.ok ? card.rules : check.reason}
                   onClick={() => (card.needsParity ? setParityFor(inst) : void play(inst))}
                   className="flex min-h-11 max-w-full items-center gap-1.5 rounded-md border-2 bg-bg-elevated px-2 text-left text-xs font-semibold transition active:scale-95 disabled:opacity-35"

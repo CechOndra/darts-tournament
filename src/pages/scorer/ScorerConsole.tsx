@@ -1,5 +1,7 @@
 import { AlertTriangle, ArrowLeft, Crosshair, Dumbbell, PauseCircle, Wrench, FastForward, Keyboard, Lock, Megaphone, MegaphoneOff, Play, RotateCcw, ShieldAlert, SkipForward } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { CoinTossOverlay } from '../../components/match/CoinToss.tsx';
+import { handOf } from '../../engine/cardPool.ts';
 import { ActiveEffects } from '../../components/cards/ActiveEffects.tsx';
 import { CardHands } from '../../components/cards/CardHands.tsx';
 import { CheckoutRoutes } from '../../components/match/CheckoutRoutes.tsx';
@@ -19,7 +21,7 @@ import { restrictedPoints } from '../../engine/cardEffects.ts';
 import { CARD_BY_ID } from '../../engine/cardCatalog.ts';
 import { startableTeams } from '../../engine/matchReducer.ts';
 import { isOneOff, isRemote } from '../../engine/oneOff.ts';
-import { SeatBadge, useMayScore } from './RemoteSeat.tsx';
+import { ALL, allReady, ReadyPanel, remoteSides, SeatBadge, useMayScore, useSeat } from './RemoteSeat.tsx';
 import { teamsToChoose } from '../../engine/hands.ts';
 import { HandChooser } from './HandChooser.tsx';
 import { MatchOver } from '../../components/match/MatchOver.tsx';
@@ -33,7 +35,7 @@ import { playersOfTeam, teamName, upNextMatch } from '../../engine/selectors.ts'
 import type { Multiplier } from '../../engine/scoring.ts';
 import { useDispatch, useTournamentState, useTransportContext } from '../../hooks/TransportProvider.tsx';
 import { useDuty, useMatchView } from '../../hooks/useMatch.ts';
-import { throwDart, undoDart } from '../../services/matchOps.ts';
+import { runCoinToss, throwDart, undoDart } from '../../services/matchOps.ts';
 import { countActiveScorers } from '../../services/presence.ts';
 import { useKeypadPrefs } from '../../hooks/useKeypadPrefs.ts';
 import { KeypadSettings, type KeypadControl } from './KeypadSettings.tsx';
@@ -57,6 +59,11 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
   // Practice is only offered while no darts are being scored for real.
   const practiceAllowed = phase === 'UP_NEXT' || phase === 'PRE_MATCH';
   const inPractice = practice && practiceAllowed;
+  const remote = isRemote(state);
+  const mayScore = useMayScore();
+  const toChoose = teamsToChoose(state);
+  // Remote: each phone picks its own side's cards, in any order.
+  const chooser = remote ? toChoose.find((t) => mayScore(t)) : toChoose[0];
 
   return (
     <div className="touch-route flex h-dvh flex-col overflow-hidden bg-bg-primary">
@@ -112,9 +119,13 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
         ) : (
           <>
             {phase === 'UP_NEXT' &&
-              (teamsToChoose(state).length ? (
+              (chooser ? (
                 // Keyed: the next side starts from a fresh, covered screen.
-                <HandChooser key={teamsToChoose(state)[0]} state={state} teamId={teamsToChoose(state)[0]!} />
+                <HandChooser key={chooser} state={state} teamId={chooser} />
+              ) : toChoose.length ? (
+                <Panel className="col-span-2 items-center justify-center text-center">
+                  <p className="font-display text-2xl uppercase">Waiting for {toChoose.map((t) => teamName(state, t)).join(' and ')} to choose cards</p>
+                </Panel>
               ) : (
                 <UpNextPhase onPractice={() => setPractice(true)} />
               ))}
@@ -124,6 +135,8 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
           </>
         )}
       </main>
+      {remote && <RemoteDriver state={state} />}
+      {remote && <RemoteCoin state={state} />}
       {toolsOpen && <TableTools state={state} onClose={() => setToolsOpen(false)} />}
       {keypadOpen && (
         <Modal title="Keypad layout" wide onClose={() => setKeypadOpen(false)}>
@@ -184,7 +197,9 @@ function UpNextPhase({ onPractice }: { onPractice: () => void }) {
       </Panel>
       <Panel className="justify-center">
         {!teams && <Notice tone="info">Waiting for earlier results before this match can start.</Notice>}
-        {match.suspended ? (
+        {isRemote(state) ? (
+          <ReadyPanel state={state} />
+        ) : match.suspended ? (
           <>
             <Notice tone="warning">
               <span className="flex items-center gap-2">
@@ -410,3 +425,46 @@ function PostMatchPhase() {
 
 /** The side that threw the match's latest dart. */
 const lastThrowTeam = (state: TournamentState, matchId: string): string | undefined => state.throws.findLast((t) => t.matchId === matchId)?.teamId;
+
+function RemoteCoin({ state }: { state: TournamentState }) {
+  return <CoinTossOverlay state={state} view={useMatchView(state)} phone />;
+}
+
+/**
+ * Remote play runs the start itself, from one phone only (the first side's, or one scoring for everyone):
+ * all Ready -> start the match -> coin toss if the rule says so -> game on once the starter is known.
+ * A bull-up or manual choice is tapped on any phone. Pre-match power cards keep the Begin button manual.
+ */
+function RemoteDriver({ state }: { state: TournamentState }) {
+  const seat = useSeat();
+  const dispatch = useDispatch();
+  const { transport } = useTransportContext();
+  const view = useMatchView(state);
+  const done = useRef('');
+  const driver = seat === ALL || seat === remoteSides(state)[0]?.key;
+  const phase = state.live?.phase ?? 'UP_NEXT';
+  const match = upNextMatch(state);
+  const setup = view?.setup;
+  const once = (key: string, run: () => void) => {
+    if (done.current === key) return;
+    done.current = key;
+    run();
+  };
+  const startKey = phase === 'UP_NEXT' && match && allReady(state) && !teamsToChoose(state).length ? match.id : null;
+  const tossKey = phase === 'PRE_MATCH' && setup && !setup.firstTeam && setup.decision === 'VIRTUAL_COIN_TOSS' ? `toss-${view!.match.id}` : null;
+  const preCards = !!view && view.teamIds && (['home', 'away'] as const).some((s) => handOf(state.cards, view.teamIds[s]).some((i) => CARD_BY_ID[i.cardTypeId].timing === 'PRE_MATCH'));
+  const beginKey = phase === 'PRE_MATCH' && setup?.firstTeam && !preCards ? `begin-${view!.match.id}` : null;
+  useEffect(() => {
+    if (!driver) return;
+    if (startKey) once(`start-${startKey}`, () => void dispatch({ type: 'START_MATCH', matchId: startKey, at: Date.now() }, { persist: 'immediate' }));
+    if (tossKey) once(tossKey, () => void runCoinToss(transport, view!.currentLegIndex));
+  });
+  // Game on after the coin has landed on every phone (or straight away for a tapped choice).
+  useEffect(() => {
+    if (!driver || !beginKey) return;
+    const t = setTimeout(() => void dispatch({ type: 'BEGIN_PLAY' }, { persist: 'immediate' }), setup?.resolvedBy === 'COIN_TOSS' ? 5600 : 1500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [driver, beginKey]);
+  return null;
+}

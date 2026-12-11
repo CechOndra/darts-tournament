@@ -35,6 +35,10 @@ const isMovable = (m: Match | undefined) => !!m && m.status === 'SCHEDULED';
 /** Pure reducer: (state, action) -> new state. Never mutates its inputs; invalid actions are no-ops. */
 export function tournamentReducer(input: TournamentState, action: EngineAction): TournamentState {
   const state = migrateState(input);
+  if (action.type === 'START_MATCH') {
+    const next = matchReducer(state, action);
+    return next.live && !state.live ? { ...next, ready: undefined } : next;
+  }
   if (isMatchAction(action)) return matchReducer(state, action);
   if (isCardAction(action)) return cardsReducer(state, action);
   switch (action.type) {
@@ -50,7 +54,11 @@ export function tournamentReducer(input: TournamentState, action: EngineAction):
     case 'FFA_SET_PHOTOS':
       return state.ffa ? { ...state, ffa: { ...state.ffa, config: { ...state.ffa.config, photos: action.value } } } : state;
     case 'FFA_RESTART':
-      return state.ffa ? { ...state, ffa: ffaRestart(state.ffa) } : state;
+      return state.ffa ? { ...state, ffa: ffaRestart(state.ffa), ready: undefined } : state;
+    case 'SET_READY': {
+      const rest = (state.ready ?? []).filter((s) => s !== action.side);
+      return { ...state, ready: action.ready ? [...rest, action.side] : rest };
+    }
     case 'FFA_SPIN':
       return state.ffa ? { ...state, ffa: ffaSpin(state.ffa, action.pick, action.at) } : state;
     case 'FFA_SKIP_WHEEL':

@@ -56,6 +56,7 @@ export type EngineAction =
   | { type: 'FFA_THROW'; segment: number; multiplier: Multiplier }
   | { type: 'FFA_UNDO' }
   | { type: 'FFA_RESTART' }
+  | { type: 'SET_READY'; side: string; ready: boolean }
   | { type: 'FFA_SPIN'; pick: number; at: number }
   | { type: 'FFA_SKIP_WHEEL'; rest: number[] }
   | { type: 'FFA_SET_WHEEL_SECONDS'; seconds: number }
