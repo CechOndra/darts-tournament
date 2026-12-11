@@ -120,6 +120,7 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 - [ ] 8.1 New match with "Remote play" on: send the scorer link + PIN (Share invite under Live Operations), both phones type the PIN and see "Who are you?"
 - [ ] 8.1b Every phone presses "I'm ready"; when all have, the match starts by itself: coin toss animation on every phone (or tap the bull-up winner), then the starter's keypad unlocks
 - [ ] 8.1c Power cards remote: each phone picks/plays only its own cards; with "Hide hands" on you do not see the other side's cards, with it off you see them but cannot play them
+- [ ] 8.1d Bull-off on the board ("Who throws first: Closest to bull"): each side taps where its dart landed and confirms (one tablet in turn, or each phone its own side remote); closest wins, the board shows both darts, then the game starts by itself; both in the inner bull = throw again
 - [ ] 8.2 Each phone picks its side: keypad works only on your turn, the other phone shows "Waiting for X to throw", darts show up on both phones within a second
 - [ ] 8.3 Undo works only for your own last darts; after the opponent threw, your Undo says "Ask to undo": their phone gets Allow/Decline, Allow takes back their darts and yours and it is your turn again
 - [ ] 8.3b Neither phone gets stuck on the wrong turn (if one ever does, it should fix itself within about 5 seconds)

@@ -3,6 +3,7 @@ import { giveTo } from './cardPool.ts';
 import { computeMatchView, initialLegSetup, nextLegSetup, replayStoredMatch } from './match.ts';
 import { checkoutTypeOf, dartPoints, isValidDart, type Multiplier } from './scoring.ts';
 import { matchTeams } from './standings.ts';
+import { bullDartsNeeded, bullOffWinner, isBullDecision } from './bullOff.ts';
 import type { TournamentState } from './state.ts';
 import type { DartThrow, LegSetup, LiveMatch, Match, Side } from './types.ts';
 
@@ -25,6 +26,10 @@ export type MatchAction =
       /** Set when resolving a pending decision (coin toss, bull-up, shootout, manual pick). */
       resolvedBy?: 'COIN_TOSS' | 'BULL_UP' | 'SHOOTOUT' | 'MANUAL';
     }
+  /** Bull-off on the drawn board: where one dart of `side` landed (board units, see bullOff.ts). */
+  | { type: 'BULL_OFF_DART'; legIndex: number; side: Side; x: number; y: number }
+  /** Take back `side`'s last bull-off dart (only until the bull-off is decided). */
+  | { type: 'BULL_OFF_UNDO'; legIndex: number; side: Side }
   | { type: 'BEGIN_PLAY' }
   | { type: 'THROW_DART'; id: string; segment: number; multiplier: Multiplier; at: number }
   | { type: 'UNDO_DART' }
@@ -42,6 +47,8 @@ const MATCH_ACTIONS = new Set<string>([
   'ABORT_MATCH',
   'DEFER_MATCH',
   'SET_LEG_START',
+  'BULL_OFF_DART',
+  'BULL_OFF_UNDO',
   'BEGIN_PLAY',
   'THROW_DART',
   'UNDO_DART',
@@ -225,6 +232,35 @@ export function matchReducer(state: TournamentState, action: MatchAction): Tourn
         next = action.resolvedBy
           ? { ...next, firstTeam: action.firstTeam, ruleFirstTeam: action.firstTeam, resolvedBy: action.resolvedBy }
           : { ...next, firstTeam: action.firstTeam };
+      }
+      return { ...state, live: setLegSetup(view.live, action.legIndex, next) };
+    }
+
+    case 'BULL_OFF_DART':
+    case 'BULL_OFF_UNDO': {
+      const view = computeMatchView(state);
+      if (!view || view.live.phase === 'POST_MATCH' || action.legIndex !== view.currentLegIndex || view.dartsThrownInLeg > 0) return state;
+      const setup = view.live.legSetups[action.legIndex];
+      if (!setup || setup.firstTeam || !isBullDecision(setup.decision)) return state;
+      const mine = setup.bullOff?.[action.side] ?? [];
+      if (action.type === 'BULL_OFF_UNDO') {
+        if (!mine.length) return state;
+        return { ...state, live: setLegSetup(view.live, action.legIndex, { ...setup, bullOff: { ...setup.bullOff, [action.side]: mine.slice(0, -1) } }) };
+      }
+      const players = (side: Side) => state.teams.find((t) => t.id === view.teamIds[side])?.playerIds.length ?? 1;
+      const need = (side: Side) => bullDartsNeeded(setup.decision, players(side));
+      const { x, y } = action;
+      if (!Number.isFinite(x) || !Number.isFinite(y) || Math.hypot(x, y) > 2 || mine.length >= need(action.side)) return state;
+      const bullOff = { ...setup.bullOff, [action.side]: [...mine, { x, y }] };
+      const home = bullOff.home ?? [];
+      const away = bullOff.away ?? [];
+      let next: LegSetup = { ...setup, bullOff };
+      if (home.length >= need('home') && away.length >= need('away')) {
+        const winner = bullOffWinner({ home, away });
+        next =
+          winner === 'TIE'
+            ? { ...setup, bullOff: {}, bullOffTies: (setup.bullOffTies ?? 0) + 1 }
+            : { ...next, firstTeam: winner, ruleFirstTeam: winner, resolvedBy: 'BULL_UP' };
       }
       return { ...state, live: setLegSetup(view.live, action.legIndex, next) };
     }
