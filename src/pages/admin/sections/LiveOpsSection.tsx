@@ -8,6 +8,9 @@ import { useAsyncAction } from '../../../hooks/useTransport.ts';
 import { describeControlError } from '../../../services/control/index.ts';
 import { countActiveScorers, countByRole } from '../../../services/presence.ts';
 import { recallPin } from '../../../services/pinMemory.ts';
+import { appUrl } from '../../../services/links.ts';
+import { isRemote } from '../../../engine/oneOff.ts';
+import { useTournamentState } from '../../../hooks/TransportProvider.tsx';
 import { backupFileName, createBackup, parseBackup, rotatePinAndKick } from '../../../services/tournamentOps.ts';
 import type { TournamentState } from '../../../engine/state.ts';
 
@@ -20,6 +23,7 @@ export function PinRotation({ compact = false }: { compact?: boolean }) {
   const saved = recallPin(transport.tournamentId);
   const { busy, error, run } = useAsyncAction();
   const scorers = countActiveScorers(peers);
+  const remote = isRemote(useTournamentState());
 
   const rotate = async () => {
     if (!hostToken) return;
@@ -32,7 +36,8 @@ export function PinRotation({ compact = false }: { compact?: boolean }) {
 
   return (
     <div className="space-y-2">
-      {scorers > 1 && (
+      {remote && <RemoteInvite pin={saved} />}
+      {scorers > 1 && !remote && (
         <Notice tone="danger">
           <span className="flex items-center gap-2 font-semibold">
             <ShieldAlert size={16} aria-hidden /> {scorers} scorer devices are unlocked. Rotate the PIN to kick everyone out.
@@ -227,5 +232,32 @@ export function LiveOpsSection({ state }: { state: TournamentState }) {
         </Modal>
       )}
     </div>
+  );
+}
+
+/** Remote play: what to send the other players. The scorer link follows the live match, so a rematch needs no new link. */
+function RemoteInvite({ pin }: { pin: string | null }) {
+  const [copied, setCopied] = useState(false);
+  const link = appUrl('scorer');
+  const text = `Darts: open ${link}${pin ? ` and type the PIN ${pin}` : ''}, then pick who you are.`;
+  const share = async () => {
+    try {
+      if (navigator.share) await navigator.share({ text });
+      else {
+        await navigator.clipboard.writeText(text);
+        setCopied(true);
+      }
+    } catch {
+      // share sheet closed
+    }
+  };
+  return (
+    <Notice tone="info">
+      <span className="block font-semibold">Remote play: send the players this link and the PIN.</span>
+      <span className="block break-all font-mono text-xs">{link}</span>
+      <Button size="sm" icon={Smartphone} className="mt-2" onClick={() => void share()}>
+        {copied ? 'Copied' : 'Share invite'}
+      </Button>
+    </Notice>
   );
 }

@@ -32,6 +32,7 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
   const [format, setFormat] = useState<MatchFormat>('BO3');
   const [rules, setRules] = useState<GameRules>(() => structuredClone(MATCH_RULES));
   const [ranked, setRanked] = useState(true);
+  const [remote, setRemote] = useState(false);
   const [checkoutRoutes, setCheckoutRoutes] = useState<FinishType[]>();
   const [hand, setHand] = useState<HandSetup>();
   const [stage, setStage] = useState<StageExtras>({});
@@ -63,6 +64,7 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
       const state = buildTournament(oneOffSetup({ id, createdAt: Date.now(), sides, library, format, rules, ranked, hand, teamNames }));
       if (checkoutRoutes) state.settings.visibility.checkoutRoutes = checkoutRoutes;
       applyStageExtras(state, stage);
+      if (remote) state.meta = { ...state.meta!, remote };
       await createLiveMatch(api, hostToken, state, pin, getClientId());
       onStarted(id, pin);
     }, describeControlError);
@@ -209,6 +211,7 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
           ))}
         </fieldset>
         <Toggle label="Ranked match" description="Ranked matches will count in player history and head-to-head. Off = just for fun." checked={ranked} onChange={setRanked} />
+        <Toggle label="Remote play" description="Players at different boards: each phone opens the scorer link, types the scorer PIN and scores only its own turns." checked={remote} onChange={setRemote} />
         {error && <Notice tone="danger">{error}</Notice>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={onCancel}>Cancel</Button>

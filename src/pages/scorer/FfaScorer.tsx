@@ -4,7 +4,8 @@ import { FfaPlay, type FfaLook } from '../../components/match/FfaBoard.tsx';
 import { useRecent } from '../../components/match/FfaWheel.tsx';
 import { FullscreenButton } from '../../components/StatusIndicators.tsx';
 import { Button } from '../../components/ui.tsx';
-import { ffaLabels, shuffled, wheelRemaining, wheelSeconds } from '../../engine/ffa.ts';
+import { ffaLabels, ffaView, shuffled, wheelRemaining, wheelSeconds } from '../../engine/ffa.ts';
+import { SeatBadge, useMayScore } from './RemoteSeat.tsx';
 import { useDispatch, useTournamentState } from '../../hooks/TransportProvider.tsx';
 import { usePresenceRole } from '../../hooks/useTransport.ts';
 import { DeviceSound } from './DeviceSound.tsx';
@@ -16,8 +17,14 @@ export function FfaControl({ look = 'normal' }: { look?: FfaLook }) {
   const dispatch = useDispatch();
   const turning = useRecent(game?.config.spin?.at, (game ? wheelSeconds(game.config) : 5) * 1000 + 2500);
   const wheelBusy = turning || !!(game?.config.wheel && !game.config.wheelDone);
+  const mayScore = useMayScore();
   if (!game) return null;
   const send = (action: Parameters<typeof dispatch>[0]) => void dispatch(action, { persist: 'immediate' });
+  // Remote play: players are keyed by name, which survives reordering.
+  const view = ffaView(game);
+  const { names } = game.config;
+  const myTurn = view.winner !== null || mayScore(names[view.current]);
+  const mineLast = !view.latest || mayScore(names[view.latest.visit.player]);
   return (
     <>
     {game.darts.length === 0 && !wheelBusy && <FfaOrder names={ffaLabels(game.config)} onOrder={(order) => send({ type: 'FFA_ORDER', order })} />}
@@ -33,12 +40,14 @@ export function FfaControl({ look = 'normal' }: { look?: FfaLook }) {
       }}
       look={look}
       routes={state?.settings.visibility.checkoutRoutes}
-      onDart={(segment, multiplier) => send({ type: 'FFA_THROW', segment, multiplier })}
-      onUndo={() => send({ type: 'FFA_UNDO' })}
+      onDart={(segment, multiplier) => myTurn && send({ type: 'FFA_THROW', segment, multiplier })}
+      onUndo={() => mineLast && send({ type: 'FFA_UNDO' })}
+      waiting={myTurn ? undefined : ffaLabels(game.config)[view.current]}
+      canUndo={game.darts.length > 0 && mineLast}
       resultActions={
         <>
           <Button variant="primary" icon={RotateCcw} onClick={() => send({ type: 'FFA_RESTART' })}>Play again</Button>
-          <Button onClick={() => send({ type: 'FFA_UNDO' })}>Undo last dart</Button>
+          <Button disabled={!mineLast} onClick={() => send({ type: 'FFA_UNDO' })}>Undo last dart</Button>
         </>
       }
     />
@@ -93,8 +102,9 @@ export function FfaScorer({ onLock }: { onLock: () => void }) {
     <div className={`touch-route flex min-h-dvh flex-col gap-3 bg-bg-primary ${compact ? 'h-dvh p-2' : 'p-4'}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="font-display text-lg tracking-wide uppercase">Free-for-all · {state?.ffa?.config.startingScore}</h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button size="sm" icon={next.icon} onClick={cycle} title={`Switch to the ${next.label.toLowerCase()}`}>{next.label}</Button>
+          <SeatBadge />
           <DeviceSound />
           <FullscreenButton />
           <Button size="sm" icon={LockKeyhole} onClick={onLock}>Lock</Button>

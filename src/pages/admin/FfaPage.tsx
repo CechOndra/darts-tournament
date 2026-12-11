@@ -44,6 +44,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
   const [winSong, setWinSong] = useState(true);
   const [legSong, setLegSong] = useState(true);
   const [gameOn, setGameOn] = useState(true);
+  const [remote, setRemote] = useState(false);
   const [callNext, setCallNext] = useState(true);
 
   useEffect(() => {
@@ -72,7 +73,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
       const game = newFfa({ names, startingScore, mode, legsToWin: legs, ids: chosen.map((p) => p?.id ?? ''), nicknames: chosen.map((p) => p?.nickname ?? ''), avatars: chosen.map((p) => p?.avatarDataUrl ?? null), photos, wheel: starts === 'WHEEL' || undefined, wheelSeconds: starts === 'WHEEL' ? Math.min(30, Math.max(2, Number(spinSeconds) || 5)) : undefined });
       const state = {
         ...base,
-        meta: { id, name: names.join(', '), createdAt: Date.now(), kind: 'FFA' as const, ranked },
+        meta: { id, name: names.join(', '), createdAt: Date.now(), kind: 'FFA' as const, ranked, remote: remote || undefined },
         settings: {
           ...base.settings,
           visibility: { ...base.settings.visibility, checkoutRoutes: routes ? [...FINISH_TYPES] : [], dartSounds: sounds ? [...DEFAULT_DART_SOUNDS] : [], scoreCaller: caller, winSong, legSong, gameOn, callNext },
@@ -123,6 +124,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
       <fieldset className="space-y-1">
         <legend className="mb-1 font-display text-sm tracking-widest text-text-muted uppercase">Extras</legend>
         <Toggle label="Counts in statistics" description="Off = just for fun: it stays out of the free-for-all statistics by default." checked={ranked} onChange={setRanked} />
+        <Toggle label="Remote play" description="Players at different boards: each phone opens the scorer link, types the scorer PIN and scores only its own turns." checked={remote} onChange={setRemote} />
         <Toggle label="Player pictures" description="Show each library player's picture on the screens." checked={photos} onChange={setPhotos} />
         <Toggle label="Checkout routes" description="Suggest the finish for a player who is in range." checked={routes} onChange={setRoutes} />
         <Toggle label="Memes" description="The stage meme pop-ups (180, bust, and so on). Which ones are on follows your normal meme settings." checked={memes} onChange={setMemes} />
