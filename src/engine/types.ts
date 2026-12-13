@@ -7,7 +7,8 @@
 import type { CardPool, CardRarity, CardTypeId } from './cardCatalog.ts';
 
 // ------------------------------------------------------------------ enums
-export type MatchFormat = 'BO1' | 'BO3' | 'BO5' | 'BO7';
+/** BO9-BO13 only for practice matches against the bot (first to 5-7); the pickers offer up to BO7. */
+export type MatchFormat = 'BO1' | 'BO3' | 'BO5' | 'BO7' | 'BO9' | 'BO11' | 'BO13';
 export const MATCH_FORMATS: MatchFormat[] = ['BO1', 'BO3', 'BO5', 'BO7'];
 
 export type TournamentMode = 'GROUPS_AND_PLAYOFFS' | 'GROUPS_ONLY' | 'PLAYOFFS_ONLY';
@@ -15,7 +16,8 @@ export type PlayoffRound = 'QF' | 'SF' | 'THIRD_PLACE' | 'FINAL';
 export const PLAYOFF_ROUNDS: PlayoffRound[] = ['QF', 'SF', 'THIRD_PLACE', 'FINAL'];
 export type BracketSize = 2 | 4 | 8;
 
-export type StartingScore = 301 | 501;
+/** 701 only for practice matches against the bot. */
+export type StartingScore = 301 | 501 | 701;
 export type CheckoutMode = 'STRAIGHT_OUT' | 'SINGLE_DOUBLE_OUT' | 'DOUBLE_OUT' | 'MASTER_OUT' | 'HYBRID_SUB_50';
 export type FirstThrowRule =
   | 'LOWER_SEED_FIRST'

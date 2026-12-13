@@ -189,6 +189,8 @@ export interface BotConfig {
   /** Legs needed to win the match. */
   firstTo: number;
   botStarts: boolean;
+  /** A coin toss decides who starts (botStarts is then set by newBotGame). */
+  tossed?: boolean;
 }
 
 export interface BotGame {
@@ -224,8 +226,12 @@ export interface BotGameView {
   owners: (0 | 1)[];
 }
 
-export const newBotGame = (config: BotConfig, seed = Math.floor(Math.random() * 2 ** 31)): BotGame => ({ config, seed, darts: [] });
-const oneDartFinish = (r: number, mode: CheckoutMode) => r <= 60 && bestCheckout(r, 1, mode) !== null;
+export const newBotGame = (config: BotConfig, seed = Math.floor(Math.random() * 2 ** 31)): BotGame => ({
+  config: config.tossed ? { ...config, botStarts: mulberry32(seed)() < 0.5 } : config,
+  seed,
+  darts: [],
+});
+export const oneDartFinish = (r: number, mode: CheckoutMode) => r <= 60 && bestCheckout(r, 1, mode) !== null;
 
 export function botGameView(g: BotGame): BotGameView {
   const { startingScore, mode, firstTo, botStarts } = g.config;

@@ -8,7 +8,7 @@ import type { Match, MatchFormat, ScheduledBreak } from './types.ts';
  * Pure: pass `now` in so it is testable and identical on every device.
  */
 
-export const EXPECTED_LEGS: Record<MatchFormat, number> = { BO1: 1, BO3: 2.5, BO5: 4, BO7: 5.5 };
+export const EXPECTED_LEGS: Record<MatchFormat, number> = { BO1: 1, BO3: 2.5, BO5: 4, BO7: 5.5, BO9: 7, BO11: 8.5, BO13: 10 };
 const MAX_GAP_SECONDS = 12 * 60;
 const DEFAULT_BREAK_MINUTES = 15;
 

@@ -23,7 +23,7 @@ export const STATE_SCHEMA_VERSION = 6;
 export interface TournamentState {
   schemaVersion: number;
   /** null until the tournament is initialized from the setup wizard. */
-  meta: { id: string; name: string; createdAt: number; /** Admin switch: shows the match simulator. Never set on a real tournament. */ isTest?: boolean; /** One-off match (missing = tournament). */ kind?: 'MATCH' | 'FFA'; ranked?: boolean; /** Remote play: each phone scores only the side it claimed. */ remote?: boolean; /** In the trash since (ms). */ trashedAt?: number } | null;
+  meta: { id: string; name: string; createdAt: number; /** Admin switch: shows the match simulator. Never set on a real tournament. */ isTest?: boolean; /** One-off match (missing = tournament). */ kind?: 'MATCH' | 'FFA'; ranked?: boolean; /** Remote play: each phone scores only the side it claimed. */ remote?: boolean; /** In the trash since (ms). */ trashedAt?: number; /** Practice match against the bot: the scorer throws its darts; kept out of history and stats. */ bot?: import('./botMatch.ts').BotMatchMeta } | null;
   settings: TournamentSettings;
   /** Ordered by seed (index 0 = seed 1). */
   teams: Team[];

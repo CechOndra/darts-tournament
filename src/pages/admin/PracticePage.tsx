@@ -4,7 +4,7 @@ import { DartKeypad } from '../../components/match/DartKeypad.tsx';
 import { Dartboard, useBoardPref } from '../../components/Dartboard.tsx';
 import { Button, Field, Notice, SegmentedControl, TextInput, Toggle } from '../../components/ui.tsx';
 import { bestRecords, drillLabel, drillThrow, drillUndo, drillView, finishableNumbers, newDrill, type DrillConfig, type DrillSession, type PracticeRecord } from '../../engine/drills.ts';
-import { BOT_LEVELS, botGameView, botLabel, botRecord, botTotals, newBotGame, sdRange, type BotConfig, type BotGame, type BotRecord } from '../../engine/bot.ts';
+import { BOT_LEVELS, botGameView, botRecord, botTotals, newBotGame, sdRange, type BotConfig, type BotGame, type BotRecord } from '../../engine/bot.ts';
 import type { LibraryItem } from '../../engine/library.ts';
 import { dartLabel } from '../../engine/scoring.ts';
 import type { CheckoutMode } from '../../engine/types.ts';
@@ -14,9 +14,12 @@ import { drillTarget, PRACTICE_EVENT, type PracticeEvent } from '../../services/
 import { useKeypadPrefs } from '../../hooks/useKeypadPrefs.ts';
 import { useAsyncAction } from '../../hooks/useTransport.ts';
 import { describeControlError } from '../../services/control/index.ts';
-import { createId } from '../../services/transport/ids.ts';
+import { createId, getClientId } from '../../services/transport/ids.ts';
 import { BotMatch } from './BotMatch.tsx';
 import { BotPicker } from './BotPicker.tsx';
+import { botMatchState, botPracticeRecord } from '../../engine/botMatch.ts';
+import { rememberBotMatch, syncBotMatches } from '../../services/botMatches.ts';
+import { createLiveMatch, randomPin } from '../../services/tournamentOps.ts';
 import { describeLibraryError } from './LibrarySection.tsx';
 
 const SELECT = 'min-h-11 w-full rounded-md border border-border-subtle bg-bg-primary px-2 text-sm';
@@ -59,7 +62,7 @@ function PracticeBroadcast({ session }: { session: DrillSession }) {
 }
 
 /** Host-only practice: pick a player and a drill, play it with the keypad, and keep the results per player. */
-export function PracticePage() {
+export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: string) => void }) {
   const { api, hostToken } = useControl();
   const { busy, error, run } = useAsyncAction();
   const [library, setLibrary] = useState<LibraryItem[]>([]);
@@ -87,7 +90,8 @@ export function PracticePage() {
   const [botDoubles, setBotDoubles] = useState('23');
   const [botSd, setBotSd] = useState('30');
   const [firstTo, setFirstTo] = useState(3);
-  const [botStarts, setBotStarts] = useState(false);
+  const [starter, setStarter] = useState<'you' | 'bot' | 'coin'>('coin');
+  const [onStage, setOnStage] = useState(false);
   const [botGame, setBotGame] = useState<BotGame | null>(null);
   const [statsMode, setStatsMode] = useState<CheckoutMode>('DOUBLE_OUT');
   const [hint, setHint] = useState(false);
@@ -96,7 +100,12 @@ export function PracticePage() {
   const liveId = useLiveTournamentId();
 
   useEffect(() => {
-    if (hostToken) api.listLibrary(hostToken).then(setLibrary, (err) => setLoadError(describeLibraryError(err)));
+    if (!hostToken) return;
+    api
+      .listLibrary(hostToken)
+      // Results of bot matches played on the scorer since the last visit.
+      .then(async (items) => [...items, ...(await syncBotMatches(api, hostToken).catch(() => []))])
+      .then(setLibrary, (err) => setLoadError(describeLibraryError(err)));
   }, [api, hostToken]);
 
   const players = library.filter((i) => i.kind === 'PLAYER').sort((a, b) => a.name.localeCompare(b.name));
@@ -129,7 +138,8 @@ export function PracticePage() {
     startingScore,
     mode: out,
     firstTo,
-    botStarts,
+    botStarts: starter === 'bot',
+    tossed: starter === 'coin',
   };
 
   const start = () => {
@@ -139,21 +149,19 @@ export function PracticePage() {
     if (kind === 'BOT') setBotGame((g) => newBotGame(g?.config ?? botConfig));
     else setSession(newDrill(config));
   };
+  const startOnStage = () => {
+    void run(async () => {
+      if (!hostToken || !player) return;
+      const id = `match-${createId().slice(0, 8).toLowerCase()}`;
+      const pin = randomPin();
+      await createLiveMatch(api, hostToken, botMatchState({ id, createdAt: Date.now(), config: botConfig, player }), pin, getClientId());
+      rememberBotMatch(id);
+      onStarted?.(id, pin);
+    }, describeControlError);
+  };
   const saveBot = () => {
     if (!hostToken || !botGame || !player) return;
-    const bot = botRecord(botGame);
-    const practice: PracticeRecord = {
-      playerId: player.id,
-      playerName: player.name,
-      config: botGame.config,
-      label: botLabel(botGame.config),
-      finishedAt: Date.now(),
-      headline: `${bot.won ? 'Won' : 'Lost'} ${bot.legsFor}-${bot.legsAgainst}, ${((bot.points / Math.max(1, bot.darts)) * 3).toFixed(1)} avg`,
-      stats: [],
-      metric: bot.won ? 1 : 0,
-      lowerIsBetter: false,
-      bot,
-    };
+    const practice = botPracticeRecord(botGame.config, botRecord(botGame), player, Date.now());
     void run(async () => {
       const item: LibraryItem = { id: createId('lib'), kind: 'PRACTICE', name: `${player.name} · ${practice.label}`, practice };
       await api.saveLibrary(hostToken, [item]);
@@ -376,26 +384,47 @@ export function PracticePage() {
           )}
           <Field label="Start from">{() => <SegmentedControl ariaLabel="Bot match start from" value={startingScore} options={([301, 501, 701] as const).map((n) => ({ value: n, label: String(n) }))} onChange={setStartingScore} />}</Field>
           <Field label="Finish with">{() => <SegmentedControl ariaLabel="Bot match finish" value={out} options={OUTS} onChange={setOut} />}</Field>
-          <Field label="First to (legs)">{() => <SegmentedControl ariaLabel="First to" value={firstTo} options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }))} onChange={setFirstTo} />}</Field>
-          <Field label="Throws first">{() => <SegmentedControl ariaLabel="Throws first" value={botStarts ? 'bot' : 'you'} options={[{ value: 'you', label: player?.name ?? 'You' }, { value: 'bot', label: 'Bot' }]} onChange={(v) => setBotStarts(v === 'bot')} />}</Field>
+          <Field label="First to (legs)">{() => <SegmentedControl ariaLabel="First to" value={firstTo} options={[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: String(n) }))} onChange={setFirstTo} />}</Field>
+          <Field label="Throws first">{() => <SegmentedControl ariaLabel="Throws first" value={starter} options={[{ value: 'coin', label: 'Coin toss' }, { value: 'you', label: player?.name ?? 'You' }, { value: 'bot', label: 'Bot' }]} onChange={setStarter} />}</Field>
           <p className="text-sm text-text-muted">Legs alternate who throws first.</p>
+          {onStarted && (
+            <Toggle
+              label="Play on the scorer and stage"
+              description={player ? 'Starts a live match: you score on the scorer tablet, which throws the bot\'s darts too, and the stage shows it. The result goes to these practice stats (not the match history) when you open Practice again.' : 'Pick a player first: the result is saved to them.'}
+              checked={onStage && !!player}
+              disabled={!player}
+              onChange={setOnStage}
+            />
+          )}
         </div>
       )}
-      <Button variant="primary" icon={Play} disabled={impossible} onClick={start}>Start</Button>
+      <Button variant="primary" icon={Play} disabled={impossible} busy={busy && kind === 'BOT' && onStage} onClick={kind === 'BOT' && onStage && player ? startOnStage : start}>
+        {kind === 'BOT' && onStage && player ? 'Start on the scorer' : 'Start'}
+      </Button>
+      {kind === 'BOT' && onStage && error && <Notice tone="danger">{error}</Notice>}
 
       {player && (
         <section className="space-y-3">
-          <h3 className="font-display text-sm tracking-widest text-text-muted uppercase">{player.name}: best results</h3>
-          {records.length === 0 ? <p className="text-sm text-text-muted">Nothing saved yet.</p> : (
+          {records.length === 0 ? (
             <>
-              <ul className="space-y-1 text-sm">
-                {bestRecords(records.filter((r) => !r.bot)).map((r) => (
-                  <li key={r.label} className="flex justify-between gap-3 rounded bg-bg-elevated/60 px-3 py-1.5">
-                    <span>{r.label}</span>
-                    <strong>{r.headline}</strong>
-                  </li>
-                ))}
-              </ul>
+              <h3 className="font-display text-sm tracking-widest text-text-muted uppercase">{player.name}: best results</h3>
+              <p className="text-sm text-text-muted">Nothing saved yet.</p>
+            </>
+          ) : (
+            <>
+              {records.some((r) => !r.bot) && (
+                <>
+                  <h3 className="font-display text-sm tracking-widest text-text-muted uppercase">{player.name}: best results</h3>
+                  <ul className="space-y-1 text-sm">
+                    {bestRecords(records.filter((r) => !r.bot)).map((r) => (
+                      <li key={r.label} className="flex justify-between gap-3 rounded bg-bg-elevated/60 px-3 py-1.5">
+                        <span>{r.label}</span>
+                        <strong>{r.headline}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
               <BotStats records={records.flatMap((r) => (r.bot ? [r.bot] : []))} mode={statsMode} onMode={setStatsMode} />
               <h3 className="font-display text-sm tracking-widest text-text-muted uppercase">Latest</h3>
               <ul className="space-y-1 text-sm text-text-muted">

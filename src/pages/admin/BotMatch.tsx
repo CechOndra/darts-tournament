@@ -98,6 +98,11 @@ export function BotMatch({
         <p className="font-display text-lg tracking-wide uppercase">
           {botLabel(game.config)} · Leg {view.leg}
         </p>
+        {game.config.tossed && view.leg === 1 && (
+          <p role="status" className="rounded-full bg-accent-gold/20 px-3 py-1 text-sm font-semibold">
+            Coin toss: {game.config.botStarts ? botName : playerName} throws first
+          </p>
+        )}
         <div className="flex gap-2">
           <Button size="sm" icon={Target} aria-pressed={board} onClick={() => setBoard(!board)}>{board ? 'Hide board' : 'Board'}</Button>
           <Button size="sm" icon={RotateCcw} onClick={onRestart}>Restart</Button>

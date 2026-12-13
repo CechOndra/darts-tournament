@@ -134,6 +134,11 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 - [ ] 9.4 Random targets: 3 darts per target by default, each dart shows a green tick or red cross; switching to 2 or 1 darts works; Singles/Doubles/Trebles switches and the Only... buttons, the % boxes grey out when only one ring is on
 - [ ] 9.5 Checkout drill with 10+ darts per attempt: slots fit and the drill finishes
 - [ ] 9.6 Dartboard picture (Board / Hide board): on PC and laptop it sits next to the keypad, on a tablet inside the target box, on phones it is off at first and small when switched on; the lit bed is easy to spot (even a treble)
+- [ ] 9.7 Bot on the scorer and stage (Practice > vs Bot, pick a player, switch on "Play on the scorer and stage", Start on the scorer): admin opens the match with its PIN; on the scorer tablet you enter your darts and the tablet throws the bot's darts by itself (pause, then one by one); the stage shows the bot with a robot picture, caller and sounds work
+- [ ] 9.8 Undo on the scorer after the bot threw takes back the bot's visit and your last dart, and the bot does not throw again until you have
+- [ ] 9.9 After the match, open Admin > Practice: the result is in the player's "Against the bot" table and not in History & stats; once another match goes live (or Stop Live), the bot match disappears from the matches list the next time Practice is opened
+- [ ] 9.10 Throws first = Coin toss: a coin toss on the scorer (on the stage too) and on the Practice-page match a "Coin toss: X throws first" note; First to goes up to 7
+- [ ] 9.11 Pop theme everywhere: login, tournament list, Practice and History with no tournament open
 
 ## Done
 

@@ -53,5 +53,7 @@ export function useThemeSync(theme: ThemeSettings | undefined): void {
   const background = theme?.background;
   useEffect(() => {
     applyTheme(preset ? { preset, accent: accent ?? null, secondary: secondary ?? null, background: background ?? null } : undefined);
+    // Leaving the tournament goes back to the default theme instead of keeping this one.
+    return () => applyTheme(undefined);
   }, [preset, accent, secondary, background]);
 }

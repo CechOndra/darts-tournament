@@ -45,7 +45,7 @@ export interface MatchRecord {
 export function summarize(state: TournamentState): MatchRecord[] {
   const meta = state.meta;
   const oneOff = isOneOff(state);
-  if (!meta || (!oneOff && meta.isTest)) return [];
+  if (!meta || (!oneOff && meta.isTest) || meta.bot) return []; // bot matches count only in the practice stats
   // The tournament's "group matches only" stats option must not hide its playoff darts here.
   const { visits, legs } = collectStats({ ...state, settings: { ...state.settings, visibility: { ...state.settings.visibility, statsScope: 'ALL_MATCHES' } } });
   return state.matches.flatMap((match): MatchRecord[] => {
