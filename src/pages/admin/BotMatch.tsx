@@ -1,9 +1,11 @@
-import { Bot, Play, RotateCcw, Save, Trophy, User } from 'lucide-react';
+import { Bot, Play, RotateCcw, Save, Target, Trophy, User } from 'lucide-react';
 import { useEffect, useMemo, type Dispatch, type SetStateAction } from 'react';
 import { DartKeypad } from '../../components/match/DartKeypad.tsx';
+import { Dartboard, useBoardPref } from '../../components/Dartboard.tsx';
 import { Button, Notice } from '../../components/ui.tsx';
 import { avg3, BOT_LEVELS, botGameView, botLabel, botThrow, playerThrow, playerUndo, type BotGame, type BotSide } from '../../engine/bot.ts';
 import { bestCheckout } from '../../engine/checkout.ts';
+import { exact } from '../../engine/drills.ts';
 import { dartLabel } from '../../engine/scoring.ts';
 import type { useKeypadPrefs } from '../../hooks/useKeypadPrefs.ts';
 
@@ -34,6 +36,7 @@ export function BotMatch({
   error: string | null;
 }) {
   const view = useMemo(() => botGameView(game), [game]);
+  const [board, setBoard] = useBoardPref();
   const botTurn = !view.done && view.turn === 1;
   const botName = game.config.level === null ? 'Custom bot' : `${BOT_LEVELS[game.config.level]!.name} bot`;
 
@@ -44,10 +47,13 @@ export function BotMatch({
     return () => clearTimeout(t);
   }, [botTurn, game.darts.length, view.current.length, setGame]);
 
+  const you = view.sides[0];
+  const yourRoute = !view.done && view.turn === 0 && you.remaining <= 170 ? bestCheckout(you.remaining, 3 - view.current.length, game.config.mode) : null;
+
   const column = (i: 0 | 1) => {
     const s = view.sides[i];
     const active = !view.done && view.turn === i;
-    const route = i === 0 && active && s.remaining <= 170 ? bestCheckout(s.remaining, 3 - view.current.length, game.config.mode) : null;
+    const route = i === 0 ? yourRoute : null;
     const shown = active ? view.current : (s.last?.darts ?? []);
     return (
       <div className={`surface space-y-2 p-4 ${active ? 'border-accent-gold/70' : 'opacity-80'}`}>
@@ -58,7 +64,10 @@ export function BotMatch({
           </span>
           <span className="tabular-nums" aria-label="Legs won">{s.legs}</span>
         </p>
-        <p className="font-display text-6xl leading-none font-bold tabular-nums">{s.remaining}</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-display text-6xl leading-none font-bold tabular-nums">{s.remaining}</p>
+          {board && route && <Dartboard aims={[exact(route.darts[0]!)]} className="w-24 shrink-0 sm:w-36 lg:hidden" />}
+        </div>
         <div className="flex gap-2">
           {[0, 1, 2].map((k) => (
             <span key={k} className={`flex h-9 w-14 items-center justify-center rounded-md border font-mono font-bold ${shown[k] ? 'border-accent-info/70 bg-accent-info/10' : 'border-dashed border-border-strong text-text-muted'}`}>
@@ -90,6 +99,7 @@ export function BotMatch({
           {botLabel(game.config)} · Leg {view.leg}
         </p>
         <div className="flex gap-2">
+          <Button size="sm" icon={Target} aria-pressed={board} onClick={() => setBoard(!board)}>{board ? 'Hide board' : 'Board'}</Button>
           <Button size="sm" icon={RotateCcw} onClick={onRestart}>Restart</Button>
           <Button size="sm" onClick={onBack}>Back</Button>
         </div>
@@ -128,7 +138,8 @@ export function BotMatch({
           </div>
         </div>
       ) : (
-        <div className="surface mx-auto h-[26rem] max-w-3xl p-3">
+        <div className="flex justify-center gap-4">
+        <div className="surface h-[26rem] max-w-3xl flex-1 p-3">
           <DartKeypad
             layout={keypad.layout}
             stickyModifier={keypad.prefs.stickyModifier}
@@ -138,6 +149,9 @@ export function BotMatch({
             onUndo={() => setGame((g) => g && playerUndo(g))}
             canUndo={view.owners.includes(0)}
           />
+        </div>
+        {/* Wide screens: always there (so the keypad does not jump), lit when you have a finish. */}
+        {board && <Dartboard aims={yourRoute ? [exact(yourRoute.darts[0]!)] : []} className="hidden h-[26rem] shrink-0 lg:block" />}
         </div>
       )}
     </div>

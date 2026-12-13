@@ -11,8 +11,11 @@ export type DrillConfig =
   | { kind: 'CLOCK' }
   | { kind: 'CHECKOUT'; min: number; max: number; darts: number; mode: CheckoutMode; attempts: number }
   | { kind: 'SCORING'; target: number | 'TREBLES'; visits: number }
-  /** One dart per target: a random number, a double with `doubleChance` percent, otherwise a treble. */
-  | { kind: 'RANDOM'; darts: number; doubleChance: number }
+  /**
+   * `darts` random targets: a double with `doubleChance` %, a treble with `tripleChance` %, otherwise a single.
+   * `perTarget` darts at each (1 when missing, and tripleChance missing = all the rest: older saved drills).
+   */
+  | { kind: 'RANDOM'; darts: number; doubleChance: number; tripleChance?: number; perTarget?: number }
   | { kind: 'LEG'; startingScore: number; mode: CheckoutMode };
 
 export interface DrillSession {
@@ -33,6 +36,12 @@ export interface DrillResult {
   lowerIsBetter: boolean;
 }
 
+/** What to aim at: ring 0 = any part of the number; segment 25 with ring 0 = the whole bull. */
+export interface Aim {
+  segment: number;
+  ring: 0 | 1 | 2 | 3;
+}
+
 export interface DrillView {
   done: boolean;
   /** What to aim at right now, big. */
@@ -42,8 +51,15 @@ export interface DrillView {
   thrown: DartInput[];
   /** A route to show on request (checkout drill). */
   hint: string | null;
+  /** Where to aim now (for the dartboard picture); a checkout route's next dart only counts once the hint is shown. */
+  aim: Aim[];
+  /** Random drill: hit or miss for each dart at the current target. */
+  marks?: boolean[];
   result: DrillResult;
 }
+
+/** The exact bed a dart lands in, as an aim (bull: 25 outer, 50 inner). */
+export const exact = (d: DartInput): Aim => ({ segment: d.segment, ring: d.segment >= 25 ? 1 : (d.multiplier as 1 | 2 | 3) });
 
 export const CLOCK_ORDER = [...Array.from({ length: 20 }, (_, i) => i + 1), 25];
 const CHECKOUT_MODE_LABEL: Partial<Record<CheckoutMode, string>> = { DOUBLE_OUT: 'double out', SINGLE_DOUBLE_OUT: 'single or double out', STRAIGHT_OUT: 'straight out', MASTER_OUT: 'master out' };
@@ -58,8 +74,12 @@ export function drillLabel(c: DrillConfig): string {
       return `Checkout ${c.min}-${c.max}, ${c.darts} dart${c.darts > 1 ? 's' : ''}, ${CHECKOUT_MODE_LABEL[c.mode] ?? c.mode.toLowerCase()}`;
     case 'SCORING':
       return `${c.target === 'TREBLES' ? 'Trebles' : `${c.target}s`}, ${c.visits} visits`;
-    case 'RANDOM':
-      return `Random targets, ${c.darts} darts, ${c.doubleChance}% doubles`;
+    case 'RANDOM': {
+      if (c.tripleChance === undefined && !c.perTarget) return `Random targets, ${c.darts} darts, ${c.doubleChance}% doubles`;
+      const [s, d, t] = randomMix(c);
+      const mix = [s && `${s}% singles`, d && `${d}% doubles`, t && `${t}% trebles`].filter(Boolean).join(' / ');
+      return `Random targets, ${c.darts} x ${c.perTarget ?? 1} dart${(c.perTarget ?? 1) > 1 ? 's' : ''}, ${mix}`;
+    }
     case 'LEG':
       return `${c.startingScore} leg`;
   }
@@ -67,7 +87,15 @@ export function drillLabel(c: DrillConfig): string {
 
 /** Numbers in [min, max] that can be finished in `darts` darts under `mode`; empty when the range is impossible. */
 export const finishableNumbers = (min: number, max: number, darts: number, mode: CheckoutMode): number[] =>
-  Array.from({ length: Math.max(0, max - min + 1) }, (_, i) => min + i).filter((n) => bestCheckout(n, darts, mode) !== null);
+  // With 4+ darts every score up to 170 can be finished (bogey numbers too), as long as it is not a dead 1.
+  Array.from({ length: Math.max(0, max - min + 1) }, (_, i) => min + i).filter((n) => bestCheckout(n, Math.min(darts, 3), mode) !== null || (darts > 3 && n >= 2));
+
+/** [singles, doubles, trebles] % of a random drill. */
+export function randomMix(c: Extract<DrillConfig, { kind: 'RANDOM' }>): [number, number, number] {
+  const d = Math.min(100, Math.max(0, c.doubleChance));
+  const t = Math.min(100 - d, Math.max(0, c.tripleChance ?? 100 - d));
+  return [100 - d - t, d, t];
+}
 
 /** `attempts` targets from the range, never the same number twice in a row (when there is a choice). */
 export function pickTargets(c: Extract<DrillConfig, { kind: 'CHECKOUT' }>, rng: () => number = Math.random): number[] {
@@ -80,11 +108,13 @@ export function pickTargets(c: Extract<DrillConfig, { kind: 'CHECKOUT' }>, rng: 
   return out;
 }
 
-/** Random drill: segment*10+multiplier per dart (e.g. 173 = T17, 92 = D9). */
+/** Random drill: segment*10+multiplier per target (e.g. 173 = T17, 92 = D9, 51 = S5). */
 export function pickRandomTargets(c: Extract<DrillConfig, { kind: 'RANDOM' }>, rng: () => number = Math.random): number[] {
+  const [, d, t] = randomMix(c);
   return Array.from({ length: c.darts }, () => {
     const segment = 1 + Math.floor(rng() * 20);
-    return segment * 10 + (rng() * 100 < c.doubleChance ? 2 : 3);
+    const r = rng() * 100;
+    return segment * 10 + (r < d ? 2 : r < d + t ? 3 : 1);
   });
 }
 
@@ -112,6 +142,7 @@ export function drillView(s: DrillSession): DrillView {
     return {
       done,
       prompt: done ? 'Done' : target === 25 ? 'Bull' : String(target),
+      aim: done ? [] : [{ segment: target!, ring: 0 }],
       detail: done ? `All 21 targets in ${n} darts` : `${idx} of ${CLOCK_ORDER.length} hit`,
       thrown: n % 3 ? s.darts.slice(-(n % 3)) : [],
       hint: null,
@@ -146,12 +177,14 @@ export function drillView(s: DrillSession): DrillView {
     }
     const done = attempt >= s.targets.length;
     const dartsLeft = c.darts - thrown.length;
+    const route = done ? null : bestCheckout(remaining, dartsLeft, c.mode);
     return {
       done,
       prompt: done ? 'Done' : String(remaining),
       detail: done ? `${made} of ${s.targets.length} finished` : `Attempt ${attempt + 1} of ${s.targets.length} · ${dartsLeft} dart${dartsLeft === 1 ? '' : 's'} left`,
       thrown,
-      hint: done ? null : (bestCheckout(remaining, dartsLeft, c.mode)?.labels.join('  ') ?? null),
+      hint: route?.labels.join('  ') ?? null,
+      aim: route ? [exact(route.darts[0]!)] : [],
       result: {
         darts: n,
         headline: `${made}/${s.targets.length} finished`,
@@ -172,6 +205,7 @@ export function drillView(s: DrillSession): DrillView {
     return {
       done,
       prompt: done ? 'Done' : c.target === 'TREBLES' ? 'Any treble' : String(c.target),
+      aim: done ? [] : c.target === 'TREBLES' ? Array.from({ length: 20 }, (_, i) => ({ segment: i + 1, ring: 3 as const })) : [{ segment: c.target, ring: 0 }],
       detail: done ? `${hits} hits, ${points} points` : `Visit ${visit} of ${c.visits} · ${hits} hits so far`,
       thrown: done ? [] : n % 3 ? s.darts.slice(-(n % 3)) : [],
       hint: null,
@@ -185,28 +219,36 @@ export function drillView(s: DrillSession): DrillView {
     };
   }
   if (c.kind === 'RANDOM') {
-    const total = s.targets.length;
+    const per = c.perTarget ?? 1;
+    const total = s.targets.length * per;
     const used = s.darts.slice(0, total);
     const outcomes = used.map((d, i) => {
-      const seg = Math.floor(s.targets[i]! / 10);
-      const mult = s.targets[i]! % 10;
-      return { mult, hit: d.segment === seg && d.multiplier === mult };
+      const t = s.targets[Math.floor(i / per)]!;
+      const mult = t % 10;
+      return { mult, hit: d.segment === Math.floor(t / 10) && d.multiplier === mult };
     });
     const hits = outcomes.filter((o) => o.hit).length;
-    const of = (mult: number) => outcomes.filter((o) => o.mult === mult);
     const done = n >= total;
-    const t = s.targets[n];
-    const label = t === undefined ? '' : `${t % 10 === 2 ? 'D' : 'T'}${Math.floor(t / 10)}`;
+    const at = Math.floor(n / per);
+    const t = s.targets[at];
+    const seg = t === undefined ? 0 : Math.floor(t / 10);
+    const label = t === undefined ? '' : `${['', 'S', 'D', 'T'][t % 10]}${seg}`;
+    const ringStat = (mult: number, name: string): [string, string][] => {
+      const of = outcomes.filter((o) => o.mult === mult);
+      return of.length ? [[name, `${of.filter((o) => o.hit).length} of ${of.length}`]] : [];
+    };
     return {
       done,
       prompt: done ? 'Done' : label,
-      detail: done ? `${hits} of ${total} hit` : `Dart ${n + 1} of ${total} · ${hits} hit so far`,
-      thrown: [],
+      detail: done ? `${hits} of ${total} hit` : `Target ${at + 1} of ${s.targets.length} · ${hits} hit so far`,
+      thrown: done ? [] : s.darts.slice(at * per),
+      marks: done ? [] : outcomes.slice(at * per).map((o) => o.hit),
       hint: null,
+      aim: done || t === undefined ? [] : [{ segment: seg, ring: (t % 10) as 1 | 2 | 3 }],
       result: {
         darts: used.length,
         headline: `${hits}/${used.length} hit`,
-        stats: [['Hits', `${hits} of ${used.length}`], ['Hit rate', pct(hits, used.length)], ['Doubles', `${of(2).filter((o) => o.hit).length} of ${of(2).length}`], ['Trebles', `${of(3).filter((o) => o.hit).length} of ${of(3).length}`]],
+        stats: [['Hits', `${hits} of ${used.length}`], ['Hit rate', pct(hits, used.length)], ...ringStat(1, 'Singles'), ...ringStat(2, 'Doubles'), ...ringStat(3, 'Trebles')],
         metric: hits,
         lowerIsBetter: false,
       },
@@ -215,12 +257,14 @@ export function drillView(s: DrillSession): DrillView {
   const p = practiceView({ ...newPractice(c.startingScore, c.mode), darts: s.darts });
   const busts = p.visits.filter((v) => v.bust).length;
   const scored = c.startingScore - p.remaining;
+  const legRoute = p.finished || p.remaining > 170 ? null : bestCheckout(p.remaining, 3 - p.current.darts.length, c.mode);
   return {
     done: p.finished,
     prompt: p.finished ? 'Game shot' : String(p.remaining),
     detail: p.finished ? `Finished in ${n} darts` : `${p.visits.length} visits so far`,
     thrown: p.current.darts,
-    hint: p.finished ? null : (bestCheckout(p.remaining, 3 - p.current.darts.length, c.mode)?.labels.join('  ') ?? null),
+    hint: legRoute?.labels.join('  ') ?? null,
+    aim: legRoute ? [exact(legRoute.darts[0]!)] : [],
     result: {
       darts: n,
       headline: p.finished ? `${n} darts` : `${n} darts, not finished`,

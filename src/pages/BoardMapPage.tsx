@@ -4,25 +4,13 @@ import { TournamentScope, useTournamentState } from '../hooks/TransportProvider.
 import { useMatchView } from '../hooks/useMatch.ts';
 import { PRACTICE_EVENT, type PracticeEvent } from '../services/boardMapEvents.ts';
 import { useTransportContext } from '../hooks/TransportProvider.tsx';
+import { BLACK, C, ORDER, R, RINGS, sector, type Pt } from '../components/dartboardGeometry.ts';
 
 /** Projection-mapping canvas: pure black, a second projector aimed at the real dartboard (Milestone 6). */
 
-type Pt = [number, number];
 const STORE = 'board-map-v1';
-const R = 170; // double-ring outer radius, board units
-const C = 200; // board centre in the 400x400 board space
-const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
-// Ring edges (inner, outer) in the same units as R: bull, outer bull, inner single, triple, outer single, double.
-const RINGS = { bull: [0, 6.35], outerBull: [6.35, 15.9], inner: [15.9, 99], triple: [99, 107], outer: [107, 162], double: [162, 170] } as const;
-// Singles on these wedges are black on a real board: a projector can barely light them, so they get a brighter fill + outline.
-const BLACK = new Set([20, 18, 13, 10, 2, 3, 7, 8, 14, 12]);
+// Singles on black wedges: a projector can barely light them, so they get a brighter fill + outline.
 const SRC: Pt[] = [[C, C - R], [C + R, C], [C, C + R], [C - R, C]]; // Top, Right, Bottom, Left
-
-const polar = (r: number, deg: number): Pt => [C + r * Math.sin((deg * Math.PI) / 180), C - r * Math.cos((deg * Math.PI) / 180)];
-function sector(r0: number, r1: number, a0: number, a1: number): string {
-  const [x0, y0] = polar(r1, a0), [x1, y1] = polar(r1, a1), [x2, y2] = polar(r0, a1), [x3, y3] = polar(r0, a0);
-  return `M${x0} ${y0}A${r1} ${r1} 0 0 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 0 0 ${x3} ${y3}Z`;
-}
 
 /** Solve the 3x3 homography taking the 4 src points to the 4 dst points, as a CSS matrix3d. */
 function matrix3d(dst: Pt[]): string {
