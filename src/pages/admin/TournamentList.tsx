@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Modal, Notice, Select, TextInput, Toggle } from '../../components/ui.tsx';
 import { TRASH_DAYS, trashPlan } from '../../engine/history.ts';
 import { useControl } from '../../hooks/ControlProvider.tsx';
+import { isBotMatchId } from '../../engine/botMatch.ts';
+import { syncBotMatches } from '../../services/botMatches.ts';
 import { useAsyncAction } from '../../hooks/useTransport.ts';
 import { describeControlError, type TournamentSummary } from '../../services/control/index.ts';
 
@@ -42,6 +44,7 @@ export function TournamentList({
 
   const load = useCallback(() => {
     void run(async () => {
+      if (matches && hostToken) await syncBotMatches(api, hostToken).catch(() => undefined); // finished bot matches -> practice stats
       let list = await api.listTournaments();
       if (matches && hostToken) {
         // Asked fresh: after "Set Live" the id on screen can still be the old one.
@@ -140,7 +143,8 @@ export function TournamentList({
                   {live && <Badge tone="success">LIVE</Badge>}
                   {t.isFfa && <Badge>Free-for-all</Badge>}
                   {t.isTest && <Badge tone="gold">TEST</Badge>}
-                  {matches && (
+                  {matches && isBotMatchId(t.id) && <Badge>vs Bot</Badge>}
+                  {matches && !isBotMatchId(t.id) && (
                     // Not while live: the scorer is saving the same match.
                     <button type="button" disabled={live || busy} title={live ? 'Stop Live first to change this' : 'Switch between ranked and fun'} onClick={() => act(() => api.setMatchMeta(hostToken!, t.id, { ranked: !t.ranked }))}>
                       <Badge tone={t.ranked ? 'gold' : undefined}>{t.ranked ? 'Ranked' : 'Fun'}</Badge>

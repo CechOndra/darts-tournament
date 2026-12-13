@@ -303,6 +303,12 @@ export function resolveFirstThrow(state: TournamentState, match: Match): { first
   const live = state.live;
   const homeId = live?.homeTeamId ?? '';
   const awayId = live?.awayTeamId ?? '';
+  // Practice vs the bot: "you" or "bot" was picked in Practice (a coin toss goes through the normal rule).
+  const bot = state.meta?.bot;
+  if (bot && !bot.config.tossed) {
+    const starter = state.teams[bot.config.botStarts ? bot.botTeam : 1 - bot.botTeam]?.id;
+    return { firstTeam: starter === awayId ? 'away' : 'home', decision: null };
+  }
   if (rules.firstThrowRule !== 'LOWER_SEED_FIRST') {
     return { firstTeam: null, decision: rules.firstThrowRule };
   }

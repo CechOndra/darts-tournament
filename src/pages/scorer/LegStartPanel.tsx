@@ -22,6 +22,7 @@ function ruleText(state: TournamentState, view: MatchView): string {
   const setup = view.setup;
   if (!setup) return '';
   if (setup.method === 'ALTERNATE') return 'Starter alternates each leg';
+  if (state.meta?.bot && !state.meta.bot.config.tossed) return 'Picked in Practice';
   const prefix = setup.method === 'DECIDER' ? 'Deciding leg, rule re-applied: ' : 'Rule: ';
   const rules = state.settings.rules;
   const base = FIRST_THROW_LABEL[rules.firstThrowRule];
