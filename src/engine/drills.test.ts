@@ -139,6 +139,16 @@ describe('random targets, several darts each', () => {
     expect(Math.min(...seg(2))).toBe(1);
     expect(drillLabel({ ...cfg, tripleChance: 50, trebleMin: 7 })).toContain('T7+ only');
   });
+  it('counts streaks, and with any ring a treble on a single target hits for 3 points', () => {
+    const t = { config: { ...cfg, perTarget: 1 }, targets: [51, 61, 71, 81], darts: [] };
+    expect(drillView(play(t, S(5), S(6))).detail).toContain('2 in a row');
+    const plain = play(t, S(5), S(6), S(7, 3));
+    expect(drillView(plain).detail).not.toContain('in a row');
+    expect(drillView(play(plain, S(8))).result.stats).toContainEqual(['Best streak', '2']);
+    const any = play({ ...t, config: { ...t.config, anyRing: true } }, S(5), S(6), S(7, 3), S(8, 2));
+    expect(drillView(any).result).toMatchObject({ headline: '4/4 hit, 7 pts', metric: 7 });
+    expect(drillView(any).result.stats).toContainEqual(['Best streak', '4']);
+  });
   it('keeps every dart with its target for the 1-dart strip', () => {
     const s = play({ config: { ...cfg, perTarget: 1 }, targets: [51, 202], darts: [] }, S(5), S(1));
     expect(drillView(s).history).toEqual([{ target: 'S5', hit: true }, { target: 'D20', hit: false }]);
