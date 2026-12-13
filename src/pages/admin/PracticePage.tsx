@@ -4,7 +4,7 @@ import { DartKeypad } from '../../components/match/DartKeypad.tsx';
 import { Dartboard, useBoardPref } from '../../components/Dartboard.tsx';
 import { Button, Field, Notice, SegmentedControl, TextInput, Toggle } from '../../components/ui.tsx';
 import { bestRecords, drillLabel, drillThrow, drillUndo, drillView, finishableNumbers, newDrill, type DrillConfig, type DrillSession, type PracticeRecord } from '../../engine/drills.ts';
-import { BOT_LEVELS, botGameView, botRecord, botTotals, newBotGame, sdRange, type BotConfig, type BotGame, type BotRecord } from '../../engine/bot.ts';
+import { BOT_LEVELS, BOT_PACES, botGameView, botRecord, botTotals, newBotGame, sdRange, type BotConfig, type BotGame, type BotRecord } from '../../engine/bot.ts';
 import type { LibraryItem } from '../../engine/library.ts';
 import { dartLabel } from '../../engine/scoring.ts';
 import type { CheckoutMode } from '../../engine/types.ts';
@@ -92,6 +92,7 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
   const [firstTo, setFirstTo] = useState(3);
   const [starter, setStarter] = useState<'you' | 'bot' | 'coin'>('coin');
   const [onStage, setOnStage] = useState(false);
+  const [paceStep, setPaceStep] = useState(2);
   const [botGame, setBotGame] = useState<BotGame | null>(null);
   const [statsMode, setStatsMode] = useState<CheckoutMode>('DOUBLE_OUT');
   const [hint, setHint] = useState(false);
@@ -140,6 +141,7 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
     firstTo,
     botStarts: starter === 'bot',
     tossed: starter === 'coin',
+    pace: BOT_PACES[paceStep]!.pace,
   };
 
   const start = () => {
@@ -387,6 +389,21 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
           <Field label="First to (legs)">{() => <SegmentedControl ariaLabel="First to" value={firstTo} options={[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: String(n) }))} onChange={setFirstTo} />}</Field>
           <Field label="Throws first">{() => <SegmentedControl ariaLabel="Throws first" value={starter} options={[{ value: 'coin', label: 'Coin toss' }, { value: 'you', label: player?.name ?? 'You' }, { value: 'bot', label: 'Bot' }]} onChange={setStarter} />}</Field>
           <p className="text-sm text-text-muted">Legs alternate who throws first.</p>
+          <Field label={`Bot speed: ${BOT_PACES[paceStep]!.label}`}>
+            {() => (
+              <input
+                type="range"
+                aria-label="Bot speed"
+                aria-valuetext={BOT_PACES[paceStep]!.label}
+                min={0}
+                max={BOT_PACES.length - 1}
+                step={1}
+                value={paceStep}
+                onChange={(e) => setPaceStep(Number(e.target.value))}
+                className="w-full max-w-md accent-[var(--accent-gold)]"
+              />
+            )}
+          </Field>
           {onStarted && (
             <Toggle
               label="Play on the scorer and stage"

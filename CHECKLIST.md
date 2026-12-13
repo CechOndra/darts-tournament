@@ -139,6 +139,7 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 - [ ] 9.9 After the match, open Admin > Practice: the result is in the player's "Against the bot" table and not in History & stats; once another match goes live (or Stop Live), the bot match disappears from the matches list the next time Practice is opened
 - [ ] 9.10 Throws first = Coin toss: a coin toss on the scorer (on the stage too) and on the Practice-page match a "Coin toss: X throws first" note; First to goes up to 7
 - [ ] 9.11 Pop theme everywhere: login, tournament list, Practice and History with no tournament open
+- [ ] 9.12 Bot speed slider (Practice > vs Bot): Very fast to "Like a real throw"; the bot's darts come slower or faster on the Practice page and on the scorer, Normal is the same as before
 
 ## Done
 
