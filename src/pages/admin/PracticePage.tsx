@@ -1,4 +1,4 @@
-import { Check, Lightbulb, Play, RotateCcw, Save, Target, X } from 'lucide-react';
+import { Check, Lightbulb, Palette, Play, RotateCcw, Save, Target, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { DartKeypad } from '../../components/match/DartKeypad.tsx';
 import { DartIcon } from '../../components/DartIcon.tsx';
@@ -85,6 +85,7 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
   const [perTarget, setPerTarget] = useState(3);
   const [usefulTrebles, setUsefulTrebles] = useState(true);
   const [anyRing, setAnyRing] = useState(false);
+  const [visuals, setVisuals] = useState(false);
   const [stripTargets, setStripTargets] = useState(() => localStorage.getItem('practice-strip') !== 'ticks');
   const [stripDarts, setStripDarts] = useState(() => localStorage.getItem('practice-strip-empty') !== 'number');
   const [board, setBoard] = useBoardPref();
@@ -373,10 +374,12 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
               <p className="text-sm text-text-muted">On a single target, the double or treble of that number counts too, and every hit scores points: single 1, double 2, treble 3.</p>
             </div>
           )}
-          {perTarget === 1 && (
-            <div className="max-w-md">
+          {perTarget === 1 && !visuals && <Button size="sm" icon={Palette} onClick={() => setVisuals(true)}>Edit visuals</Button>}
+          {perTarget === 1 && visuals && (
+            <div className="surface max-w-md p-3">
               <Toggle label="Show the target in each box (off: tick or cross)" checked={stripTargets} onChange={(v) => { localStorage.setItem('practice-strip', v ? 'targets' : 'ticks'); setStripTargets(v); }} />
               <Toggle label="Dart icon in boxes not thrown yet (off: dart number)" checked={stripDarts} onChange={(v) => { localStorage.setItem('practice-strip-empty', v ? 'dart' : 'number'); setStripDarts(v); }} />
+              <Button size="sm" variant="ghost" onClick={() => setVisuals(false)}>Done</Button>
             </div>
           )}
           {rings.t && (
