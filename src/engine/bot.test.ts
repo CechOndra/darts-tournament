@@ -131,3 +131,12 @@ it('adds up records across matches', () => {
   expect(t).toMatchObject({ matches: 2, wins: 1, legsFor: 4, legsAgainst: 4, average: 50, checkoutPct: 30 });
   expect(botTotals([]).checkoutPct).toBeNull();
 });
+
+it('a coin toss picks the starter from the seed: both sides come up, and the same seed gives the same result', () => {
+  const cfg: BotConfig = { kind: 'BOT', level: 0, skill: BOT_LEVELS[0]!.skill, startingScore: 301, mode: 'DOUBLE_OUT', firstTo: 1, botStarts: false, tossed: true };
+  const starts = Array.from({ length: 40 }, (_, seed) => newBotGame(cfg, seed).config.botStarts);
+  expect(starts).toContain(true);
+  expect(starts).toContain(false);
+  expect(newBotGame(cfg, 5).config.botStarts).toBe(newBotGame(cfg, 5).config.botStarts);
+  expect(botGameView(newBotGame(cfg, 5)).turn).toBe(newBotGame(cfg, 5).config.botStarts ? 1 : 0);
+});

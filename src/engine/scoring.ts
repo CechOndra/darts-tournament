@@ -1,4 +1,4 @@
-import type { CheckoutMode, DartThrow } from './types.ts';
+import type { CheckoutMode, DartThrow, MatchFormat } from './types.ts';
 
 /**
  * Pure dart scoring rules. A dart is (segment, multiplier):
@@ -84,4 +84,4 @@ export function checkoutTypeOf(d: DartInput): DartThrow['checkoutType'] {
   return 'SINGLE';
 }
 
-export const legsToWin = (format: 'BO1' | 'BO3' | 'BO5' | 'BO7') => ({ BO1: 1, BO3: 2, BO5: 3, BO7: 4 })[format];
+export const legsToWin = (format: MatchFormat) => (Number(format.slice(2)) + 1) / 2;

@@ -38,6 +38,8 @@ import type { Multiplier } from '../../engine/scoring.ts';
 import { useDispatch, useTournamentState, useTransportContext } from '../../hooks/TransportProvider.tsx';
 import { useDuty, useMatchView } from '../../hooks/useMatch.ts';
 import { runCoinToss, throwDart, undoDart } from '../../services/matchOps.ts';
+import { botTeamId } from '../../engine/botMatch.ts';
+import { BotThrower } from './BotThrower.tsx';
 import { countActiveScorers } from '../../services/presence.ts';
 import { useKeypadPrefs } from '../../hooks/useKeypadPrefs.ts';
 import { KeypadSettings, type KeypadControl } from './KeypadSettings.tsx';
@@ -142,7 +144,12 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
                 <UpNextPhase onPractice={() => setPractice(true)} />
               ))}
             {phase === 'PRE_MATCH' && <PreMatchPhase />}
-            {phase === 'IN_PROGRESS' && <InProgressPhase keypad={keypad} phone={phone} />}
+            {phase === 'IN_PROGRESS' && (
+              <>
+                <BotThrower />
+                <InProgressPhase keypad={keypad} phone={phone} />
+              </>
+            )}
             {phase === 'POST_MATCH' && <PostMatchPhase />}
           </>
         )}
@@ -188,8 +195,14 @@ function UpNextPhase({ onPractice }: { onPractice: () => void }) {
     return (
       <Panel className="col-span-2 items-center justify-center text-center">
         <MatchOver state={state} />
-        <RematchButton />
-        <p className="text-text-muted">Or start a new match in Admin.</p>
+        {state.meta?.bot ? (
+          <p className="text-text-muted">Play again from Admin, Practice, vs Bot. The result is saved there.</p>
+        ) : (
+          <>
+            <RematchButton />
+            <p className="text-text-muted">Or start a new match in Admin.</p>
+          </>
+        )}
       </Panel>
     );
   }
@@ -325,10 +338,15 @@ function InProgressPhase({ keypad, phone }: { keypad: KeypadControl; phone: bool
   if (!view) return null;
   const turn = view.turn;
   const matchThrows = state.throws.filter((t) => t.matchId === view.match.id).length;
-  const myTurn = mayScore(turn?.teamId);
+  // Practice against the bot: the bot's darts come from BotThrower, never from the keypad.
+  const bot = botTeamId(state);
+  const human = bot ? state.teams.find((t) => t.id !== bot)?.id : undefined;
+  const myTurn = mayScore(turn?.teamId) && turn?.teamId !== bot;
   // Remote play: undo only takes back your own side's darts.
   const lastTeam = lastThrowTeam(state, view.match.id);
-  const canUndo = (matchThrows > 0 || view.plays.length > 0) && mayScore(lastTeam ?? turn?.teamId);
+  const canUndo = bot
+    ? state.throws.some((t) => t.matchId === view.match.id && t.teamId === human)
+    : (matchThrows > 0 || view.plays.length > 0) && mayScore(lastTeam ?? turn?.teamId);
   // Someone threw after you: ask their phone instead (it does the undo, so only one phone writes).
   const mySide = isRemote(state) && seat && seat !== ALL ? seat : null;
   const canAsk = !canUndo && !!mySide && !!lastTeam && state.throws.some((t) => t.matchId === view.match.id && t.teamId === mySide);
@@ -379,7 +397,7 @@ function InProgressPhase({ keypad, phone }: { keypad: KeypadControl; phone: bool
         stickyModifier={keypad.prefs.stickyModifier}
         bullLabels={keypad.bullLabels}
         onDart={onDart}
-        onUndo={() => (canUndo ? void undoDart(transport) : mySide && lastTeam && undoAsk.ask(mySide, teamName(state, mySide), lastTeam))}
+        onUndo={() => (bot && human ? void undoUntil(human) : canUndo ? void undoDart(transport) : mySide && lastTeam && undoAsk.ask(mySide, teamName(state, mySide), lastTeam))}
         disabled={!turn || !myTurn}
         canUndo={canUndo || (canAsk && !undoAsk.pending)}
         isDimmed={isDimmed}
@@ -484,7 +502,7 @@ function PostMatchPhase() {
         <Button size="lg" variant="primary" icon={FastForward} className="min-h-24 text-2xl" disabled={!!state.cards.pendingDiscard} onClick={() => void dispatch({ type: 'CONTINUE_TO_NEXT' }, { persist: 'immediate' })}>
           {isOneOff(state) ? 'Finish Match' : END_MATCH_LABEL[state.settings.table.endMatchLabel ?? 'END_SCOREKEEPING_PASS']}
         </Button>
-        {isOneOff(state) && <RematchButton className="min-h-16" />}
+        {isOneOff(state) && !state.meta?.bot && <RematchButton className="min-h-16" />}
         <Button size="lg" icon={RotateCcw} className="min-h-16 border-accent-warning/60 text-accent-warning" disabled={!mayScore(lastThrowTeam(state, view.match.id))} onClick={() => void undoDart(transport)}>
           Undo Last Dart (Reopen Match)
         </Button>
