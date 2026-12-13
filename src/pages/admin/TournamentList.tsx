@@ -144,6 +144,8 @@ export function TournamentList({
                   {t.isFfa && <Badge>Free-for-all</Badge>}
                   {t.isTest && <Badge tone="gold">TEST</Badge>}
                   {matches && isBotMatchId(t.id) && <Badge>vs Bot</Badge>}
+                  {/* Finished bot matches are synced and deleted on load, so a non-live one left here was abandoned. */}
+                  {matches && isBotMatchId(t.id) && !live && <Badge tone="warning">Unfinished</Badge>}
                   {matches && !isBotMatchId(t.id) && (
                     // Not while live: the scorer is saving the same match.
                     <button type="button" disabled={live || busy} title={live ? 'Stop Live first to change this' : 'Switch between ranked and fun'} onClick={() => act(() => api.setMatchMeta(hostToken!, t.id, { ranked: !t.ranked }))}>
