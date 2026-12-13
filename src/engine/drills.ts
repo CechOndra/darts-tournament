@@ -237,13 +237,15 @@ export const drillUndo = (s: DrillSession): DrillSession => ({ ...s, darts: s.da
 export interface PracticeRecord {
   playerId: string;
   playerName: string;
-  config: DrillConfig;
+  config: DrillConfig | import('./bot.ts').BotConfig;
   label: string;
   finishedAt: number;
   headline: string;
   stats: [string, string][];
   metric: number;
   lowerIsBetter: boolean;
+  /** A match against the practice bot (kept out of "best results"; added up by level instead). */
+  bot?: import('./bot.ts').BotRecord;
 }
 
 /** The best record of each drill setup, so "best" always compares like with like. */

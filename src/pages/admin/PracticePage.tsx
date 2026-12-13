@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { DartKeypad } from '../../components/match/DartKeypad.tsx';
 import { Button, Field, Notice, SegmentedControl, TextInput } from '../../components/ui.tsx';
 import { bestRecords, drillLabel, drillThrow, drillUndo, drillView, finishableNumbers, newDrill, type DrillConfig, type DrillSession, type PracticeRecord } from '../../engine/drills.ts';
+import { BOT_LEVELS, botGameView, botLabel, botRecord, botTotals, newBotGame, sdRange, type BotConfig, type BotGame, type BotRecord } from '../../engine/bot.ts';
 import type { LibraryItem } from '../../engine/library.ts';
 import { dartLabel } from '../../engine/scoring.ts';
 import type { CheckoutMode } from '../../engine/types.ts';
@@ -13,16 +14,18 @@ import { useKeypadPrefs } from '../../hooks/useKeypadPrefs.ts';
 import { useAsyncAction } from '../../hooks/useTransport.ts';
 import { describeControlError } from '../../services/control/index.ts';
 import { createId } from '../../services/transport/ids.ts';
+import { BotMatch } from './BotMatch.tsx';
 import { describeLibraryError } from './LibrarySection.tsx';
 
 const SELECT = 'min-h-11 w-full rounded-md border border-border-subtle bg-bg-primary px-2 text-sm';
-type Kind = DrillConfig['kind'];
+type Kind = DrillConfig['kind'] | 'BOT';
 const KINDS: { value: Kind; label: string }[] = [
   { value: 'CLOCK', label: 'Around the clock' },
   { value: 'CHECKOUT', label: 'Checkout' },
   { value: 'SCORING', label: 'Scoring' },
   { value: 'RANDOM', label: 'Random target' },
   { value: 'LEG', label: 'Free leg' },
+  { value: 'BOT', label: 'vs Bot' },
 ];
 const RANGES = [
   { value: '20-50', label: '20-50' },
@@ -32,6 +35,7 @@ const RANGES = [
 ];
 const OUTS: { value: CheckoutMode; label: string }[] = [
   { value: 'DOUBLE_OUT', label: 'Double out' },
+  { value: 'SINGLE_DOUBLE_OUT', label: 'Single or double out' },
   { value: 'STRAIGHT_OUT', label: 'Single out (any dart)' },
 ];
 
@@ -72,6 +76,14 @@ export function PracticePage() {
   const [doubleChance, setDoubleChance] = useState('25');
   const [startingScore, setStartingScore] = useState<301 | 501 | 701>(501);
   const [session, setSession] = useState<DrillSession | null>(null);
+  const [botLevel, setBotLevel] = useState('3');
+  const [botAvg, setBotAvg] = useState('60');
+  const [botDoubles, setBotDoubles] = useState('23');
+  const [botSd, setBotSd] = useState('30');
+  const [firstTo, setFirstTo] = useState(3);
+  const [botStarts, setBotStarts] = useState(false);
+  const [botGame, setBotGame] = useState<BotGame | null>(null);
+  const [statsMode, setStatsMode] = useState<CheckoutMode>('DOUBLE_OUT');
   const [hint, setHint] = useState(false);
   const [saved, setSaved] = useState(false);
   const keypad = useKeypadPrefs('MODIFIER');
@@ -95,16 +107,69 @@ export function PracticePage() {
           ? { kind, target: target === 'TREBLES' ? 'TREBLES' : Number(target), visits: num(visits, 1, 30, 10) }
           : kind === 'RANDOM'
             ? { kind, darts: num(randomDarts, 1, 100, 30), doubleChance: num(doubleChance, 0, 100, 25) }
-            : { kind, startingScore, mode: out };
+            : { kind: 'LEG', startingScore, mode: out };
   const impossible = config.kind === 'CHECKOUT' && finishableNumbers(config.min, config.max, config.darts, config.mode).length === 0;
 
   const view = useMemo(() => (session ? drillView(session) : null), [session]);
 
+  const customAvg = num(botAvg, 15, 120, 60);
+  const [sdLo, sdHi] = sdRange(customAvg);
+  const botConfig: BotConfig = {
+    kind: 'BOT',
+    level: botLevel === 'custom' ? null : Number(botLevel),
+    skill: botLevel === 'custom' ? { average: customAvg, doublePct: num(botDoubles, 1, 95, 23), sd: Math.min(sdHi, Math.max(sdLo, num(botSd, 0, 80, 30))) } : BOT_LEVELS[Number(botLevel)]!.skill,
+    startingScore,
+    mode: out,
+    firstTo,
+    botStarts,
+  };
+
   const start = () => {
     setSaved(false);
     setHint(false);
-    setSession(newDrill(config));
+    // Restart and Play again keep the running match's settings; from the setup screen there is none.
+    if (kind === 'BOT') setBotGame((g) => newBotGame(g?.config ?? botConfig));
+    else setSession(newDrill(config));
   };
+  const saveBot = () => {
+    if (!hostToken || !botGame || !player) return;
+    const bot = botRecord(botGame);
+    const practice: PracticeRecord = {
+      playerId: player.id,
+      playerName: player.name,
+      config: botGame.config,
+      label: botLabel(botGame.config),
+      finishedAt: Date.now(),
+      headline: `${bot.won ? 'Won' : 'Lost'} ${bot.legsFor}-${bot.legsAgainst}, ${((bot.points / Math.max(1, bot.darts)) * 3).toFixed(1)} avg`,
+      stats: [],
+      metric: bot.won ? 1 : 0,
+      lowerIsBetter: false,
+      bot,
+    };
+    void run(async () => {
+      const item: LibraryItem = { id: createId('lib'), kind: 'PRACTICE', name: `${player.name} · ${practice.label}`, practice };
+      await api.saveLibrary(hostToken, [item]);
+      setLibrary((all) => [...all, item]);
+      setSaved(true);
+    }, describeControlError);
+  };
+
+  if (botGame) {
+    return (
+      <BotMatch
+        game={botGame}
+        setGame={setBotGame}
+        playerName={player?.name ?? 'You'}
+        keypad={keypad}
+        onRestart={start}
+        onBack={() => setBotGame(null)}
+        onSave={player && botGameView(botGame).done ? saveBot : null}
+        saved={saved}
+        busy={busy}
+        error={error}
+      />
+    );
+  }
   const save = () => {
     if (!hostToken || !session || !view || !player) return;
     const practice: PracticeRecord = { playerId: player.id, playerName: player.name, config: session.config, label: drillLabel(session.config), finishedAt: Date.now(), ...pick(view.result) };
@@ -247,6 +312,39 @@ export function PracticePage() {
           <Field label="Finish with">{() => <SegmentedControl ariaLabel="Free leg finish" value={out} options={OUTS} onChange={setOut} />}</Field>
         </div>
       )}
+      {kind === 'BOT' && (
+        <div className="space-y-4">
+          <Field label="Bot">
+            {() => (
+              <select aria-label="Bot level" className={SELECT} value={botLevel} onChange={(e) => setBotLevel(e.target.value)}>
+                {BOT_LEVELS.map((l, i) => (
+                  <option key={l.name} value={String(i)}>
+                    {i + 1}. {l.name}: {l.skill.average} avg, {l.skill.doublePct}% doubles, visits ±{l.skill.sd}
+                  </option>
+                ))}
+                <option value="custom">Custom</option>
+              </select>
+            )}
+          </Field>
+          {botLevel === 'custom' && (
+            <div className="space-y-2">
+              <div className="flex flex-wrap gap-4">
+                <Field label="3-dart average">{() => <TextInput aria-label="Bot average" inputMode="numeric" className="w-24!" value={botAvg} onChange={(e) => setBotAvg(e.target.value.replace(/\D/g, ''))} />}</Field>
+                <Field label="Doubles hit (%)">{() => <TextInput aria-label="Bot doubles" inputMode="numeric" className="w-24!" value={botDoubles} onChange={(e) => setBotDoubles(e.target.value.replace(/\D/g, ''))} />}</Field>
+                <Field label={`Visit spread (${sdLo}-${sdHi})`}>{() => <TextInput aria-label="Bot visit spread" inputMode="numeric" className="w-24!" value={botSd} onChange={(e) => setBotSd(e.target.value.replace(/\D/g, ''))} />}</Field>
+              </div>
+              <p className="text-sm text-text-muted">
+                Visit spread is how far the bot's visits wander from its average (standard deviation). Low: steady scores close to the average. High: big visits mixed with bad ones. Even a steady thrower scatters a bit, so the range depends on the average.
+              </p>
+            </div>
+          )}
+          <Field label="Start from">{() => <SegmentedControl ariaLabel="Bot match start from" value={startingScore} options={([301, 501, 701] as const).map((n) => ({ value: n, label: String(n) }))} onChange={setStartingScore} />}</Field>
+          <Field label="Finish with">{() => <SegmentedControl ariaLabel="Bot match finish" value={out} options={OUTS} onChange={setOut} />}</Field>
+          <Field label="First to (legs)">{() => <SegmentedControl ariaLabel="First to" value={firstTo} options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }))} onChange={setFirstTo} />}</Field>
+          <Field label="Throws first">{() => <SegmentedControl ariaLabel="Throws first" value={botStarts ? 'bot' : 'you'} options={[{ value: 'you', label: player?.name ?? 'You' }, { value: 'bot', label: 'Bot' }]} onChange={(v) => setBotStarts(v === 'bot')} />}</Field>
+          <p className="text-sm text-text-muted">Legs alternate who throws first.</p>
+        </div>
+      )}
       <Button variant="primary" icon={Play} disabled={impossible} onClick={start}>Start</Button>
 
       {player && (
@@ -255,13 +353,14 @@ export function PracticePage() {
           {records.length === 0 ? <p className="text-sm text-text-muted">Nothing saved yet.</p> : (
             <>
               <ul className="space-y-1 text-sm">
-                {bestRecords(records).map((r) => (
+                {bestRecords(records.filter((r) => !r.bot)).map((r) => (
                   <li key={r.label} className="flex justify-between gap-3 rounded bg-bg-elevated/60 px-3 py-1.5">
                     <span>{r.label}</span>
                     <strong>{r.headline}</strong>
                   </li>
                 ))}
               </ul>
+              <BotStats records={records.flatMap((r) => (r.bot ? [r.bot] : []))} mode={statsMode} onMode={setStatsMode} />
               <h3 className="font-display text-sm tracking-widest text-text-muted uppercase">Latest</h3>
               <ul className="space-y-1 text-sm text-text-muted">
                 {records.slice(0, 10).map((r) => (
@@ -274,6 +373,51 @@ export function PracticePage() {
             </>
           )}
         </section>
+      )}
+    </div>
+  );
+}
+
+/** Your record against each bot level in one finish mode, plus all bots combined. */
+function BotStats({ records, mode, onMode }: { records: BotRecord[]; mode: CheckoutMode; onMode: (m: CheckoutMode) => void }) {
+  if (records.length === 0) return null;
+  const inMode = records.filter((r) => r.mode === mode);
+  const rows: [string, BotRecord[]][] = [
+    ...BOT_LEVELS.map((l, i): [string, BotRecord[]] => [`${i + 1}. ${l.name}`, inMode.filter((r) => r.level === i)]),
+    ['Custom', inMode.filter((r) => r.level === null)] as [string, BotRecord[]],
+  ].filter(([, rs]) => rs.length > 0);
+  const line = (name: string, rs: BotRecord[], strong = false) => {
+    const t = botTotals(rs);
+    return (
+      <tr key={name} className={strong ? 'border-t border-border-subtle font-semibold' : ''}>
+        <td className="py-1 pr-3">{name}</td>
+        <td className="py-1 pr-3 tabular-nums">{t.wins}-{t.matches - t.wins}</td>
+        <td className="py-1 pr-3 tabular-nums">{t.legsFor}-{t.legsAgainst}</td>
+        <td className="py-1 pr-3 tabular-nums">{t.average.toFixed(1)}</td>
+        <td className="py-1 tabular-nums">{t.checkoutPct === null ? '-' : `${t.checkoutPct.toFixed(0)}%`}</td>
+      </tr>
+    );
+  };
+  return (
+    <div className="space-y-2">
+      <h3 className="font-display text-sm tracking-widest text-text-muted uppercase">Against the bot</h3>
+      <SegmentedControl ariaLabel="Bot stats finish mode" value={mode} options={OUTS} onChange={onMode} />
+      {rows.length === 0 ? <p className="text-sm text-text-muted">No bot matches with this finish yet.</p> : (
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs text-text-muted uppercase">
+              <th className="pr-3">Bot</th>
+              <th className="pr-3">Matches</th>
+              <th className="pr-3">Legs</th>
+              <th className="pr-3">Your avg</th>
+              <th>Checkout %</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([name, rs]) => line(name, rs))}
+            {rows.length > 1 && line('All bots combined', inMode, true)}
+          </tbody>
+        </table>
       )}
     </div>
   );
