@@ -20,11 +20,11 @@ export function BotThrower() {
   const throws = state.throws.length;
   useEffect(() => {
     if (!go || !turn || !state.meta?.bot) return;
-    const { skill, mode } = state.meta.bot.config;
+    const { skill, mode, pace = 1 } = state.meta.bot.config;
     const t = setTimeout(() => {
       const d = botDart(skill, mode, turn.remaining, turn.maxDarts - turn.darts.length, Math.random());
       void throwDart(transport, d.segment, d.multiplier);
-    }, turn.darts.length === 0 ? FIRST_DART_MS : NEXT_DART_MS);
+    }, (turn.darts.length === 0 ? FIRST_DART_MS : NEXT_DART_MS) * pace);
     return () => clearTimeout(t);
     // Re-arm after every dart (the throw count), not on every state object.
     // eslint-disable-next-line react-hooks/exhaustive-deps

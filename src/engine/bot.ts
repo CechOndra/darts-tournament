@@ -191,7 +191,19 @@ export interface BotConfig {
   botStarts: boolean;
   /** A coin toss decides who starts (botStarts is then set by newBotGame). */
   tossed?: boolean;
+  /** How long the bot takes per dart, as a multiple of the normal pause (missing = 1). */
+  pace?: number;
 }
+
+/** Bot speed steps for the slider: multiple of the normal pause between its darts. */
+export const BOT_PACES: { pace: number; label: string }[] = [
+  { pace: 0.5, label: 'Very fast' },
+  { pace: 0.75, label: 'Fast' },
+  { pace: 1, label: 'Normal' },
+  { pace: 1.5, label: 'Relaxed' },
+  { pace: 2.5, label: 'Slow' },
+  { pace: 4, label: 'Like a real throw' },
+];
 
 export interface BotGame {
   config: BotConfig;

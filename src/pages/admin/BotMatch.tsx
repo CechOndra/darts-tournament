@@ -43,7 +43,7 @@ export function BotMatch({
   useEffect(() => {
     if (!botTurn) return;
     // A longer pause before the bot's first dart, so your visit stays readable.
-    const t = setTimeout(() => setGame((g) => g && botThrow(g)), view.current.length === 0 ? 1100 : 650);
+    const t = setTimeout(() => setGame((g) => g && botThrow(g)), (view.current.length === 0 ? 1100 : 650) * (game.config.pace ?? 1));
     return () => clearTimeout(t);
   }, [botTurn, game.darts.length, view.current.length, setGame]);
 
