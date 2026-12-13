@@ -131,6 +131,18 @@ describe('random targets, several darts each', () => {
     expect(randomMix({ kind: 'RANDOM', darts: 1, doubleChance: 25 })).toEqual([0, 25, 75]); // older saved drill
     expect(drillLabel({ ...cfg, doubleChance: 30, tripleChance: 50 })).toBe('Random targets, 2 x 3 darts, 20% singles / 30% doubles / 50% trebles');
   });
+  it('asks only for trebles from T7 up when set, doubles and singles stay 1-20', () => {
+    const t = pickRandomTargets({ ...cfg, darts: 300, doubleChance: 30, tripleChance: 50, trebleMin: 7 });
+    const seg = (m: number) => t.filter((x) => x % 10 === m).map((x) => Math.floor(x / 10));
+    expect(Math.min(...seg(3))).toBe(7);
+    expect(Math.max(...seg(3))).toBe(20);
+    expect(Math.min(...seg(2))).toBe(1);
+    expect(drillLabel({ ...cfg, tripleChance: 50, trebleMin: 7 })).toContain('T7+ only');
+  });
+  it('keeps every dart with its target for the 1-dart strip', () => {
+    const s = play({ config: { ...cfg, perTarget: 1 }, targets: [51, 202], darts: [] }, S(5), S(1));
+    expect(drillView(s).history).toEqual([{ target: 'S5', hit: true }, { target: 'D20', hit: false }]);
+  });
 });
 
 it('with 4+ darts a checkout drill may give bogey numbers like 169', () => {

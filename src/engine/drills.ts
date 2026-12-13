@@ -14,8 +14,9 @@ export type DrillConfig =
   /**
    * `darts` random targets: a double with `doubleChance` %, a treble with `tripleChance` %, otherwise a single.
    * `perTarget` darts at each (1 when missing, and tripleChance missing = all the rest: older saved drills).
+   * `trebleMin`: lowest treble asked for (missing = T1, older drills).
    */
-  | { kind: 'RANDOM'; darts: number; doubleChance: number; tripleChance?: number; perTarget?: number }
+  | { kind: 'RANDOM'; darts: number; doubleChance: number; tripleChance?: number; perTarget?: number; trebleMin?: number }
   | { kind: 'LEG'; startingScore: number; mode: CheckoutMode };
 
 export interface DrillSession {
@@ -55,6 +56,8 @@ export interface DrillView {
   aim: Aim[];
   /** Random drill: hit or miss for each dart at the current target. */
   marks?: boolean[];
+  /** Random drill: every dart so far, with the target it was thrown at. */
+  history?: { target: string; hit: boolean }[];
   result: DrillResult;
 }
 
@@ -78,7 +81,8 @@ export function drillLabel(c: DrillConfig): string {
       if (c.tripleChance === undefined && !c.perTarget) return `Random targets, ${c.darts} darts, ${c.doubleChance}% doubles`;
       const [s, d, t] = randomMix(c);
       const mix = [s && `${s}% singles`, d && `${d}% doubles`, t && `${t}% trebles`].filter(Boolean).join(' / ');
-      return `Random targets, ${c.darts} x ${c.perTarget ?? 1} dart${(c.perTarget ?? 1) > 1 ? 's' : ''}, ${mix}`;
+      const low = t && (c.trebleMin ?? 1) > 1 ? `, T${c.trebleMin}+ only` : '';
+      return `Random targets, ${c.darts} x ${c.perTarget ?? 1} dart${(c.perTarget ?? 1) > 1 ? 's' : ''}, ${mix}${low}`;
     }
     case 'LEG':
       return `${c.startingScore} leg`;
@@ -108,13 +112,20 @@ export function pickTargets(c: Extract<DrillConfig, { kind: 'CHECKOUT' }>, rng: 
   return out;
 }
 
+/** Trebles below this are worth no more than a single 20 or less (T6 = 18 = S18), so a single does the same job. */
+export const MEANINGFUL_TREBLE = 7;
+const ringLabel = (t: number) => `${['', 'S', 'D', 'T'][t % 10]}${Math.floor(t / 10)}`;
+
 /** Random drill: segment*10+multiplier per target (e.g. 173 = T17, 92 = D9, 51 = S5). */
 export function pickRandomTargets(c: Extract<DrillConfig, { kind: 'RANDOM' }>, rng: () => number = Math.random): number[] {
   const [, d, t] = randomMix(c);
+  const low = Math.min(20, Math.max(1, c.trebleMin ?? 1));
   return Array.from({ length: c.darts }, () => {
-    const segment = 1 + Math.floor(rng() * 20);
+    const u = rng();
     const r = rng() * 100;
-    return segment * 10 + (r < d ? 2 : r < d + t ? 3 : 1);
+    const mult = r < d ? 2 : r < d + t ? 3 : 1;
+    const segment = mult === 3 ? low + Math.floor(u * (21 - low)) : 1 + Math.floor(u * 20);
+    return segment * 10 + mult;
   });
 }
 
@@ -225,14 +236,14 @@ export function drillView(s: DrillSession): DrillView {
     const outcomes = used.map((d, i) => {
       const t = s.targets[Math.floor(i / per)]!;
       const mult = t % 10;
-      return { mult, hit: d.segment === Math.floor(t / 10) && d.multiplier === mult };
+      return { mult, target: ringLabel(t), hit: d.segment === Math.floor(t / 10) && d.multiplier === mult };
     });
     const hits = outcomes.filter((o) => o.hit).length;
     const done = n >= total;
     const at = Math.floor(n / per);
     const t = s.targets[at];
     const seg = t === undefined ? 0 : Math.floor(t / 10);
-    const label = t === undefined ? '' : `${['', 'S', 'D', 'T'][t % 10]}${seg}`;
+    const label = t === undefined ? '' : ringLabel(t);
     const ringStat = (mult: number, name: string): [string, string][] => {
       const of = outcomes.filter((o) => o.mult === mult);
       return of.length ? [[name, `${of.filter((o) => o.hit).length} of ${of.length}`]] : [];
@@ -243,6 +254,7 @@ export function drillView(s: DrillSession): DrillView {
       detail: done ? `${hits} of ${total} hit` : `Target ${at + 1} of ${s.targets.length} · ${hits} hit so far`,
       thrown: done ? [] : s.darts.slice(at * per),
       marks: done ? [] : outcomes.slice(at * per).map((o) => o.hit),
+      history: outcomes.map(({ target, hit }) => ({ target, hit })),
       hint: null,
       aim: done || t === undefined ? [] : [{ segment: seg, ring: (t % 10) as 1 | 2 | 3 }],
       result: {
