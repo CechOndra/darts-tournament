@@ -128,6 +128,9 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 - [ ] 8.5 Rematch (tablet or admin): both phones move to the new match without typing the PIN again and keep their side
 - [ ] 8.6 Free-for-all with Remote play: 3+ phones, each picks a player, order shuffle/wheel still fine
 - [ ] 8.7 Phone scorer (any phone, also as a tablet backup): one-line top bar with the menu button, both scores, keypad fits without scrolling (Double/Triple + 1-20, 25 / 50); free-for-all opens in the Focus look; a tablet still shows the old layout
+- [ ] 9.1 Practice vs Bot (Admin > Practice > vs Bot): pick a player and the Club bot, 301, first to 2; the bot's darts appear one by one, your keypad is locked while it throws, Undo takes back your last dart (and the bot's visit after it)
+- [ ] 9.2 After the match: Save result, then the "Against the bot" table under the player shows the level with your record, avg and checkout %; switch the finish mode tabs; with 2+ levels played an "All bots combined" row appears
+- [ ] 9.3 Feel check: does each level feel about right (Beginner easy, Pro wins most legs in 15-17 darts)? Custom bot with a low vs high visit spread feels steady vs streaky
 
 ## Done
 
