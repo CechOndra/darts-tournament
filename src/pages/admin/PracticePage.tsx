@@ -16,6 +16,7 @@ import { useAsyncAction } from '../../hooks/useTransport.ts';
 import { describeControlError } from '../../services/control/index.ts';
 import { createId } from '../../services/transport/ids.ts';
 import { BotMatch } from './BotMatch.tsx';
+import { BotPicker } from './BotPicker.tsx';
 import { describeLibraryError } from './LibrarySection.tsx';
 
 const SELECT = 'min-h-11 w-full rounded-md border border-border-subtle bg-bg-primary px-2 text-sm';
@@ -360,18 +361,7 @@ export function PracticePage() {
       )}
       {kind === 'BOT' && (
         <div className="space-y-4">
-          <Field label="Bot">
-            {() => (
-              <select aria-label="Bot level" className={SELECT} value={botLevel} onChange={(e) => setBotLevel(e.target.value)}>
-                {BOT_LEVELS.map((l, i) => (
-                  <option key={l.name} value={String(i)}>
-                    {i + 1}. {l.name}: {l.skill.average} avg, {l.skill.doublePct}% doubles, visits ±{l.skill.sd}
-                  </option>
-                ))}
-                <option value="custom">Custom</option>
-              </select>
-            )}
-          </Field>
+          <Field label="Opponent">{() => <BotPicker value={botLevel} onChange={setBotLevel} records={records.flatMap((r) => (r.bot && r.bot.mode === out ? [r.bot] : []))} />}</Field>
           {botLevel === 'custom' && (
             <div className="space-y-2">
               <div className="flex flex-wrap gap-4">
