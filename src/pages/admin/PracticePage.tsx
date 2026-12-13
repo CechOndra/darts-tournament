@@ -1,7 +1,8 @@
-import { Lightbulb, Play, RotateCcw, Save } from 'lucide-react';
+import { Check, Lightbulb, Play, RotateCcw, Save, Target, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { DartKeypad } from '../../components/match/DartKeypad.tsx';
-import { Button, Field, Notice, SegmentedControl, TextInput } from '../../components/ui.tsx';
+import { Dartboard, useBoardPref } from '../../components/Dartboard.tsx';
+import { Button, Field, Notice, SegmentedControl, TextInput, Toggle } from '../../components/ui.tsx';
 import { bestRecords, drillLabel, drillThrow, drillUndo, drillView, finishableNumbers, newDrill, type DrillConfig, type DrillSession, type PracticeRecord } from '../../engine/drills.ts';
 import { BOT_LEVELS, botGameView, botLabel, botRecord, botTotals, newBotGame, sdRange, type BotConfig, type BotGame, type BotRecord } from '../../engine/bot.ts';
 import type { LibraryItem } from '../../engine/library.ts';
@@ -72,8 +73,12 @@ export function PracticePage() {
   const [attempts, setAttempts] = useState('10');
   const [target, setTarget] = useState<string>('20');
   const [visits, setVisits] = useState('10');
-  const [randomDarts, setRandomDarts] = useState('30');
+  const [randomDarts, setRandomDarts] = useState('10');
+  const [rings, setRings] = useState({ s: false, d: true, t: true });
   const [doubleChance, setDoubleChance] = useState('25');
+  const [tripleChance, setTripleChance] = useState('25');
+  const [perTarget, setPerTarget] = useState(3);
+  const [board, setBoard] = useBoardPref();
   const [startingScore, setStartingScore] = useState<301 | 501 | 701>(501);
   const [session, setSession] = useState<DrillSession | null>(null);
   const [botLevel, setBotLevel] = useState('3');
@@ -102,13 +107,15 @@ export function PracticePage() {
     kind === 'CLOCK'
       ? { kind }
       : kind === 'CHECKOUT'
-        ? { kind, min: Math.min(lo, hi), max: Math.max(lo, hi), darts: num(darts, 1, 6, 3), mode: out, attempts: num(attempts, 1, 50, 10) }
+        ? { kind, min: Math.min(lo, hi), max: Math.max(lo, hi), darts: num(darts, 1, 15, 3), mode: out, attempts: num(attempts, 1, 50, 10) }
         : kind === 'SCORING'
           ? { kind, target: target === 'TREBLES' ? 'TREBLES' : Number(target), visits: num(visits, 1, 30, 10) }
           : kind === 'RANDOM'
-            ? { kind, darts: num(randomDarts, 1, 100, 30), doubleChance: num(doubleChance, 0, 100, 25) }
+            ? { kind, darts: num(randomDarts, 1, 100, 10), perTarget, ...randomChances(rings, num(doubleChance, 0, 100, 25), num(tripleChance, 0, 100, 25)) }
             : { kind: 'LEG', startingScore, mode: out };
-  const impossible = config.kind === 'CHECKOUT' && finishableNumbers(config.min, config.max, config.darts, config.mode).length === 0;
+  const ringCount = [rings.s, rings.d, rings.t].filter(Boolean).length;
+  const overMix = config.kind === 'RANDOM' && config.doubleChance + (config.tripleChance ?? 0) > 100;
+  const impossible = (config.kind === 'CHECKOUT' && finishableNumbers(config.min, config.max, config.darts, config.mode).length === 0) || (kind === 'RANDOM' && (ringCount === 0 || overMix));
 
   const view = useMemo(() => (session ? drillView(session) : null), [session]);
 
@@ -183,6 +190,9 @@ export function PracticePage() {
 
   if (session && view) {
     const { result } = view;
+    const showBoard = board && !view.done;
+    // A checkout route is only lit once the player asked to see it.
+    const aims = view.hint && !hint ? [] : view.aim;
     return (
       <div className="space-y-4">
         {liveId && (
@@ -195,19 +205,32 @@ export function PracticePage() {
             {player?.name ?? 'Practice'} · {drillLabel(session.config)}
           </p>
           <div className="flex gap-2">
+            <Button size="sm" icon={Target} aria-pressed={board} onClick={() => setBoard(!board)}>{board ? 'Hide board' : 'Board'}</Button>
             <Button size="sm" icon={RotateCcw} onClick={start}>Restart</Button>
             <Button size="sm" onClick={() => setSession(null)}>Back</Button>
           </div>
         </div>
-        <div className="surface space-y-2 p-4 text-center">
+        <div className={`surface flex items-center justify-center gap-4 p-4 ${showBoard ? 'max-lg:flex-row' : ''} flex-col`}>
+          {showBoard && <Dartboard aims={aims} className="w-28 shrink-0 sm:w-52 lg:hidden" />}
+          <div className="min-w-0 space-y-2 text-center">
           <p className="font-display text-7xl leading-none font-bold tabular-nums">{view.prompt}</p>
           <p className="text-sm text-text-muted">{view.detail}</p>
-          <div className="flex justify-center gap-2">
-            {Array.from({ length: session.config.kind === 'CHECKOUT' ? session.config.darts : 3 }, (_, i) => i).map((i) => (
-              <span key={i} className={`flex h-10 w-16 items-center justify-center rounded-md border font-mono text-lg font-bold ${view.thrown[i] ? 'border-accent-info/70 bg-accent-info/10' : 'border-dashed border-border-strong text-text-muted'}`}>
-                {view.thrown[i] ? dartLabel(view.thrown[i]!) : i + 1}
-              </span>
-            ))}
+          <div className="flex flex-wrap justify-center gap-2">
+            {Array.from({ length: session.config.kind === 'CHECKOUT' ? session.config.darts : session.config.kind === 'RANDOM' ? (session.config.perTarget ?? 1) : 3 }, (_, i) => i).map((i) => {
+              const mark = view.marks?.[i];
+              if (mark !== undefined) {
+                return (
+                  <span key={i} aria-label={mark ? 'Hit' : 'Miss'} className={`flex h-10 w-12 sm:w-16 items-center justify-center rounded-md border-2 ${mark ? 'border-accent-success bg-accent-success/20 text-accent-success' : 'border-accent-danger bg-accent-danger/20 text-accent-danger'}`}>
+                    {mark ? <Check size={24} strokeWidth={3} /> : <X size={24} strokeWidth={3} />}
+                  </span>
+                );
+              }
+              return (
+                <span key={i} className={`flex h-10 w-12 sm:w-16 items-center justify-center rounded-md border font-mono text-lg font-bold ${view.thrown[i] ? 'border-accent-info/70 bg-accent-info/10' : 'border-dashed border-border-strong text-text-muted'}`}>
+                  {view.thrown[i] ? dartLabel(view.thrown[i]!) : i + 1}
+                </span>
+              );
+            })}
           </div>
           {view.hint && (
             <p className="text-sm">
@@ -216,6 +239,7 @@ export function PracticePage() {
               )}
             </p>
           )}
+          </div>
         </div>
         {view.done ? (
           <div className="surface space-y-3 p-4">
@@ -237,15 +261,18 @@ export function PracticePage() {
             </div>
           </div>
         ) : (
-          <div className="surface mx-auto h-[26rem] max-w-3xl p-3">
-            <DartKeypad
-              layout={keypad.layout}
-              stickyModifier={keypad.prefs.stickyModifier}
-              bullLabels={keypad.bullLabels}
-              onDart={(segment, multiplier) => setSession((s) => s && drillThrow(s, { segment, multiplier }))}
-              onUndo={() => setSession((s) => s && drillUndo(s))}
-              canUndo={session.darts.length > 0}
-            />
+          <div className="flex justify-center gap-4">
+            <div className="surface h-[26rem] max-w-3xl flex-1 p-3">
+              <DartKeypad
+                layout={keypad.layout}
+                stickyModifier={keypad.prefs.stickyModifier}
+                bullLabels={keypad.bullLabels}
+                onDart={(segment, multiplier) => setSession((s) => s && drillThrow(s, { segment, multiplier }))}
+                onUndo={() => setSession((s) => s && drillUndo(s))}
+                canUndo={session.darts.length > 0}
+              />
+            </div>
+            {showBoard && <Dartboard aims={aims} className="hidden h-[26rem] shrink-0 lg:block" />}
           </div>
         )}
       </div>
@@ -277,7 +304,7 @@ export function PracticePage() {
             </div>
           )}
           <div className="flex flex-wrap gap-4">
-            <Field label="Darts per attempt (1-6)">{() => <TextInput aria-label="Darts per attempt" inputMode="numeric" className="w-24!" value={darts} onChange={(e) => setDarts(e.target.value.replace(/\D/g, ''))} />}</Field>
+            <Field label="Darts per attempt (1-15)">{() => <TextInput aria-label="Darts per attempt" inputMode="numeric" className="w-24!" value={darts} onChange={(e) => setDarts(e.target.value.replace(/\D/g, ''))} />}</Field>
             <Field label="Attempts">{() => <TextInput aria-label="Attempts" inputMode="numeric" className="w-24!" value={attempts} onChange={(e) => setAttempts(e.target.value.replace(/\D/g, ''))} />}</Field>
           </div>
           <Field label="Finish with">{() => <SegmentedControl ariaLabel="Finish with" value={out} options={OUTS} onChange={setOut} />}</Field>
@@ -298,12 +325,31 @@ export function PracticePage() {
         </div>
       )}
       {kind === 'RANDOM' && (
-        <div className="space-y-2">
+        <div className="space-y-4">
           <div className="flex flex-wrap gap-4">
-            <Field label="Darts (1-100)">{() => <TextInput aria-label="Random darts" inputMode="numeric" className="w-24!" value={randomDarts} onChange={(e) => setRandomDarts(e.target.value.replace(/\D/g, ''))} />}</Field>
-            <Field label="Chance of a double (%)">{() => <TextInput aria-label="Chance of a double" inputMode="numeric" className="w-24!" value={doubleChance} onChange={(e) => setDoubleChance(e.target.value.replace(/\D/g, ''))} />}</Field>
+            <Field label="Targets (1-100)">{() => <TextInput aria-label="Random targets" inputMode="numeric" className="w-24!" value={randomDarts} onChange={(e) => setRandomDarts(e.target.value.replace(/\D/g, ''))} />}</Field>
+            <Field label="Darts at each target">{() => <SegmentedControl ariaLabel="Darts at each target" value={perTarget} options={[3, 2, 1].map((n) => ({ value: n, label: String(n) }))} onChange={setPerTarget} />}</Field>
           </div>
-          <p className="text-sm text-text-muted">Each dart gets a random number. It is a double that percent of the time, otherwise a treble. Only the exact ring counts as a hit.</p>
+          <div className="max-w-md">
+            <Toggle label="Singles" checked={rings.s} onChange={(s) => setRings({ ...rings, s })} />
+            <Toggle label="Doubles" checked={rings.d} onChange={(d) => setRings({ ...rings, d })} />
+            <Toggle label="Trebles" checked={rings.t} onChange={(t) => setRings({ ...rings, t })} />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => setRings({ s: true, d: false, t: false })}>Only singles</Button>
+            <Button size="sm" onClick={() => setRings({ s: false, d: true, t: false })}>Only doubles</Button>
+            <Button size="sm" onClick={() => setRings({ s: false, d: false, t: true })}>Only trebles</Button>
+          </div>
+          {config.kind === 'RANDOM' && (rings.d || rings.t) && (
+            <div className="flex flex-wrap items-end gap-4">
+              {rings.d && <Field label="Doubles (%)">{() => <TextInput aria-label="Chance of a double" inputMode="numeric" className="w-24!" disabled={ringCount === 1} value={ringCount === 1 ? '100' : doubleChance} onChange={(e) => setDoubleChance(e.target.value.replace(/\D/g, ''))} />}</Field>}
+              {rings.t && <Field label="Trebles (%)">{() => <TextInput aria-label="Chance of a treble" inputMode="numeric" className="w-24!" disabled={ringCount === 1 || (!rings.s && rings.d)} value={String(config.tripleChance ?? 0)} onChange={(e) => setTripleChance(e.target.value.replace(/\D/g, ''))} />}</Field>}
+              {rings.s && ringCount > 1 && <p className="pb-3 text-sm text-text-muted">Singles: {Math.max(0, 100 - config.doubleChance - (config.tripleChance ?? 0))}%</p>}
+            </div>
+          )}
+          {ringCount === 0 && <Notice tone="danger">Pick at least one of singles, doubles or trebles.</Notice>}
+          {overMix && <Notice tone="danger">Doubles and trebles add up to more than 100%.</Notice>}
+          <p className="text-sm text-text-muted">Each target is a random number in one of the rings you picked. After {perTarget === 1 ? 'every dart' : `${perTarget} darts`} the next target comes up. Only the exact ring counts as a hit.</p>
         </div>
       )}
       {kind === 'LEG' && (
@@ -422,5 +468,14 @@ function BotStats({ records, mode, onMode }: { records: BotRecord[]; mode: Check
     </div>
   );
 }
+
+/** Doubles and trebles % from the rings picked: one ring = all of it; doubles + trebles without singles share 100%. */
+function randomChances(rings: { s: boolean; d: boolean; t: boolean }, d: number, t: number): { doubleChance: number; tripleChance: number } {
+  if (!rings.s && rings.d && rings.t) return { doubleChance: d, tripleChance: 100 - d };
+  if (!rings.s && rings.d) return { doubleChance: 100, tripleChance: 0 };
+  if (!rings.s && rings.t) return { doubleChance: 0, tripleChance: 100 };
+  return { doubleChance: rings.d ? d : 0, tripleChance: rings.t ? t : 0 };
+}
+
 
 const pick = ({ headline, stats, metric, lowerIsBetter }: { headline: string; stats: [string, string][]; metric: number; lowerIsBetter: boolean }) => ({ headline, stats, metric, lowerIsBetter });

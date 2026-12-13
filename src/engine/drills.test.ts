@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestRecords, drillLabel, pickRandomTargets, drillThrow, drillUndo, drillView, finishableNumbers, newDrill, pickTargets, type DrillConfig, type DrillSession } from './drills.ts';
+import { bestRecords, drillLabel, randomMix, pickRandomTargets, drillThrow, drillUndo, drillView, finishableNumbers, newDrill, pickTargets, type DrillConfig, type DrillSession } from './drills.ts';
 import type { DartInput } from './scoring.ts';
 
 const S = (segment: number, multiplier: 0 | 1 | 2 | 3 = 1): DartInput => ({ segment, multiplier });
@@ -110,4 +110,30 @@ describe('scoring drill and free leg', () => {
   it('names each setup', () => {
     expect(drillLabel({ kind: 'CHECKOUT', min: 50, max: 100, darts: 2, mode: 'SINGLE_DOUBLE_OUT', attempts: 10 })).toBe('Checkout 50-100, 2 darts, single or double out');
   });
+});
+
+describe('random targets, several darts each', () => {
+  const cfg = { kind: 'RANDOM' as const, darts: 2, doubleChance: 0, tripleChance: 0, perTarget: 3 };
+  it('keeps the target for 3 darts, marks each hit or miss, then moves on', () => {
+    const s: DrillSession = { config: cfg, targets: [51, 202], darts: [] };
+    expect(drillView(s)).toMatchObject({ prompt: 'S5', aim: [{ segment: 5, ring: 1 }], marks: [] });
+    const two = play(s, S(5), S(5, 3));
+    expect(drillView(two)).toMatchObject({ prompt: 'S5', marks: [true, false] });
+    const next = play(two, S(5));
+    expect(drillView(next)).toMatchObject({ prompt: 'D20', marks: [], detail: 'Target 2 of 2 · 2 hit so far' });
+    const done = play(next, S(20, 2), S(0, 0), S(20, 2));
+    expect(drillView(done).result.headline).toBe('4/6 hit');
+    expect(drillView(done).result.stats).toContainEqual(['Singles', '2 of 3']);
+  });
+  it('mixes rings by the chances: singles only, and doubles plus trebles', () => {
+    expect(pickRandomTargets({ ...cfg, darts: 50 }).every((t) => t % 10 === 1)).toBe(true);
+    expect(randomMix({ ...cfg, doubleChance: 30, tripleChance: 50 })).toEqual([20, 30, 50]);
+    expect(randomMix({ kind: 'RANDOM', darts: 1, doubleChance: 25 })).toEqual([0, 25, 75]); // older saved drill
+    expect(drillLabel({ ...cfg, doubleChance: 30, tripleChance: 50 })).toBe('Random targets, 2 x 3 darts, 20% singles / 30% doubles / 50% trebles');
+  });
+});
+
+it('with 4+ darts a checkout drill may give bogey numbers like 169', () => {
+  expect(finishableNumbers(165, 170, 3, 'DOUBLE_OUT')).toEqual([167, 170]);
+  expect(finishableNumbers(165, 170, 6, 'DOUBLE_OUT')).toEqual([165, 166, 167, 168, 169, 170]);
 });

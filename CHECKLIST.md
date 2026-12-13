@@ -131,6 +131,9 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 - [ ] 9.1 Practice vs Bot (Admin > Practice > vs Bot): pick a player and the Club bot, 301, first to 2; the bot's darts appear one by one, your keypad is locked while it throws, Undo takes back your last dart (and the bot's visit after it)
 - [ ] 9.2 After the match: Save result, then the "Against the bot" table under the player shows the level with your record, avg and checkout %; switch the finish mode tabs; with 2+ levels played an "All bots combined" row appears
 - [ ] 9.3 Feel check: does each level feel about right (Beginner easy, Pro wins most legs in 15-17 darts)? Custom bot with a low vs high visit spread feels steady vs streaky
+- [ ] 9.4 Random targets: 3 darts per target by default, each dart shows a green tick or red cross; switching to 2 or 1 darts works; Singles/Doubles/Trebles switches and the Only... buttons, the % boxes grey out when only one ring is on
+- [ ] 9.5 Checkout drill with 10+ darts per attempt: slots fit and the drill finishes
+- [ ] 9.6 Dartboard picture (Board / Hide board): on PC and laptop it sits next to the keypad, on a tablet inside the target box, on phones it is off at first and small when switched on; the lit bed is easy to spot (even a treble)
 
 ## Done
 
