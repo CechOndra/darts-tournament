@@ -1,6 +1,7 @@
 import { Check, Lightbulb, Play, RotateCcw, Save, Target, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { DartKeypad } from '../../components/match/DartKeypad.tsx';
+import { DartIcon } from '../../components/DartIcon.tsx';
 import { Dartboard, useBoardPref } from '../../components/Dartboard.tsx';
 import { Button, Field, Notice, SegmentedControl, TextInput, Toggle } from '../../components/ui.tsx';
 import { bestRecords, drillLabel, drillThrow, drillUndo, drillView, finishableNumbers, MEANINGFUL_TREBLE, newDrill, type DrillConfig, type DrillSession, type PracticeRecord } from '../../engine/drills.ts';
@@ -84,6 +85,7 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
   const [perTarget, setPerTarget] = useState(3);
   const [usefulTrebles, setUsefulTrebles] = useState(true);
   const [stripTargets, setStripTargets] = useState(() => localStorage.getItem('practice-strip') === 'targets');
+  const [stripDarts, setStripDarts] = useState(() => localStorage.getItem('practice-strip-empty') === 'dart');
   const [board, setBoard] = useBoardPref();
   const [startingScore, setStartingScore] = useState<301 | 501 | 701>(501);
   const [session, setSession] = useState<DrillSession | null>(null);
@@ -238,6 +240,11 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
               onToggle={() => {
                 localStorage.setItem('practice-strip', stripTargets ? 'ticks' : 'targets');
                 setStripTargets(!stripTargets);
+              }}
+              darts={stripDarts}
+              onToggleEmpty={() => {
+                localStorage.setItem('practice-strip-empty', stripDarts ? 'number' : 'dart');
+                setStripDarts(!stripDarts);
               }}
             />
           ) : (
@@ -528,7 +535,7 @@ function BotStats({ records, mode, onMode }: { records: BotRecord[]; mode: Check
 }
 
 /** 1 dart per target: the last 10 darts as hit/miss boxes (or the targets in green/red), the next one highlighted. */
-function DartStrip({ history, total, targets, onToggle }: { history: { target: string; hit: boolean }[]; total: number; targets: boolean; onToggle: () => void }) {
+function DartStrip({ history, total, targets, onToggle, darts, onToggleEmpty }: { history: { target: string; hit: boolean }[]; total: number; targets: boolean; onToggle: () => void; darts: boolean; onToggleEmpty: () => void }) {
   const n = history.length;
   const start = Math.max(0, Math.min(n + 1, total) - 10);
   const slots = Array.from({ length: Math.min(10, total - start) }, (_, i) => start + i);
@@ -539,14 +546,16 @@ function DartStrip({ history, total, targets, onToggle }: { history: { target: s
           const h = history[i];
           const tone = !h ? (i === n ? 'border-2 border-accent-gold bg-accent-gold/10' : 'border border-dashed border-border-strong text-text-muted') : h.hit ? 'border-2 border-accent-success bg-accent-success/20 text-accent-success' : 'border-2 border-accent-danger bg-accent-danger/20 text-accent-danger';
           return (
-            <span key={i} aria-label={h ? `Dart ${i + 1}: ${h.target} ${h.hit ? 'hit' : 'miss'}` : `Dart ${i + 1}`} className={`relative flex h-10 w-12 items-center justify-center rounded-md font-mono text-lg font-bold sm:w-14 ${tone}`}>
-              <span className="absolute top-0 left-1 text-[10px] leading-tight font-normal text-text-muted">{i + 1}</span>
-              {h && (targets ? h.target : h.hit ? <Check size={22} strokeWidth={3} /> : <X size={22} strokeWidth={3} />)}
+            <span key={i} aria-label={h ? `Dart ${i + 1}: ${h.target} ${h.hit ? 'hit' : 'miss'}` : `Dart ${i + 1}`} className={`flex h-10 w-12 items-center justify-center rounded-md font-mono text-lg font-bold sm:w-16 ${tone}`}>
+              {h ? (targets ? h.target : h.hit ? <Check size={24} strokeWidth={3} /> : <X size={24} strokeWidth={3} />) : darts ? <DartIcon className="h-7 w-7 opacity-60 grayscale" /> : i + 1}
             </span>
           );
         })}
       </div>
-      <Button size="sm" variant="ghost" onClick={onToggle}>{targets ? 'Show ticks' : 'Show targets'}</Button>
+      <div className="flex flex-wrap justify-center gap-1">
+        <Button size="sm" variant="ghost" onClick={onToggle}>{targets ? 'Show ticks' : 'Show targets'}</Button>
+        <Button size="sm" variant="ghost" onClick={onToggleEmpty}>{darts ? 'Number empty boxes' : 'Dart icon in empty boxes'}</Button>
+      </div>
     </div>
   );
 }
