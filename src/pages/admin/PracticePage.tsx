@@ -17,8 +17,8 @@ import { describeControlError } from '../../services/control/index.ts';
 import { createId, getClientId } from '../../services/transport/ids.ts';
 import { BotMatch } from './BotMatch.tsx';
 import { BotPicker } from './BotPicker.tsx';
-import { botMatchState, botPracticeRecord } from '../../engine/botMatch.ts';
-import { rememberBotMatch, syncBotMatches } from '../../services/botMatches.ts';
+import { BOT_MATCH_PREFIX, botMatchState, botPracticeRecord } from '../../engine/botMatch.ts';
+import { syncBotMatches } from '../../services/botMatches.ts';
 import { createLiveMatch, randomPin } from '../../services/tournamentOps.ts';
 import { describeLibraryError } from './LibrarySection.tsx';
 
@@ -105,7 +105,10 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
     api
       .listLibrary(hostToken)
       // Results of bot matches played on the scorer since the last visit.
-      .then(async (items) => [...items, ...(await syncBotMatches(api, hostToken).catch(() => []))])
+      .then(async (items) => {
+        const added = await syncBotMatches(api, hostToken).catch(() => []);
+        return [...items.filter((i) => !added.some((a) => a.id === i.id)), ...added];
+      })
       .then(setLibrary, (err) => setLoadError(describeLibraryError(err)));
   }, [api, hostToken]);
 
@@ -154,10 +157,9 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
   const startOnStage = () => {
     void run(async () => {
       if (!hostToken || !player) return;
-      const id = `match-${createId().slice(0, 8).toLowerCase()}`;
+      const id = `${BOT_MATCH_PREFIX}${createId().slice(0, 8).toLowerCase()}`;
       const pin = randomPin();
       await createLiveMatch(api, hostToken, botMatchState({ id, createdAt: Date.now(), config: botConfig, player }), pin, getClientId());
-      rememberBotMatch(id);
       onStarted?.(id, pin);
     }, describeControlError);
   };

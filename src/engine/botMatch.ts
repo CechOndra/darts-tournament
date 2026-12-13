@@ -22,15 +22,18 @@ export interface BotMatchMeta {
 }
 
 export const BOT_LIBRARY_ID = 'practice-bot';
+/** Bot matches get their own id prefix, so any admin device can find them in the tournament list. */
+export const BOT_MATCH_PREFIX = 'botmatch-';
+export const isBotMatchId = (id: string) => id.startsWith(BOT_MATCH_PREFIX);
 const ROBOT = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#60c5f1"/><text x="50" y="68" font-size="60" text-anchor="middle">🤖</text></svg>')}`;
 
 export const botName = (c: BotConfig) => (c.level === null ? 'Custom bot' : `${BOT_LEVELS[c.level]!.name} bot`);
 
 export function botMatchState({ id, createdAt, config, player }: { id: string; createdAt: number; config: BotConfig; player: LibraryItem }): TournamentState {
   const bot: LibraryItem = { id: BOT_LIBRARY_ID, kind: 'PLAYER', name: botName(config), avatarDataUrl: ROBOT };
-  // With "lower seed first" the second team starts, so the starter goes second.
-  const botTeam: 0 | 1 = config.tossed || config.botStarts ? 1 : 0;
-  const ids = botTeam === 1 ? [player.id, bot.id] : [bot.id, player.id];
+  // You always on the left (first team); who starts comes from the Practice choice (see resolveFirstThrow).
+  const botTeam = 1 as const;
+  const ids = [player.id, bot.id];
   const state = buildTournament(
     oneOffSetup({
       id,

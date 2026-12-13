@@ -33,16 +33,22 @@ function play(state: TournamentState): TournamentState {
 }
 
 describe('bot match on the scorer and stage', () => {
-  it('is a one-off match with the bot as one side; the starter goes second (lower seed first)', () => {
+  it('is a one-off match: you on the left, the bot on the right, and the Practice choice decides who starts', () => {
     const s = botMatchState({ id: 'm1', createdAt: 1, config: cfg, player });
-    expect(s.meta).toMatchObject({ kind: 'MATCH', bot: { botTeam: 0, playerId: 'lib-ann' } });
-    expect(s.settings.rules).toMatchObject({ startingScore: 301, checkoutMode: 'DOUBLE_OUT', firstThrowRule: 'LOWER_SEED_FIRST' });
+    expect(s.meta).toMatchObject({ kind: 'MATCH', bot: { botTeam: 1, playerId: 'lib-ann' } });
+    expect(s.settings.rules).toMatchObject({ startingScore: 301, checkoutMode: 'DOUBLE_OUT' });
     expect(s.matches[0]!.format).toBe('BO3');
-    expect(botMatchState({ id: 'm2', createdAt: 1, config: { ...cfg, botStarts: true, firstTo: 7, startingScore: 701 }, player }).meta?.bot?.botTeam).toBe(1);
     expect(botMatchState({ id: 'm3', createdAt: 1, config: { ...cfg, tossed: true }, player }).settings.rules.firstThrowRule).toBe('VIRTUAL_COIN_TOSS');
-    const started = tournamentReducer(s, { type: 'START_MATCH', matchId: s.matches[0]!.id, at: 1 });
-    const first = computeMatchView(started)?.setup?.firstTeam;
-    expect(first && computeMatchView(started)!.teamIds[first]).toBe(s.teams[1]!.id); // Ann (second team) starts
+    const starter = (c: BotConfig) => {
+      const st = botMatchState({ id: 'm2', createdAt: 1, config: c, player });
+      const started = tournamentReducer(st, { type: 'START_MATCH', matchId: st.matches[0]!.id, at: 1 });
+      const v = computeMatchView(started)!;
+      expect(v.teamIds.home).toBe(st.teams[0]!.id); // Ann is home (left) either way
+      return v.setup?.firstTeam ? v.teamIds[v.setup.firstTeam] : null;
+    };
+    expect(starter(cfg)).toBe('team_01');
+    expect(starter({ ...cfg, botStarts: true, firstTo: 7, startingScore: 701 })).toBe('team_02');
+    expect(starter({ ...cfg, tossed: true })).toBeNull(); // the coin toss runs on the scorer
   });
 
   it('turns the finished match into a practice record and stays out of the match history', () => {
@@ -59,5 +65,34 @@ describe('bot match on the scorer and stage', () => {
   it('plays first to 7 (BO13)', () => {
     const s = play(botMatchState({ id: 'm4', createdAt: 1, config: { ...cfg, firstTo: 7 }, player }));
     expect(botMatchRecord(s)).toMatchObject({ legsFor: 7, legsAgainst: 0 });
+  });
+});
+
+describe('collecting finished bot matches from any admin device', () => {
+  it('saves each result once under the match id, deletes it unless it is live, and leaves unfinished ones alone', async () => {
+    const { syncBotMatches } = await import('../services/botMatches.ts');
+    const done = play(botMatchState({ id: 'botmatch-aa', createdAt: 1, config: cfg, player }));
+    const live = play(botMatchState({ id: 'botmatch-bb', createdAt: 1, config: cfg, player }));
+    const running = botMatchState({ id: 'botmatch-cc', createdAt: 1, config: cfg, player });
+    const states: Record<string, TournamentState> = { 'botmatch-aa': done, 'botmatch-bb': live, 'botmatch-cc': running };
+    const library = new Map<string, unknown>();
+    const deleted: string[] = [];
+    const api = {
+      listTournaments: async () => [...Object.keys(states), 'match-other'].map((id) => ({ id, name: id, archived: false, createdAt: 1, updatedAt: 2 })),
+      getActiveTournamentId: async () => 'botmatch-bb',
+      getTournamentState: async (id: string) => states[id] ?? null,
+      saveLibrary: async (_t: string, items: { id: string }[]) => items.forEach((i) => library.set(i.id, i)),
+      deleteTournament: async (_t: string, id: string) => {
+        deleted.push(id);
+        delete states[id];
+      },
+    } as unknown as Parameters<typeof syncBotMatches>[0];
+    const first = await syncBotMatches(api, 'token');
+    expect(first.map((i) => i.id).sort()).toEqual(['practice-botmatch-aa', 'practice-botmatch-bb']);
+    expect(first[0]!.practice).toMatchObject({ playerId: 'lib-ann', bot: { won: true, legsFor: 2 } });
+    expect(deleted).toEqual(['botmatch-aa']); // the live one stays on the stage
+    await syncBotMatches(api, 'token'); // the live one again: same id, nothing new
+    expect([...library.keys()].sort()).toEqual(['practice-botmatch-aa', 'practice-botmatch-bb']);
+    expect(states['botmatch-cc']).toBeDefined();
   });
 });

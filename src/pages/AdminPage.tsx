@@ -16,7 +16,7 @@ import { HistoryView } from './admin/FfaHistory.tsx';
 import { MatchSetup } from './admin/MatchSetup.tsx';
 import { FfaPage } from './admin/FfaPage.tsx';
 import { PracticePage } from './admin/PracticePage.tsx';
-import { rememberBotMatch } from '../services/botMatches.ts';
+import { BOT_MATCH_PREFIX } from '../engine/botMatch.ts';
 import { appUrl, openAppWindow } from '../services/links.ts';
 import { createId, getClientId } from '../services/transport/ids.ts';
 import { createLiveMatch, randomPin } from '../services/tournamentOps.ts';
@@ -92,10 +92,10 @@ function AdminConsole() {
     if (!hostToken) return;
     const previous = await api.getTournamentState(id);
     if (!previous) return;
-    const next = rematchState(migrateState(previous as TournamentState), `match-${createId().slice(0, 8).toLowerCase()}`, Date.now());
+    const old = migrateState(previous as TournamentState);
+    const next = rematchState(old, `${old.meta?.bot ? BOT_MATCH_PREFIX : 'match-'}${createId().slice(0, 8).toLowerCase()}`, Date.now());
     const pin = (isRemote(next) && recallPin(id)) || randomPin();
     await createLiveMatch(api, hostToken, next, pin, getClientId());
-    if (next.meta?.bot) rememberBotMatch(next.meta.id); // its result goes to the practice stats too
     openMatch(next.meta!.id, pin);
   };
 
