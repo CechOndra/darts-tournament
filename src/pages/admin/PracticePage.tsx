@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { DartKeypad } from '../../components/match/DartKeypad.tsx';
 import { Dartboard, useBoardPref } from '../../components/Dartboard.tsx';
 import { Button, Field, Notice, SegmentedControl, TextInput, Toggle } from '../../components/ui.tsx';
-import { bestRecords, drillLabel, drillThrow, drillUndo, drillView, finishableNumbers, newDrill, type DrillConfig, type DrillSession, type PracticeRecord } from '../../engine/drills.ts';
+import { bestRecords, drillLabel, drillThrow, drillUndo, drillView, finishableNumbers, MEANINGFUL_TREBLE, newDrill, type DrillConfig, type DrillSession, type PracticeRecord } from '../../engine/drills.ts';
 import { BOT_LEVELS, BOT_PACES, botGameView, botRecord, botTotals, newBotGame, sdRange, type BotConfig, type BotGame, type BotRecord } from '../../engine/bot.ts';
 import type { LibraryItem } from '../../engine/library.ts';
 import { dartLabel } from '../../engine/scoring.ts';
@@ -82,6 +82,8 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
   const [doubleChance, setDoubleChance] = useState('25');
   const [tripleChance, setTripleChance] = useState('25');
   const [perTarget, setPerTarget] = useState(3);
+  const [usefulTrebles, setUsefulTrebles] = useState(true);
+  const [stripTargets, setStripTargets] = useState(() => localStorage.getItem('practice-strip') === 'targets');
   const [board, setBoard] = useBoardPref();
   const [startingScore, setStartingScore] = useState<301 | 501 | 701>(501);
   const [session, setSession] = useState<DrillSession | null>(null);
@@ -125,7 +127,7 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
         : kind === 'SCORING'
           ? { kind, target: target === 'TREBLES' ? 'TREBLES' : Number(target), visits: num(visits, 1, 30, 10) }
           : kind === 'RANDOM'
-            ? { kind, darts: num(randomDarts, 1, 100, 10), perTarget, ...randomChances(rings, num(doubleChance, 0, 100, 25), num(tripleChance, 0, 100, 25)) }
+            ? { kind, darts: num(randomDarts, 1, 100, 10), perTarget, ...randomChances(rings, num(doubleChance, 0, 100, 25), num(tripleChance, 0, 100, 25)), ...(rings.t && usefulTrebles ? { trebleMin: MEANINGFUL_TREBLE } : {}) }
             : { kind: 'LEG', startingScore, mode: out };
   const ringCount = [rings.s, rings.d, rings.t].filter(Boolean).length;
   const overMix = config.kind === 'RANDOM' && config.doubleChance + (config.tripleChance ?? 0) > 100;
@@ -228,6 +230,17 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
           <div className="min-w-0 space-y-2 text-center">
           <p className="font-display text-7xl leading-none font-bold tabular-nums">{view.prompt}</p>
           <p className="text-sm text-text-muted">{view.detail}</p>
+          {session.config.kind === 'RANDOM' && (session.config.perTarget ?? 1) === 1 ? (
+            <DartStrip
+              history={view.history ?? []}
+              total={session.config.darts}
+              targets={stripTargets}
+              onToggle={() => {
+                localStorage.setItem('practice-strip', stripTargets ? 'ticks' : 'targets');
+                setStripTargets(!stripTargets);
+              }}
+            />
+          ) : (
           <div className="flex flex-wrap justify-center gap-2">
             {Array.from({ length: session.config.kind === 'CHECKOUT' ? session.config.darts : session.config.kind === 'RANDOM' ? (session.config.perTarget ?? 1) : 3 }, (_, i) => i).map((i) => {
               const mark = view.marks?.[i];
@@ -245,6 +258,7 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
               );
             })}
           </div>
+          )}
           {view.hint && (
             <p className="text-sm">
               {hint ? <span className="font-mono text-accent-gold">{view.hint}</span> : (
@@ -353,6 +367,12 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
             <Button size="sm" onClick={() => setRings({ s: false, d: true, t: false })}>Only doubles</Button>
             <Button size="sm" onClick={() => setRings({ s: false, d: false, t: true })}>Only trebles</Button>
           </div>
+          {rings.t && (
+            <div className="max-w-md">
+              <Toggle label="Only useful trebles (T7-T20)" checked={usefulTrebles} onChange={setUsefulTrebles} />
+              <p className="text-sm text-text-muted">T1-T6 are worth 18 or less, the same as a single you would aim at instead. Doubles always use 1-20: you may need to finish on any of them.</p>
+            </div>
+          )}
           {config.kind === 'RANDOM' && (rings.d || rings.t) && (
             <div className="flex flex-wrap items-end gap-4">
               {rings.d && <Field label="Doubles (%)">{() => <TextInput aria-label="Chance of a double" inputMode="numeric" className="w-24!" disabled={ringCount === 1} value={ringCount === 1 ? '100' : doubleChance} onChange={(e) => setDoubleChance(e.target.value.replace(/\D/g, ''))} />}</Field>}
@@ -503,6 +523,30 @@ function BotStats({ records, mode, onMode }: { records: BotRecord[]; mode: Check
           </tbody>
         </table>
       )}
+    </div>
+  );
+}
+
+/** 1 dart per target: the last 10 darts as hit/miss boxes (or the targets in green/red), the next one highlighted. */
+function DartStrip({ history, total, targets, onToggle }: { history: { target: string; hit: boolean }[]; total: number; targets: boolean; onToggle: () => void }) {
+  const n = history.length;
+  const start = Math.max(0, Math.min(n + 1, total) - 10);
+  const slots = Array.from({ length: Math.min(10, total - start) }, (_, i) => start + i);
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap justify-center gap-2">
+        {slots.map((i) => {
+          const h = history[i];
+          const tone = !h ? (i === n ? 'border-2 border-accent-gold bg-accent-gold/10' : 'border border-dashed border-border-strong text-text-muted') : h.hit ? 'border-2 border-accent-success bg-accent-success/20 text-accent-success' : 'border-2 border-accent-danger bg-accent-danger/20 text-accent-danger';
+          return (
+            <span key={i} aria-label={h ? `Dart ${i + 1}: ${h.target} ${h.hit ? 'hit' : 'miss'}` : `Dart ${i + 1}`} className={`relative flex h-10 w-12 items-center justify-center rounded-md font-mono text-lg font-bold sm:w-14 ${tone}`}>
+              <span className="absolute top-0 left-1 text-[10px] leading-tight font-normal text-text-muted">{i + 1}</span>
+              {h && (targets ? h.target : h.hit ? <Check size={22} strokeWidth={3} /> : <X size={22} strokeWidth={3} />)}
+            </span>
+          );
+        })}
+      </div>
+      <Button size="sm" variant="ghost" onClick={onToggle}>{targets ? 'Show ticks' : 'Show targets'}</Button>
     </div>
   );
 }
