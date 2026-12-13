@@ -84,8 +84,9 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
   const [tripleChance, setTripleChance] = useState('25');
   const [perTarget, setPerTarget] = useState(3);
   const [usefulTrebles, setUsefulTrebles] = useState(true);
-  const [stripTargets, setStripTargets] = useState(() => localStorage.getItem('practice-strip') === 'targets');
-  const [stripDarts, setStripDarts] = useState(() => localStorage.getItem('practice-strip-empty') === 'dart');
+  const [anyRing, setAnyRing] = useState(false);
+  const [stripTargets, setStripTargets] = useState(() => localStorage.getItem('practice-strip') !== 'ticks');
+  const [stripDarts, setStripDarts] = useState(() => localStorage.getItem('practice-strip-empty') !== 'number');
   const [board, setBoard] = useBoardPref();
   const [startingScore, setStartingScore] = useState<301 | 501 | 701>(501);
   const [session, setSession] = useState<DrillSession | null>(null);
@@ -129,7 +130,7 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
         : kind === 'SCORING'
           ? { kind, target: target === 'TREBLES' ? 'TREBLES' : Number(target), visits: num(visits, 1, 30, 10) }
           : kind === 'RANDOM'
-            ? { kind, darts: num(randomDarts, 1, 100, 10), perTarget, ...randomChances(rings, num(doubleChance, 0, 100, 25), num(tripleChance, 0, 100, 25)), ...(rings.t && usefulTrebles ? { trebleMin: MEANINGFUL_TREBLE } : {}) }
+            ? { kind, darts: num(randomDarts, 1, 100, 10), perTarget, ...randomChances(rings, num(doubleChance, 0, 100, 25), num(tripleChance, 0, 100, 25)), ...(rings.t && usefulTrebles ? { trebleMin: MEANINGFUL_TREBLE } : {}), ...(rings.s && anyRing ? { anyRing } : {}) }
             : { kind: 'LEG', startingScore, mode: out };
   const ringCount = [rings.s, rings.d, rings.t].filter(Boolean).length;
   const overMix = config.kind === 'RANDOM' && config.doubleChance + (config.tripleChance ?? 0) > 100;
@@ -237,15 +238,7 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
               history={view.history ?? []}
               total={session.config.darts}
               targets={stripTargets}
-              onToggle={() => {
-                localStorage.setItem('practice-strip', stripTargets ? 'ticks' : 'targets');
-                setStripTargets(!stripTargets);
-              }}
               darts={stripDarts}
-              onToggleEmpty={() => {
-                localStorage.setItem('practice-strip-empty', stripDarts ? 'number' : 'dart');
-                setStripDarts(!stripDarts);
-              }}
             />
           ) : (
           <div className="flex flex-wrap justify-center gap-2">
@@ -374,6 +367,18 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
             <Button size="sm" onClick={() => setRings({ s: false, d: true, t: false })}>Only doubles</Button>
             <Button size="sm" onClick={() => setRings({ s: false, d: false, t: true })}>Only trebles</Button>
           </div>
+          {rings.s && (
+            <div className="max-w-md">
+              <Toggle label="Double or treble also hits a single" checked={anyRing} onChange={setAnyRing} />
+              <p className="text-sm text-text-muted">On a single target, the double or treble of that number counts too, and every hit scores points: single 1, double 2, treble 3.</p>
+            </div>
+          )}
+          {perTarget === 1 && (
+            <div className="max-w-md">
+              <Toggle label="Show the target in each box (off: tick or cross)" checked={stripTargets} onChange={(v) => { localStorage.setItem('practice-strip', v ? 'targets' : 'ticks'); setStripTargets(v); }} />
+              <Toggle label="Dart icon in boxes not thrown yet (off: dart number)" checked={stripDarts} onChange={(v) => { localStorage.setItem('practice-strip-empty', v ? 'dart' : 'number'); setStripDarts(v); }} />
+            </div>
+          )}
           {rings.t && (
             <div className="max-w-md">
               <Toggle label="Only useful trebles (T7-T20)" checked={usefulTrebles} onChange={setUsefulTrebles} />
@@ -389,7 +394,7 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
           )}
           {ringCount === 0 && <Notice tone="danger">Pick at least one of singles, doubles or trebles.</Notice>}
           {overMix && <Notice tone="danger">Doubles and trebles add up to more than 100%.</Notice>}
-          <p className="text-sm text-text-muted">Each target is a random number in one of the rings you picked. After {perTarget === 1 ? 'every dart' : `${perTarget} darts`} the next target comes up. Only the exact ring counts as a hit.</p>
+          <p className="text-sm text-text-muted">Each target is a random number in one of the rings you picked. After {perTarget === 1 ? 'every dart' : `${perTarget} darts`} the next target comes up. {rings.s && anyRing ? 'Doubles and trebles need the exact ring; singles take any ring of the number.' : 'Only the exact ring counts as a hit.'}</p>
         </div>
       )}
       {kind === 'LEG' && (
@@ -535,12 +540,11 @@ function BotStats({ records, mode, onMode }: { records: BotRecord[]; mode: Check
 }
 
 /** 1 dart per target: the last 10 darts as hit/miss boxes (or the targets in green/red), the next one highlighted. */
-function DartStrip({ history, total, targets, onToggle, darts, onToggleEmpty }: { history: { target: string; hit: boolean }[]; total: number; targets: boolean; onToggle: () => void; darts: boolean; onToggleEmpty: () => void }) {
+function DartStrip({ history, total, targets, darts }: { history: { target: string; hit: boolean }[]; total: number; targets: boolean; darts: boolean }) {
   const n = history.length;
   const start = Math.max(0, Math.min(n + 1, total) - 10);
   const slots = Array.from({ length: Math.min(10, total - start) }, (_, i) => start + i);
   return (
-    <div className="space-y-2">
       <div className="flex flex-wrap justify-center gap-2">
         {slots.map((i) => {
           const h = history[i];
@@ -552,11 +556,6 @@ function DartStrip({ history, total, targets, onToggle, darts, onToggleEmpty }: 
           );
         })}
       </div>
-      <div className="flex flex-wrap justify-center gap-1">
-        <Button size="sm" variant="ghost" onClick={onToggle}>{targets ? 'Show ticks' : 'Show targets'}</Button>
-        <Button size="sm" variant="ghost" onClick={onToggleEmpty}>{darts ? 'Number empty boxes' : 'Dart icon in empty boxes'}</Button>
-      </div>
-    </div>
   );
 }
 

@@ -15,8 +15,9 @@ export type DrillConfig =
    * `darts` random targets: a double with `doubleChance` %, a treble with `tripleChance` %, otherwise a single.
    * `perTarget` darts at each (1 when missing, and tripleChance missing = all the rest: older saved drills).
    * `trebleMin`: lowest treble asked for (missing = T1, older drills).
+   * `anyRing`: a double or treble of the number also hits a single target, and scores points (S 1, D 2, T 3).
    */
-  | { kind: 'RANDOM'; darts: number; doubleChance: number; tripleChance?: number; perTarget?: number; trebleMin?: number }
+  | { kind: 'RANDOM'; darts: number; doubleChance: number; tripleChance?: number; perTarget?: number; trebleMin?: number; anyRing?: boolean }
   | { kind: 'LEG'; startingScore: number; mode: CheckoutMode };
 
 export interface DrillSession {
@@ -82,7 +83,8 @@ export function drillLabel(c: DrillConfig): string {
       const [s, d, t] = randomMix(c);
       const mix = [s && `${s}% singles`, d && `${d}% doubles`, t && `${t}% trebles`].filter(Boolean).join(' / ');
       const low = t && (c.trebleMin ?? 1) > 1 ? `, T${c.trebleMin}+ only` : '';
-      return `Random targets, ${c.darts} x ${c.perTarget ?? 1} dart${(c.perTarget ?? 1) > 1 ? 's' : ''}, ${mix}${low}`;
+      const any = s && c.anyRing ? ', any ring on singles' : '';
+      return `Random targets, ${c.darts} x ${c.perTarget ?? 1} dart${(c.perTarget ?? 1) > 1 ? 's' : ''}, ${mix}${low}${any}`;
     }
     case 'LEG':
       return `${c.startingScore} leg`;
@@ -236,9 +238,17 @@ export function drillView(s: DrillSession): DrillView {
     const outcomes = used.map((d, i) => {
       const t = s.targets[Math.floor(i / per)]!;
       const mult = t % 10;
-      return { mult, target: ringLabel(t), hit: d.segment === Math.floor(t / 10) && d.multiplier === mult };
+      const hit = d.segment === Math.floor(t / 10) && (d.multiplier === mult || (!!c.anyRing && mult === 1 && d.multiplier > 1));
+      return { mult, target: ringLabel(t), hit, points: hit ? d.multiplier : 0 };
     });
     const hits = outcomes.filter((o) => o.hit).length;
+    const points = outcomes.reduce((sum, o) => sum + o.points, 0);
+    let streak = 0;
+    let bestStreak = 0;
+    for (const o of outcomes) {
+      streak = o.hit ? streak + 1 : 0;
+      bestStreak = Math.max(bestStreak, streak);
+    }
     const done = n >= total;
     const at = Math.floor(n / per);
     const t = s.targets[at];
@@ -251,7 +261,7 @@ export function drillView(s: DrillSession): DrillView {
     return {
       done,
       prompt: done ? 'Done' : label,
-      detail: done ? `${hits} of ${total} hit` : `Target ${at + 1} of ${s.targets.length} · ${hits} hit so far`,
+      detail: done ? `${hits} of ${total} hit` : `Target ${at + 1} of ${s.targets.length} · ${hits} hit so far${streak > 1 ? ` · ${streak} in a row` : ''}`,
       thrown: done ? [] : s.darts.slice(at * per),
       marks: done ? [] : outcomes.slice(at * per).map((o) => o.hit),
       history: outcomes.map(({ target, hit }) => ({ target, hit })),
@@ -259,9 +269,9 @@ export function drillView(s: DrillSession): DrillView {
       aim: done || t === undefined ? [] : [{ segment: seg, ring: (t % 10) as 1 | 2 | 3 }],
       result: {
         darts: used.length,
-        headline: `${hits}/${used.length} hit`,
-        stats: [['Hits', `${hits} of ${used.length}`], ['Hit rate', pct(hits, used.length)], ...ringStat(1, 'Singles'), ...ringStat(2, 'Doubles'), ...ringStat(3, 'Trebles')],
-        metric: hits,
+        headline: c.anyRing ? `${hits}/${used.length} hit, ${points} pts` : `${hits}/${used.length} hit`,
+        stats: [['Hits', `${hits} of ${used.length}`], ['Hit rate', pct(hits, used.length)], ['Best streak', `${bestStreak}`], ...(c.anyRing ? [['Points', `${points}`] as [string, string]] : []), ...ringStat(1, 'Singles'), ...ringStat(2, 'Doubles'), ...ringStat(3, 'Trebles')],
+        metric: c.anyRing ? points : hits,
         lowerIsBetter: false,
       },
     };
