@@ -234,8 +234,9 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
           <div className="min-w-0 space-y-2 text-center">
           <p className="font-display text-7xl leading-none font-bold tabular-nums">{view.prompt}</p>
           <p className="text-sm text-text-muted">{view.detail}</p>
-          {session.config.kind === 'RANDOM' && (session.config.perTarget ?? 1) === 1 ? (
+          {session.config.kind === 'RANDOM' ? (
             <DartStrip
+              per={session.config.perTarget ?? 1}
               history={view.history ?? []}
               total={session.config.darts}
               targets={stripTargets}
@@ -243,7 +244,7 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
             />
           ) : (
           <div className="flex flex-wrap justify-center gap-2">
-            {Array.from({ length: session.config.kind === 'CHECKOUT' ? session.config.darts : session.config.kind === 'RANDOM' ? (session.config.perTarget ?? 1) : 3 }, (_, i) => i).map((i) => {
+            {Array.from({ length: session.config.kind === 'CHECKOUT' ? session.config.darts : 3 }, (_, i) => i).map((i) => {
               const mark = view.marks?.[i];
               if (mark !== undefined) {
                 return (
@@ -374,8 +375,8 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
               <p className="text-sm text-text-muted">On a single target, the double or treble of that number counts too, and every hit scores points: single 1, double 2, treble 3.</p>
             </div>
           )}
-          {perTarget === 1 && !visuals && <Button size="sm" icon={Palette} onClick={() => setVisuals(true)}>Edit visuals</Button>}
-          {perTarget === 1 && visuals && (
+          {!visuals && <Button size="sm" icon={Palette} onClick={() => setVisuals(true)}>Edit visuals</Button>}
+          {visuals && (
             <div className="surface max-w-md p-3">
               <Toggle label="Show the target in each box (off: tick or cross)" checked={stripTargets} onChange={(v) => { localStorage.setItem('practice-strip', v ? 'targets' : 'ticks'); setStripTargets(v); }} />
               <Toggle label="Dart icon in boxes not thrown yet (off: dart number)" checked={stripDarts} onChange={(v) => { localStorage.setItem('practice-strip-empty', v ? 'dart' : 'number'); setStripDarts(v); }} />
@@ -542,11 +543,11 @@ function BotStats({ records, mode, onMode }: { records: BotRecord[]; mode: Check
   );
 }
 
-/** 1 dart per target: the last 10 darts as hit/miss boxes (or the targets in green/red), the next one highlighted. */
-function DartStrip({ history, total, targets, darts }: { history: { target: string; hit: boolean }[]; total: number; targets: boolean; darts: boolean }) {
+/** Several darts per target: the darts at the current target. 1 dart per target: the last 10 darts as hit/miss boxes (or the targets in green/red), the next one highlighted. */
+function DartStrip({ history, total, per, targets, darts }: { history: { target: string; hit: boolean }[]; total: number; per: number; targets: boolean; darts: boolean }) {
   const n = history.length;
-  const start = Math.max(0, Math.min(n + 1, total) - 10);
-  const slots = Array.from({ length: Math.min(10, total - start) }, (_, i) => start + i);
+  const start = per > 1 ? Math.floor(n / per) * per : Math.max(0, Math.min(n + 1, total) - 10);
+  const slots = Array.from({ length: Math.max(0, Math.min(per > 1 ? per : 10, total - start)) }, (_, i) => start + i);
   return (
       <div className="flex flex-wrap justify-center gap-2">
         {slots.map((i) => {
@@ -554,7 +555,7 @@ function DartStrip({ history, total, targets, darts }: { history: { target: stri
           const tone = !h ? (i === n ? 'border-2 border-accent-gold bg-accent-gold/10' : 'border border-dashed border-border-strong text-text-muted') : h.hit ? 'border-2 border-accent-success bg-accent-success/20 text-accent-success' : 'border-2 border-accent-danger bg-accent-danger/20 text-accent-danger';
           return (
             <span key={i} aria-label={h ? `Dart ${i + 1}: ${h.target} ${h.hit ? 'hit' : 'miss'}` : `Dart ${i + 1}`} className={`flex h-10 w-12 items-center justify-center rounded-md font-mono text-lg font-bold sm:w-16 ${tone}`}>
-              {h ? (targets ? h.target : h.hit ? <Check size={24} strokeWidth={3} /> : <X size={24} strokeWidth={3} />) : darts ? <DartIcon className="h-7 w-7 opacity-60 grayscale" /> : i + 1}
+              {h ? (targets ? h.target : h.hit ? <Check size={24} strokeWidth={3} /> : <X size={24} strokeWidth={3} />) : darts ? <DartIcon className="h-7 w-7 opacity-60 grayscale" /> : per > 1 ? i - start + 1 : i + 1}
             </span>
           );
         })}
