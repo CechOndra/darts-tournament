@@ -81,7 +81,7 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
   const [randomDarts, setRandomDarts] = useState('10');
   const [rings, setRings] = useState({ s: false, d: true, t: true });
   const [doubleChance, setDoubleChance] = useState('25');
-  const [tripleChance, setTripleChance] = useState('25');
+  const [tripleChance, setTripleChance] = useState('75');
   const [perTarget, setPerTarget] = useState(3);
   const [usefulTrebles, setUsefulTrebles] = useState(true);
   const [anyRing, setAnyRing] = useState(false);
@@ -134,6 +134,18 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
             ? { kind, darts: num(randomDarts, 1, 100, 10), perTarget, ...randomChances(rings, num(doubleChance, 0, 100, 25), num(tripleChance, 0, 100, 25)), ...(rings.t && usefulTrebles ? { trebleMin: MEANINGFUL_TREBLE } : {}), ...(rings.s && anyRing ? { anyRing } : {}) }
             : { kind: 'LEG', startingScore, mode: out };
   const ringCount = [rings.s, rings.d, rings.t].filter(Boolean).length;
+  const changeRings = (next: typeof rings) => {
+    const paired = (r: typeof rings) => !r.s && r.d && r.t;
+    if (paired(next)) setTripleChance(String(100 - num(doubleChance, 0, 100, 25)));
+    else if (paired(rings) && next.s) setTripleChance('25'); // leave room for singles
+    setRings(next);
+  };
+  // Doubles + trebles without singles share 100%: typing one fills in the other.
+  const setChance = (ring: 'd' | 't', raw: string) => {
+    const v = raw.replace(/\D/g, '');
+    (ring === 'd' ? setDoubleChance : setTripleChance)(v);
+    if (!rings.s && rings.d && rings.t && v) (ring === 'd' ? setTripleChance : setDoubleChance)(String(100 - Math.min(100, Number(v))));
+  };
   const overMix = config.kind === 'RANDOM' && config.doubleChance + (config.tripleChance ?? 0) > 100;
   const impossible = (config.kind === 'CHECKOUT' && finishableNumbers(config.min, config.max, config.darts, config.mode).length === 0) || (kind === 'RANDOM' && (ringCount === 0 || overMix));
 
@@ -360,15 +372,24 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
             <Field label="Darts at each target">{() => <SegmentedControl ariaLabel="Darts at each target" value={perTarget} options={[3, 2, 1].map((n) => ({ value: n, label: String(n) }))} onChange={setPerTarget} />}</Field>
           </div>
           <div className="max-w-md">
-            <Toggle label="Singles" checked={rings.s} onChange={(s) => setRings({ ...rings, s })} />
-            <Toggle label="Doubles" checked={rings.d} onChange={(d) => setRings({ ...rings, d })} />
-            <Toggle label="Trebles" checked={rings.t} onChange={(t) => setRings({ ...rings, t })} />
+            <Toggle label="Singles" checked={rings.s} onChange={(s) => changeRings({ ...rings, s })} />
+            <Toggle label="Doubles" checked={rings.d} onChange={(d) => changeRings({ ...rings, d })} />
+            <Toggle label="Trebles" checked={rings.t} onChange={(t) => changeRings({ ...rings, t })} />
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => setRings({ s: true, d: false, t: false })}>Only singles</Button>
-            <Button size="sm" onClick={() => setRings({ s: false, d: true, t: false })}>Only doubles</Button>
-            <Button size="sm" onClick={() => setRings({ s: false, d: false, t: true })}>Only trebles</Button>
+            <Button size="sm" onClick={() => changeRings({ s: true, d: false, t: false })}>Only singles</Button>
+            <Button size="sm" onClick={() => changeRings({ s: false, d: true, t: false })}>Only doubles</Button>
+            <Button size="sm" onClick={() => changeRings({ s: false, d: false, t: true })}>Only trebles</Button>
           </div>
+          {config.kind === 'RANDOM' && (rings.d || rings.t) && (
+            <div className="flex flex-wrap items-end gap-4">
+              {rings.d && <Field label="Doubles (%)">{() => <TextInput aria-label="Chance of a double" inputMode="numeric" className="w-24!" disabled={ringCount === 1} value={ringCount === 1 ? '100' : doubleChance} onChange={(e) => setChance('d', e.target.value)} />}</Field>}
+              {rings.t && <Field label="Trebles (%)">{() => <TextInput aria-label="Chance of a treble" inputMode="numeric" className="w-24!" disabled={ringCount === 1} value={ringCount === 1 ? '100' : tripleChance} onChange={(e) => setChance('t', e.target.value)} />}</Field>}
+              {rings.s && ringCount > 1 && <p className="pb-3 text-sm text-text-muted">Singles: {Math.max(0, 100 - config.doubleChance - (config.tripleChance ?? 0))}%</p>}
+            </div>
+          )}
+          {ringCount === 0 && <Notice tone="danger">Pick at least one of singles, doubles or trebles.</Notice>}
+          {overMix && <Notice tone="danger">Doubles and trebles add up to more than 100%.</Notice>}
           {rings.s && (
             <div className="max-w-md">
               <Toggle label="Double or treble also hits a single" checked={anyRing} onChange={setAnyRing} />
@@ -389,15 +410,6 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
               <p className="text-sm text-text-muted">T1-T6 are worth 18 or less, the same as a single you would aim at instead. Doubles always use 1-20: you may need to finish on any of them.</p>
             </div>
           )}
-          {config.kind === 'RANDOM' && (rings.d || rings.t) && (
-            <div className="flex flex-wrap items-end gap-4">
-              {rings.d && <Field label="Doubles (%)">{() => <TextInput aria-label="Chance of a double" inputMode="numeric" className="w-24!" disabled={ringCount === 1} value={ringCount === 1 ? '100' : doubleChance} onChange={(e) => setDoubleChance(e.target.value.replace(/\D/g, ''))} />}</Field>}
-              {rings.t && <Field label="Trebles (%)">{() => <TextInput aria-label="Chance of a treble" inputMode="numeric" className="w-24!" disabled={ringCount === 1 || (!rings.s && rings.d)} value={String(config.tripleChance ?? 0)} onChange={(e) => setTripleChance(e.target.value.replace(/\D/g, ''))} />}</Field>}
-              {rings.s && ringCount > 1 && <p className="pb-3 text-sm text-text-muted">Singles: {Math.max(0, 100 - config.doubleChance - (config.tripleChance ?? 0))}%</p>}
-            </div>
-          )}
-          {ringCount === 0 && <Notice tone="danger">Pick at least one of singles, doubles or trebles.</Notice>}
-          {overMix && <Notice tone="danger">Doubles and trebles add up to more than 100%.</Notice>}
           <p className="text-sm text-text-muted">Each target is a random number in one of the rings you picked. After {perTarget === 1 ? 'every dart' : `${perTarget} darts`} the next target comes up. {rings.s && anyRing ? 'Doubles and trebles need the exact ring; singles take any ring of the number.' : 'Only the exact ring counts as a hit.'}</p>
         </div>
       )}
