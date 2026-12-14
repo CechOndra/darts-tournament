@@ -250,7 +250,7 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
             <DartStrip
               per={session.config.perTarget ?? 1}
               history={view.history ?? []}
-              total={session.config.darts}
+              total={session.config.darts * (session.config.perTarget ?? 1)}
               targets={stripTargets}
               darts={stripDarts}
             />
