@@ -32,8 +32,19 @@ export function eligible(state: TournamentState, match: Match) {
     (!state.secondLive || !overlaps(state, match, state.secondLive));
 }
 
+/** Only affects new starts. A live match stays on its current board. */
+export function allowedOnSecond(state: TournamentState, match: Match) {
+  if (match.stage !== 'PLAYOFF') return true;
+  switch (state.boardOneOnlyFrom) {
+    case 'PLAYOFFS': return false;
+    case 'SF': return match.playoffRound === 'QF';
+    case 'FINAL': return match.playoffRound !== 'FINAL';
+    default: return true;
+  }
+}
+
 export function nextOnBoard(state: TournamentState, queue: Match[], board: Board) {
-  const free = queue.filter(m => eligible(state, m));
+  const free = queue.filter(m => eligible(state, m) && (board === 1 || allowedOnSecond(state, m)));
   const first = free[0];
   if (!first || state.secondLive || board === 1) return first ?? null;
   // Before either board starts, offer a disjoint second match.

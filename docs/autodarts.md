@@ -24,21 +24,27 @@ In **Replays**, choose a board angle with detection running, a separate player w
 
 Saved clips are grouped by tournament in IndexedDB. Download important clips before clearing site data, changing origins or running low on disk. Delete unwanted clips locally. No video is sent to Supabase or guest phones. Inform people before recording them.
 
+## One-board highlight rehearsal
+
+Run `npm run rehearsal` and open [the rehearsal page](http://127.0.0.1:5186/scripts/rehearsal.html). Choose **Start one-board test**. Open **Scorer** and **Stage** in separate windows of the same browser profile. Enter **2468** on the scorer. The match starts at 301 with double out. No Supabase tournament is involved.
+
+1. Choose **AutoDarts > Test > Start detection** with the board empty. Wait for Ready. Test shows hits without changing the score. Skip this step for a player-only clip.
+2. In **Replays**, choose a board angle and use **Find player cameras** to choose the Eternico. Start the buffer, check the preview and close the dialog.
+3. Keep the scorer visible, throw a few darts, then use **Replay now** after 20 seconds. Stage returns to scoring when the clip ends. Escape ends playback early.
+4. For automatic highlights, start a fresh test if necessary. Keep scoring on Manual, start recording and tap T20 three times. Wait four seconds, enter three misses for the opponent, then T20, T11, D14. Check **Replays** after four more seconds. Expect a 180 clip and a checkout clip.
+5. Download clips to keep a copy. Stop the buffer and detection when done. Refreshing the rehearsal page restores the latest links.
+
 ## Two boards
 
-### Rehearse locally
+For later, expand **Two-board rehearsal for later** and choose **Start two-board test**. The scorer PIN is **2468** for both boards. Two simultaneous 301 semifinals feed one final. Confirm both results to unlock it.
 
-Run `npm run rehearsal` and open [the two-board rehearsal](http://127.0.0.1:5186/scripts/rehearsal.html). Click **Start a new rehearsal**. Use the same browser profile for all four links. Both scorers use PIN **2468**. Each new rehearsal gets a new ID with two live 301 semifinals. It uses local browser storage only. Refreshing the rehearsal page restores the latest set of links.
+### Choose when to switch to Board 1
 
-1. Open Board 1 scorer and Stage in separate windows. Choose **AutoDarts ? Test ? Start detection** with the board empty. Verify the actual segments, then clear the board. Test does not change scores.
-2. Select **Replays ? Find player cameras**, choose the Eternico, then select an AutoDarts angle. Choose **Start buffer** and close the dialog. After 20 seconds use **Replay now**. Only Stage 1 should change. Use Escape on Stage to end playback early.
-3. Switch Board 1 to Auto and open the Board 2 scorer in Manual. Enter different scores on each. Try Undo on one side and check that the other board is unchanged. Check both boards in the guest view.
-4. For a deterministic clip test use a fresh rehearsal in Manual. Start a buffer and allow it to warm up. Score T20 three times. Wait four seconds, enter three misses for the opponent, then T20, T11, D14. Check **Replays** after four more seconds. Expect a 180 clip and a checkout clip. Download a WebM and check its playback.
-5. Finish both matches and confirm both results using the end-of-match buttons. Board 1 offers the final. Stop the recording and AutoDarts detection when finished.
+In **Admin > Live > Screens & Guest Link**, enable two boards when both are idle. Set **Reserve matches for Board 1** any time, including during play. Choose **All playoffs**, **Semifinals onward** (includes third place), **Final only**, or **No round restrictions**. For quarterfinals on two boards and semifinals on the automatic board, choose **Semifinals onward** before the first semifinal starts. Current matches stay where they started. This setting controls assignment only. Turn Auto on at the Board 1 scorer separately.
 
 ### Run two laptops
 
-In a regular tournament with both boards idle, choose **Admin ? Live ? Screens & Guest Link ? Enable two boards**. Use the board-specific scorer and Stage links. For a second laptop running its own local build, replace only the origin with that laptop's localhost origin and retain the whole hash including the tournament ID and board number. Both must use the same build and Supabase project or the same LAN relay. Rehearsal mode cannot sync across laptops.
+In a regular tournament with both boards idle, choose **Admin > Live > Screens & Guest Link > Enable two boards**. Use the board-specific scorer and Stage links. For a second laptop running its own local build, replace only the origin with that laptop's localhost origin and retain the whole hash including the tournament ID and board number. Both must use the same build and Supabase project or the same LAN relay. Rehearsal mode cannot sync across laptops.
 
 Use one unlocked scorer per board. Board 1 can use automatic scoring. Board 2 can stay in Manual with just a player camera. Admin can pause or restart either match under Live Operations. Guests switch boards on the live page. Both matches share standings and the playoff bracket. A team stays reserved until its previous result is confirmed. Board 1 has priority when only one match is available and both boards are idle.
 

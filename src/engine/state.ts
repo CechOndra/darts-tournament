@@ -39,6 +39,7 @@ export interface TournamentState {
   /** The match currently on the oche (null = UP_NEXT lobby). */
   live: LiveMatch | null;
   twoBoards?: boolean;
+  boardOneOnlyFrom?: 'PLAYOFFS' | 'SF' | 'FINAL' | 'NONE';
   secondLive?: LiveMatch | null;
   /** Display-only, never persisted. */
   viewingBoard?: 1 | 2;

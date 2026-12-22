@@ -26,6 +26,7 @@ export type RulesPatch = Partial<Omit<GameRules, 'specialRules'>> & {
 export type EngineAction = Action & { board?: 1 | 2; expectedMatch?: string | null };
 type Action =
   | { type: 'SET_TWO_BOARDS'; enabled: boolean }
+  | { type: 'SET_BOARD_CUTOFF'; from: NonNullable<TournamentState['boardOneOnlyFrom']> }
   | { type: 'INITIALIZE'; setup: TournamentSetup }
   | { type: 'RENAME_TOURNAMENT'; name: string }
   | { type: 'RENAME_TEAM'; teamId: string; name: string }

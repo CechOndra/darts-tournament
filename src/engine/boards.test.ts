@@ -5,7 +5,7 @@ import { tournamentReducer as reduce } from './reducer.ts';
 import { upNextMatch } from './selectors.ts';
 import { matchTeams, groupStandings } from './standings.ts';
 import { buildTournament } from './tournament.ts';
-import { swapBoards, type Board } from './boards.ts';
+import { allowedOnSecond, swapBoards, type Board } from './boards.ts';
 import type { TournamentState } from './state.ts';
 import { canRebase } from '../services/boardTransport.ts';
 
@@ -39,6 +39,23 @@ function finish(s: TournamentState, board: Board) {
 }
 
 describe('two boards in one tournament', () => {
+  it('can reserve later rounds without moving a live match, then reopen board two', () => {
+    const s = setup(true);
+    const second = upNextMatch({ ...s, viewingBoard: 2 })!;
+    const cutoff = reduce(s, { type: 'SET_BOARD_CUTOFF', from: 'SF' });
+    expect(upNextMatch({ ...cutoff, viewingBoard: 2 })).toBeNull();
+    expect(reduce(cutoff, { type: 'START_MATCH', board: 2, matchId: second.id, at: 2 })).toBe(cutoff);
+    expect(allowedOnSecond(cutoff, { ...second, playoffRound: 'QF' })).toBe(true);
+    expect(allowedOnSecond(cutoff, { ...second, playoffRound: 'THIRD_PLACE' })).toBe(false);
+    expect(allowedOnSecond({ ...cutoff, boardOneOnlyFrom: 'PLAYOFFS' }, { ...second, playoffRound: 'QF' })).toBe(false);
+    const open = reduce(cutoff, { type: 'SET_BOARD_CUTOFF', from: 'FINAL' });
+    const running = start(open, 2);
+    const changed = reduce(running, { type: 'SET_BOARD_CUTOFF', from: 'PLAYOFFS' });
+    expect(changed.secondLive).toEqual(running.secondLive);
+    expect(dart(changed, 2, 20, 1).throws).toHaveLength(1);
+    expect(start(cutoff, 1).live).toBeTruthy();
+  });
+
   it('allocates distinct teams in either start order and refuses a conflicting assignment', () => {
     const s = setup();
     const first = upNextMatch(s)!;

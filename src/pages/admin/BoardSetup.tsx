@@ -3,7 +3,7 @@ import { matchNumber, teamName } from '../../engine/selectors.ts';
 import type { TournamentState } from '../../engine/state.ts';
 import { useDispatch } from '../../hooks/TransportProvider.tsx';
 import { appUrl } from '../../services/links.ts';
-import { Button, Notice } from '../../components/ui.tsx';
+import { Button, Notice, Select } from '../../components/ui.tsx';
 
 export function BoardSetup({ state }: { state: TournamentState }) {
   const dispatch = useDispatch();
@@ -12,6 +12,14 @@ export function BoardSetup({ state }: { state: TournamentState }) {
   if (!state.meta || state.meta.kind || state.ffa) return null;
   const id = state.meta.id;
   const playing = !!(state.live || state.secondLive);
+  const setCutoff = async (from: NonNullable<TournamentState['boardOneOnlyFrom']>) => {
+    setBusy(true);
+    setError('');
+    try {
+      await dispatch({ type: 'SET_BOARD_CUTOFF', from });
+    } catch { setError('Could not save the round selection. Check your connection.'); }
+    finally { setBusy(false); }
+  };
   const toggle = async () => {
     setBusy(true);
     setError('');
@@ -31,6 +39,17 @@ export function BoardSetup({ state }: { state: TournamentState }) {
     {playing && <p className="text-xs text-text-muted">Finish both matches to change board count.</p>}
     {error && <Notice tone="danger">{error}</Notice>}
     {state.twoBoards && <>
+      <label className="block space-y-1">
+        <span className="font-semibold">Reserve matches for Board 1</span>
+        <Select disabled={busy} value={state.boardOneOnlyFrom ?? 'NONE'}
+          onChange={e => void setCutoff(e.target.value as NonNullable<TournamentState['boardOneOnlyFrom']>)}>
+          <option value="NONE">No round restrictions</option>
+          <option value="PLAYOFFS">All playoffs</option>
+          <option value="SF">Semifinals onward (including third place)</option>
+          <option value="FINAL">Final only</option>
+        </Select>
+      </label>
+      <p className="text-xs text-text-muted">Change this at any time. Matches in progress stay on their current board.</p>
       <p className="text-sm text-text-muted">Open one scorer per board. Copy Board 2’s scorer link to the second laptop. Each board has its own camera controls.</p>
       {[state.live, state.secondLive].map((live, i) => <div key={i} className="rounded-md bg-bg-elevated p-3">
         <p className="font-semibold">Board {i + 1} · {live

@@ -1,5 +1,5 @@
 import type { EngineAction, RulesPatch } from './actions.ts';
-import { eligible, swapBoards } from './boards.ts';
+import { allowedOnSecond, eligible, swapBoards } from './boards.ts';
 import { cardsReducer, isCardAction } from './cards.ts';
 import { isMatchAction, matchReducer } from './matchReducer.ts';
 import { ffaReorder, ffaRestart, ffaSkipWheel, ffaSpin, ffaThrow, ffaUndo } from './ffa.ts';
@@ -40,7 +40,14 @@ export function tournamentReducer(input: TournamentState, action: EngineAction):
     if (state.live || state.secondLive || state.meta?.kind || state.ffa || !state.meta) return state;
     return { ...state, twoBoards: action.enabled, secondLive: null };
   }
+  if (action.type === 'SET_BOARD_CUTOFF') {
+    return state.twoBoards ? { ...state, boardOneOnlyFrom: action.from } : state;
+  }
   if (action.board === 2) {
+    if (action.type === 'START_MATCH') {
+      const match = state.matches.find(m => m.id === action.matchId);
+      if (!match || !allowedOnSecond(state, match)) return state;
+    }
     if (!state.twoBoards) return state;
     const scoped = swapBoards(state);
     const result = tournamentReducer(scoped, { ...action, board: 1 });
