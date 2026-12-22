@@ -6,7 +6,7 @@ import { useControl } from '../../../hooks/ControlProvider.tsx';
 import { useDispatch, useTransportContext } from '../../../hooks/TransportProvider.tsx';
 import { useAsyncAction } from '../../../hooks/useTransport.ts';
 import { describeControlError } from '../../../services/control/index.ts';
-import { countActiveScorers, countByRole } from '../../../services/presence.ts';
+import { countActiveScorers, countByRole, scorerConflict } from '../../../services/presence.ts';
 import { recallPin } from '../../../services/pinMemory.ts';
 import { appUrl } from '../../../services/links.ts';
 import { isRemote } from '../../../engine/oneOff.ts';
@@ -23,7 +23,8 @@ export function PinRotation({ compact = false }: { compact?: boolean }) {
   const saved = recallPin(transport.tournamentId);
   const { busy, error, run } = useAsyncAction();
   const scorers = countActiveScorers(peers);
-  const remote = isRemote(useTournamentState());
+  const state = useTournamentState();
+  const remote = isRemote(state);
 
   const rotate = async () => {
     if (!hostToken) return;
@@ -37,7 +38,7 @@ export function PinRotation({ compact = false }: { compact?: boolean }) {
   return (
     <div className="space-y-2">
       {remote && <RemoteInvite pin={saved} />}
-      {scorers > 1 && !remote && (
+      {scorerConflict(peers, state?.twoBoards) && !remote && (
         <Notice tone="danger">
           <span className="flex items-center gap-2 font-semibold">
             <ShieldAlert size={16} aria-hidden /> {scorers} scorer devices are unlocked. Rotate the PIN to kick everyone out.
@@ -80,12 +81,12 @@ export function PinRotation({ compact = false }: { compact?: boolean }) {
 }
 
 /** Admin: pause (finish later) or restart the match on the oche. */
-function LiveMatchControls() {
+function LiveMatchControls({ board, matchId }: { board: 1 | 2; matchId: string }) {
   const dispatch = useDispatch();
   const [confirm, setConfirm] = useState<'pause' | 'restart' | null>(null);
   return (
     <div>
-      <p className="mb-2 text-xs font-medium tracking-wide text-text-muted uppercase">Match on the oche</p>
+      <p className="mb-2 text-xs font-medium tracking-wide text-text-muted uppercase">Board {board} · Match on the oche</p>
       <div className="flex flex-wrap gap-2">
         <Button icon={PauseCircle} onClick={() => setConfirm('pause')}>
           Pause match
@@ -104,7 +105,7 @@ function LiveMatchControls() {
               <Button
                 variant="danger"
                 onClick={async () => {
-                  await dispatch(confirm === 'pause' ? { type: 'SUSPEND_MATCH', at: Date.now() } : { type: 'RESTART_MATCH', at: Date.now() }, { persist: 'immediate' });
+                  await dispatch({ type: confirm === 'pause' ? 'SUSPEND_MATCH' : 'RESTART_MATCH', at: Date.now(), board, expectedMatch: matchId }, { persist: 'immediate' });
                   setConfirm(null);
                 }}
               >
@@ -163,7 +164,7 @@ export function LiveOpsSection({ state }: { state: TournamentState }) {
         </p>
         <div className="flex flex-wrap gap-2">
           {Object.entries(roles).map(([role, n]) => (
-            <Badge key={role} tone={role === 'scorer' && countActiveScorers(peers) > 1 ? 'danger' : 'muted'}>
+            <Badge key={role} tone={role === 'scorer' && scorerConflict(peers, state.twoBoards) ? 'danger' : 'muted'}>
               {role}: {n}
             </Badge>
           ))}
@@ -171,7 +172,8 @@ export function LiveOpsSection({ state }: { state: TournamentState }) {
         </div>
       </div>
 
-      {state.live && state.live.phase !== 'POST_MATCH' && <LiveMatchControls />}
+      {state.live && state.live.phase !== 'POST_MATCH' && <LiveMatchControls board={1} matchId={state.live.matchId} />}
+      {state.secondLive && state.secondLive.phase !== 'POST_MATCH' && <LiveMatchControls board={2} matchId={state.secondLive.matchId} />}
 
       <PinRotation />
 

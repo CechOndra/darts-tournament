@@ -458,7 +458,7 @@ function GuestView() {
   const { duty, next: dutyMatch } = useDuty(state);
   const projection = useProjection(state);
   const [follow, setFollow] = useFollowedTeam(state?.meta?.id, state);
-  const showEtas = useMemo(() => !!state?.settings.visibility.showMatchEtas && !!projection?.pace.measured, [state, projection]);
+  const showEtas = useMemo(() => !state?.twoBoards && !!state?.settings.visibility.showMatchEtas && !!projection?.pace.measured, [state, projection]);
   if (!state) return <NoTournament message="The live tournament could not be loaded." />;
   if (state.ffa) {
     return (
@@ -480,6 +480,10 @@ function GuestView() {
           <h1 className="min-w-0 truncate font-display text-lg font-semibold tracking-wide uppercase">{state.meta?.name}</h1>
           <ConnectionBadge />
         </div>
+        {state.twoBoards && <nav aria-label="Choose board" className="flex gap-2">
+          {[1, 2].map(n => <a key={n} href={'#/?t=' + encodeURIComponent(state.meta!.id) + '&board=' + n}
+            className={'flex-1 rounded-md p-2 text-center font-semibold ' + (state.viewingBoard === n ? 'bg-accent-gold text-text-inverse' : 'bg-bg-elevated')}>Board {n}</a>)}
+        </nav>}
         <Select aria-label="Follow a team" value={follow ?? ''} onChange={(e) => setFollow(e.target.value || null)} className="min-h-10 text-sm">
           <option value="">Follow a team (optional)</option>
           {state.teams.map((t) => (
@@ -511,7 +515,7 @@ function GuestView() {
               ) : isOneOff(state) ? (
                 <MatchOver state={state} />
               ) : (
-                <p className="text-center text-text-muted">All matches complete.</p>
+                <p className="text-center text-text-muted">{state.twoBoards && (state.secondLive || state.queue.length) ? 'Waiting for an available match.' : 'All matches complete.'}</p>
               )}
             </div>
             <DutyBanner state={state} duty={duty} match={dutyMatch} showMatch={phase === 'POST_MATCH'} />

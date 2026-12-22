@@ -1,4 +1,5 @@
 import type { EngineAction, RulesPatch } from './actions.ts';
+import { eligible, swapBoards } from './boards.ts';
 import { cardsReducer, isCardAction } from './cards.ts';
 import { isMatchAction, matchReducer } from './matchReducer.ts';
 import { ffaReorder, ffaRestart, ffaSkipWheel, ffaSpin, ffaThrow, ffaUndo } from './ffa.ts';
@@ -35,6 +36,22 @@ const isMovable = (m: Match | undefined) => !!m && m.status === 'SCHEDULED';
 /** Pure reducer: (state, action) -> new state. Never mutates its inputs; invalid actions are no-ops. */
 export function tournamentReducer(input: TournamentState, action: EngineAction): TournamentState {
   const state = migrateState(input);
+  if (action.type === 'SET_TWO_BOARDS') {
+    if (state.live || state.secondLive || state.meta?.kind || state.ffa || !state.meta) return state;
+    return { ...state, twoBoards: action.enabled, secondLive: null };
+  }
+  if (action.board === 2) {
+    if (!state.twoBoards) return state;
+    const scoped = swapBoards(state);
+    const result = tournamentReducer(scoped, { ...action, board: 1 });
+    return result === scoped ? state : swapBoards(result);
+  }
+  if (action.expectedMatch !== undefined && action.expectedMatch !== (state.live?.matchId ?? null)) return state;
+  if (state.twoBoards && action.type === 'START_MATCH') {
+    const match = state.matches.find(m => m.id === action.matchId);
+    if (!match || !eligible(state, match)) return state;
+  }
+  if (state.twoBoards && action.type === 'REOPEN_MATCH' && state.secondLive) return state;
   if (action.type === 'START_MATCH') {
     const next = matchReducer(state, action);
     return next.live && !state.live ? { ...next, ready: undefined } : next;

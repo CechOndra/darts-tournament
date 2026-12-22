@@ -1,3 +1,4 @@
+import { nextOnBoard } from './boards.ts';
 import { resolveSlot } from './standings.ts';
 import type { TournamentState } from './state.ts';
 import type { Match, PlayoffRound, TeamSlot } from './types.ts';
@@ -66,7 +67,8 @@ export function queuedMatches(state: TournamentState): Match[] {
 }
 
 export function upNextMatch(state: TournamentState): Match | null {
-  return queuedMatches(state)[0] ?? null;
+  const queue = queuedMatches(state);
+  return state.twoBoards ? nextOnBoard(state, queue, state.viewingBoard ?? 1) : queue[0] ?? null;
 }
 
 export function playersOfSlot(state: TournamentState, slot: TeamSlot) {

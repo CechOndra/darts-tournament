@@ -52,7 +52,7 @@ import { PracticePanel } from './PracticePanel.tsx';
 export function ScorerConsole({ onLock }: { onLock: () => void }) {
   const { peers } = useTransportContext();
   const state = useTournamentState()!;
-  const scorers = countActiveScorers(peers);
+  const scorers = countActiveScorers(state.twoBoards ? peers.filter(p => p.label === 'Board ' + state.viewingBoard) : peers);
   const phase = state.live?.phase ?? 'UP_NEXT';
   const tournamentDefault = state.settings.table.defaultKeypad;
   const phone = useIsPhone();
@@ -211,7 +211,7 @@ function UpNextPhase({ onPractice }: { onPractice: () => void }) {
   if (!match) {
     return (
       <Panel className="col-span-2 items-center justify-center text-center">
-        <p className="font-display text-3xl uppercase">All matches complete</p>
+        <p className="font-display text-3xl uppercase">{state.twoBoards && (state.secondLive || state.queue.length) ? 'Waiting for an available match' : 'All matches complete'}</p>
         <p className="text-text-muted">The Admin can project awards to the stage.</p>
       </Panel>
     );
@@ -400,8 +400,8 @@ function InProgressPhase({ keypad, phone }: { keypad: KeypadControl; phone: bool
         bullLabels={keypad.bullLabels}
         onDart={onDart}
         onUndo={() => (bot && human ? void undoUntil(human) : canUndo ? void undoDart(transport) : mySide && lastTeam && undoAsk.ask(mySide, teamName(state, mySide), lastTeam))}
-        disabled={!turn || !myTurn}
-        canUndo={canUndo || (canAsk && !undoAsk.pending)}
+        disabled={busy || !turn || !myTurn}
+        canUndo={!busy && (canUndo || (canAsk && !undoAsk.pending))}
         isDimmed={isDimmed}
         undoLabel={canUndo ? undoLabel : canAsk ? 'Ask to undo' : undoLabel}
       />

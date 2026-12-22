@@ -38,6 +38,10 @@ export interface TournamentState {
   throws: DartThrow[];
   /** The match currently on the oche (null = UP_NEXT lobby). */
   live: LiveMatch | null;
+  twoBoards?: boolean;
+  secondLive?: LiveMatch | null;
+  /** Display-only, never persisted. */
+  viewingBoard?: 1 | 2;
   /** Completed match ids in completion order ("loser scores next" duty). */
   completedOrder: string[];
   /** Power Cards: physical pool, hands, plays and draws. */

@@ -15,7 +15,7 @@ Full specification: [SPEC.md](SPEC.md).
 | `/#/print-cards` | Printer | A4 Power Card deck |
 | `/#/board-map` | Second projector | Dartboard projection mapping |
 
-For automatic scoring, manual corrections and local video, see [AutoDarts and replays](docs/autodarts.md).
+Run `npm run rehearsal` for two local practice semifinals. See [AutoDarts, two boards and replays](docs/autodarts.md) for the rehearsal link, camera setup and match controls.
 
 ## Development
 

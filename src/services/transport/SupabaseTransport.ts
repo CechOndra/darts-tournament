@@ -238,6 +238,11 @@ export class SupabaseTransport<S, A> extends BaseTransport<S, A> {
     await this.channel.send({ type: 'broadcast', event: BROADCAST_EVENTS.STATE_HINT, payload: hint });
   }
 
+  protected override async commitVersion(next: StateEnvelope<S>): Promise<PersistResult<S>> {
+    if (!this.authToken) throw Error('Unlock the scorer before scoring.');
+    return this.persistState(next);
+  }
+
   protected async persistState(envelope: StateEnvelope<S>): Promise<PersistResult<S>> {
     if (!this.authToken) {
       if (!this.warnedNoToken) {

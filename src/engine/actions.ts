@@ -23,7 +23,9 @@ export type RulesPatch = Partial<Omit<GameRules, 'specialRules'>> & {
 };
 
 /** Every state mutation flows through a typed action dispatched via the transport. */
-export type EngineAction =
+export type EngineAction = Action & { board?: 1 | 2; expectedMatch?: string | null };
+type Action =
+  | { type: 'SET_TWO_BOARDS'; enabled: boolean }
   | { type: 'INITIALIZE'; setup: TournamentSetup }
   | { type: 'RENAME_TOURNAMENT'; name: string }
   | { type: 'RENAME_TEAM'; teamId: string; name: string }

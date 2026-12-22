@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { canRebase, forBoard, projectEnvelope } from '../services/boardTransport.ts';
 import type { EngineAction } from '../engine/actions.ts';
 import { tournamentReducer } from '../engine/reducer.ts';
 import { useThemeSync } from './useTheme.ts';
@@ -42,7 +44,11 @@ function acquire(tournamentId: string): CacheEntry {
   let entry = cache.get(tournamentId);
   if (!entry) {
     const transport = createTransport<TournamentState, EngineAction>(
-      { tournamentId, reducer: tournamentReducer, createInitialState: createEmptyState },
+      {
+        tournamentId, reducer: tournamentReducer, createInitialState: createEmptyState,
+        serializeWrites: (s, a) => !!s.twoBoards || a.type === 'SET_TWO_BOARDS',
+        canRebase,
+      },
       appEnv,
     );
     entry = { transport, connected: transport.then((t) => t.connect()), refs: 0, timer: null };
@@ -114,7 +120,18 @@ function ScopeInner({ tournamentId, children }: { tournamentId: string; children
     };
   }, [tournamentId]);
 
-  if (!transport) {
+  const [params] = useSearchParams();
+  const { pathname } = useLocation();
+  const [warning, setWarning] = useState('');
+  const board = params.get('board') === '2' ? 2 : 1;
+  const boardRoute = ['/', '/stage', '/scorer', '/board-map'].includes(pathname);
+  const scoped = boardRoute && !!envelope?.state.twoBoards;
+  const exposed = useMemo(() => scoped && transport ? forBoard(transport, board, setWarning) : transport, [transport, board, scoped]);
+  const visible = useMemo(() => scoped && envelope ? projectEnvelope(envelope, board) : envelope, [envelope, board, scoped]);
+  if (hydrated && boardRoute && board === 2 && !scoped) {
+    return <p className="p-6">Board 2 is off. Enable two boards in Admin → Live → Screens &amp; Guest Link.</p>;
+  }
+  if (!exposed) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-bg-primary text-sm text-text-muted">
         {connectError ? `Failed to start: ${connectError}` : 'Connecting...'}
@@ -123,7 +140,8 @@ function ScopeInner({ tournamentId, children }: { tournamentId: string; children
   }
 
   return (
-    <TransportContext.Provider value={{ transport, envelope, hydrated, status, peers, connectError }}>
+    <TransportContext.Provider key={scoped ? board : 0} value={{ transport: exposed, envelope: visible, hydrated, status, peers, connectError }}>
+      {warning && <button className="fixed top-0 inset-x-0 z-[120] bg-accent-danger p-3" onClick={() => setWarning('')}>{warning} · Dismiss</button>}
       <ThemeSync />
       {children}
     </TransportContext.Provider>

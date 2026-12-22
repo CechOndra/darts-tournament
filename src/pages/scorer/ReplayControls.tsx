@@ -34,7 +34,7 @@ function ClipRow({ clip, remove }: { clip: Clip; remove: () => void }) {
 export function ReplayControls({ open, close }: { open: boolean; close: () => void }) {
   const state = useTournamentState()!;
   const { transport } = useTransportContext();
-  const tournament = transport.tournamentId;
+  const tournament = transport.tournamentId + (state.viewingBoard === 2 ? ':2' : '');
   const [board, setBoard] = useState('');
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [player, setPlayer] = useState('');
@@ -47,7 +47,7 @@ export function ReplayControls({ open, close }: { open: boolean; close: () => vo
   const active = useRef(true);
   const preview = useRef<HTMLDivElement>(null);
   const current = useRef<Recorder | null>(null);
-  const last = state.throws.at(-1);
+  const last = state.throws.findLast(d => d.matchId === state.live?.matchId);
   const previous = useRef(last?.id);
   const timers = useRef(new Set<number>());
   useEffect(() => {

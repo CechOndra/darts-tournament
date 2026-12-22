@@ -13,6 +13,7 @@ type Mode = 'Manual' | 'Test' | 'Auto';
 
 export function BoardControls() {
   const { transport } = useTransportContext();
+  const boardNumber = transport.getSnapshot()?.state.viewingBoard;
   const [mode, setMode] = useState<Mode>('Manual');
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState('');
@@ -48,6 +49,7 @@ export function BoardControls() {
     };
     let disconnect: (() => void) | undefined;
     let release: (() => void) | undefined;
+    let pending = Promise.resolve();
     const start = () => {
       disconnect = listenBoard(board => {
         if (!active || current.current !== mode) return;
@@ -65,9 +67,11 @@ export function BoardControls() {
         const message = tracker.accept(board, key, dart => {
           if (!key || key !== turnKey()) return;
           setRecent(old => [...old.slice(-11), dartLabel(dart)]);
-          // dispatch adopts the new state synchronously, before network publication.
-          // Recheck the turn above for each dart in a multi-dart frame.
-          if (mode === 'Auto') void throwDart(transport, dart.segment, dart.multiplier).catch(() => {
+          // A frame can include multiple darts. Wait for each committed dart
+          // so a bust or checkout cannot spill into another player's turn.
+          if (mode === 'Auto') pending = pending.then(async () => {
+            if (active && current.current === mode && key === turnKey()) await throwDart(transport, dart.segment, dart.multiplier);
+          }).catch(() => {
             if (active) {
               select('Manual');
               setProblem('Sync failed. Check the score before continuing.');
@@ -102,6 +106,7 @@ export function BoardControls() {
 
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border-subtle bg-bg-surface px-2 py-1 text-xs">
+      {boardNumber && <strong className="px-2 font-display text-accent-gold uppercase">Board {boardNumber}</strong>}
       <Button size="sm" icon={Crosshair} onClick={() => setOpen(true)} variant={mode === 'Auto' ? 'gold' : 'secondary'}>
         {mode === 'Manual' ? 'AutoDarts' : mode}
       </Button>

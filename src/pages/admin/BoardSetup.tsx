@@ -1,0 +1,46 @@
+import { useState } from 'react';
+import { matchNumber, teamName } from '../../engine/selectors.ts';
+import type { TournamentState } from '../../engine/state.ts';
+import { useDispatch } from '../../hooks/TransportProvider.tsx';
+import { appUrl } from '../../services/links.ts';
+import { Button, Notice } from '../../components/ui.tsx';
+
+export function BoardSetup({ state }: { state: TournamentState }) {
+  const dispatch = useDispatch();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!state.meta || state.meta.kind || state.ffa) return null;
+  const id = state.meta.id;
+  const playing = !!(state.live || state.secondLive);
+  const toggle = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const result = await dispatch({ type: 'SET_TWO_BOARDS', enabled: !state.twoBoards });
+      if (!!result.state.twoBoards === !!state.twoBoards) setError('Finish both matches before changing board count.');
+    } catch { setError('Could not save board count. Check your connection.'); }
+    finally { setBusy(false); }
+  };
+  return <section className="mb-4 space-y-3 rounded-lg border border-border-subtle bg-bg-primary p-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <strong className="font-display uppercase">{state.twoBoards ? 'Two boards · shared bracket' : 'One board'}</strong>
+      <Button size="sm" disabled={playing || busy} onClick={() => void toggle()}>
+        {state.twoBoards ? 'Use one board' : 'Enable two boards'}
+      </Button>
+    </div>
+    {playing && <p className="text-xs text-text-muted">Finish both matches to change board count.</p>}
+    {error && <Notice tone="danger">{error}</Notice>}
+    {state.twoBoards && <>
+      <p className="text-sm text-text-muted">Open one scorer per board. Copy Board 2’s scorer link to the second laptop. Each board has its own camera controls.</p>
+      {[state.live, state.secondLive].map((live, i) => <div key={i} className="rounded-md bg-bg-elevated p-3">
+        <p className="font-semibold">Board {i + 1} · {live
+          ? '#' + matchNumber(state, live.matchId) + ' ' + teamName(state, live.homeTeamId) + ' vs ' + teamName(state, live.awayTeamId)
+          : 'Idle'}</p>
+        <div className="mt-1 flex gap-4 text-sm">
+          {(['scorer', 'stage'] as const).map(route => <a key={route} className="py-2 text-accent-gold underline" target="_blank" rel="noopener"
+            href={appUrl(route, id) + '&board=' + (i + 1)}>Board {i + 1} {route}</a>)}
+        </div>
+      </div>)}
+    </>}
+  </section>;
+}

@@ -82,6 +82,28 @@ describe('shouldInlineState', () => {
 });
 
 describe('BaseTransport', () => {
+  it('replays a losing write on the committed version and publishes only the retry', async () => {
+    const t = new FakeTransport({ ...config, serializeWrites: () => true }, 'second');
+    t.receive(env(1, 1));
+    t.nextPersist = { ok: false, reason: 'stale_version', latest: env(2, 2, 'first') };
+    t.onStateSync(e => { if (e.version === 2) t.nextPersist = { ok: true }; });
+    await t.dispatch({ type: 'inc' });
+    expect(t.persisted.map(e => e.version)).toEqual([2, 3]);
+    expect(t.published.map(e => e.state.count)).toEqual([3]);
+    expect(t.deltas[0]?.base.originClientId).toBe('first');
+  });
+
+  it('refuses to publish a stale same-board correction or unauthorized write', async () => {
+    const t = new FakeTransport({ ...config, serializeWrites: () => true, canRebase: (a, b) => a === b }, 'second');
+    t.receive(env(1, 1));
+    t.nextPersist = { ok: false, reason: 'stale_version', latest: env(2, 2) };
+    await expect(t.dispatch({ type: 'inc' })).rejects.toThrow('board changed');
+    t.nextPersist = { ok: false, reason: 'unauthorized', latest: null };
+    await expect(t.dispatch({ type: 'inc' })).rejects.toThrow('unauthorized');
+    expect(t.published).toHaveLength(0);
+    expect(t.getSnapshot()?.version).toBe(2);
+  });
+
   it('dispatch applies the reducer, bumps version and publishes', async () => {
     const t = new FakeTransport(config, 'c1');
     await t.connect();

@@ -130,7 +130,7 @@ function StageLive() {
       <header className="flex items-center justify-between">
         <div className="flex min-w-0 items-center gap-4">
           <Target size={40} className="shrink-0 text-accent-primary" aria-hidden />
-          <h1 className="truncate font-display text-3xl font-bold tracking-wider uppercase">{state.meta?.name}</h1>
+          <h1 className="truncate font-display text-3xl font-bold tracking-wider uppercase">{state.meta?.name}{state.twoBoards && ' · Board ' + state.viewingBoard}</h1>
           {view && phase !== 'UP_NEXT' && (
             <span className="font-display text-2xl tracking-widest text-text-muted uppercase">
               · {matchLabel(state, view.match)} · {view.match.format}
@@ -213,7 +213,7 @@ function UpNextStage({ state }: { state: TournamentState }) {
   }, [hasResults]);
 
   if (!match && isOneOff(state)) return <div className="m-auto"><MatchOver state={state} size="xl" /></div>;
-  if (!match) return <p className="m-auto font-display text-6xl uppercase">All matches complete</p>;
+  if (!match) return <p className="m-auto font-display text-6xl uppercase">{state.twoBoards && (state.secondLive || state.queue.length) ? 'Waiting for an available match' : 'All matches complete'}</p>;
   if (showTables) {
     return (
       <div className="flex h-full flex-col gap-6">

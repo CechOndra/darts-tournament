@@ -78,6 +78,16 @@ export class LocalSocketTransport<S, A> extends BaseTransport<S, A> {
     this.socket = null;
   }
 
+  protected override async commitVersion(envelope: StateEnvelope<S>): Promise<PersistResult<S>> {
+    if (!this.socket?.connected) throw Error('Reconnect to the LAN relay before scoring.');
+    const ack = await this.socket.timeout(ACK_TIMEOUT_MS).emitWithAck(SOCKET_EVENTS.STATE_PUSH, {
+      envelope, token: this.authToken, baseVersion: envelope.version - 1,
+    }) as PushAck<S>;
+    return ack.ok ? { ok: true } : { ok: false, latest: ack.current ?? null, reason: ack.reason ?? 'rejected' };
+  }
+
+  protected override async announceCommit() { /* the relay already broadcast the accepted snapshot */ }
+
   protected async publishState(envelope: StateEnvelope<S>, _delta: unknown): Promise<void> {
     if (!this.socket?.connected) return;
     const ack = (await this.socket

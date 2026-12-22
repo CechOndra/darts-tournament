@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Darts Go · Two-board rehearsal</title>
+<style>
+  :root { color-scheme:dark; font:16px/1.5 system-ui; background:#0b111c; color:#f2f5fc }
+  main { max-width:790px; margin:7vh auto; padding:24px }
+  h1 { font-size:clamp(30px,5vw,52px); letter-spacing:-.04em; line-height:1.05; margin:.4em 0 }
+  h2 { font-size:21px; margin-top:0 }
+  strong,small { color:#ffcb60 }
+  small { font-weight:800; letter-spacing:.13em }
+  p { color:#bac6db }
+  section { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; margin:24px 0 }
+  article { padding:20px; border:1px solid #344057; background:#131e30; border-radius:14px }
+  a,button { text-decoration:none; font:600 15px system-ui; cursor:pointer; padding:12px 16px; border-radius:8px; border:none; display:inline-block; background:#273754; color:white; margin:4px 6px 4px 0 }
+  article a:first-of-type,button { background:#ffcb60; color:#121826 }
+  a:hover,button:hover { filter:brightness(1.15) }
+  li { padding:.35em 0 }
+</style>
+<main>
+  <small>DARTS GO / LOCAL REHEARSAL</small>
+  <h1>Two boards, one bracket</h1>
+  <p>Try two simultaneous 301 semifinals. Scores and silent clips stay in this browser. Use the same browser profile for all windows. The test scorer PIN is <strong>2468</strong>.</p>
+  <button id="create" disabled>Start a new rehearsal</button>
+  <p id="status" role="status"></p>
+  <div id="links"></div>
+  <ol>
+    <li>Open the first scorer and Stage in separate windows. Keep the scorer visible. On the scorer choose <strong>AutoDarts → Test → Start detection</strong>. Wait for Ready on an empty board.</li>
+    <li>In <strong>Replays</strong> choose a board angle and use <strong>Find player cameras</strong> to pick the Eternico. Start the buffer. After 20 seconds choose <strong>Replay now</strong>.</li>
+    <li>Compare actual darts in Test, clear the board and switch to Auto. Use Manual and Undo to correct mistakes. On Board 2 leave scoring manual.</li>
+    <li>To test automatic clips from a fresh leg in Manual, enter T20 three times. Wait four seconds, then enter three misses for the opponent. Finish with T20, T11, D14. Check Replays after four seconds.</li>
+    <li>Finish both matches to unlock the final on Board 1. Download clips you want to keep. Stop the buffer and detection when done.</li>
+  </ol>
+</main>
+<script type="module">
+import { LoopbackControlApi } from '/src/services/control/LoopbackControlApi.ts';
+import { buildTournament } from '/src/engine/tournament.ts';
+import { DEFAULT_STRUCTURE, DEFAULT_RULES } from '/src/engine/defaults.ts';
+import { tournamentReducer } from '/src/engine/reducer.ts';
+import { upNextMatch } from '/src/engine/selectors.ts';
+import { swapBoards } from '/src/engine/boards.ts';
+
+const status = document.querySelector('#status');
+const create = document.querySelector('#create');
+const links = document.querySelector('#links');
+const api = new LoopbackControlApi();
+const storageKey = 'darts.rehearsal';
+function show(id) {
+  if (!/^trial-[0-9]+$/.test(id)) return;
+  links.innerHTML = '<section>' + [1,2].map(n =>
+    '<article><h2>Board ' + n + '</h2>' + ['scorer','stage'].map(route =>
+      '<a target="_blank" rel="noopener" href="/#/' + route + '?t=' + id + '&board=' + n + '">' + (route === 'stage' ? 'Stage' : 'Scorer') + '</a>').join('') +
+    '</article>').join('') + '</section><a target="_blank" rel="noopener" href="/#/?t=' + id + '">Guest view and standings</a>';
+}
+if (import.meta.env.VITE_TRANSPORT_MODE !== 'loopback' || location.hostname !== '127.0.0.1' || location.port !== '5186') {
+  status.textContent = 'Run npm run rehearsal and use the local link printed in the terminal.';
+} else {
+  create.disabled = false;
+  show(localStorage.getItem(storageKey) ?? '');
+}
+create.onclick = async () => {
+  create.disabled = true;
+  try {
+    let password = localStorage.getItem(storageKey + '.host');
+    const claimed = (await api.hostStatus()).claimed;
+    if (claimed && !password) throw Error('This browser already has a local host. Use a fresh browser profile for rehearsal.');
+    password ??= crypto.randomUUID();
+    const token = claimed ? await api.hostLogin('rehearsal',password) : await api.claimHost('rehearsal',password);
+    localStorage.setItem(storageKey + '.host',password);
+    const id = 'trial-' + Date.now();
+    const name = 'Rehearsal ' + new Date().toLocaleTimeString();
+    let state = buildTournament({ id, name, createdAt:Date.now(), cards:{mode:'OFF'}, roster:[],
+      structure:{ ...DEFAULT_STRUCTURE, teamCount:4, playersPerTeam:1, mode:'PLAYOFFS_ONLY',
+        playoff:{...DEFAULT_STRUCTURE.playoff,formats:{...DEFAULT_STRUCTURE.playoff.formats,SF:'BO1',FINAL:'BO1'}} },
+      rules:{ ...DEFAULT_RULES, startingScore:301, checkoutMode:'DOUBLE_OUT' } });
+    state = tournamentReducer(state,{type:'SET_TWO_BOARDS',enabled:true});
+    for (const board of [1,2]) {
+      const matchId = upNextMatch(board === 1 ? state : swapBoards(state)).id;
+      for (const action of [{type:'START_MATCH',matchId,at:Date.now()}, {type:'SET_LEG_START',legIndex:0,firstTeam:'home',resolvedBy:'MANUAL'}, {type:'BEGIN_PLAY'}]) {
+        state = tournamentReducer(state,{...action,board});
+      }
+    }
+    await api.createTournament(token,{id,name,scorerPin:'2468',state,clientId:'rehearsal'});
+    await api.logout(token);
+    localStorage.setItem(storageKey,id);
+    status.textContent = 'Both semifinals are ready. Earlier rehearsals remain in this browser.';
+    show(id);
+  } catch (e) { status.textContent = e.message; }
+  finally { create.disabled = false; }
+};
+</script>
+</html>
