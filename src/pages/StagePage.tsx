@@ -30,6 +30,7 @@ import { setMuted, unlockAudio } from '../services/audio/sound.ts';
 import { HelpBanner, useHelpAlert } from '../components/HelpBanner.tsx';
 import { CardEventsOverlay } from './stage/CardEventsOverlay.tsx';
 import { MemeOverlay } from './stage/MemeOverlay.tsx';
+import { StageReplay } from './stage/StageReplay.tsx';
 import { DartSounds } from './stage/DartSounds.tsx';
 import { ScoreCaller } from './stage/ScoreCaller.tsx';
 import { CrowdSoundPlayer, JoinQr, StageOverlayView } from './stage/StageExtras.tsx';
@@ -75,6 +76,7 @@ export function StagePage() {
         <TournamentScope tournamentId={id}>
           <PlayerNamesScreen screen="stage">
             <StageLive />
+            <StageReplay tournament={id} />
           </PlayerNamesScreen>
         </TournamentScope>
       )}

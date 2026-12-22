@@ -8,6 +8,7 @@ import { CheckoutRoutes } from '../../components/match/CheckoutRoutes.tsx';
 import { DartKeypad } from '../../components/match/DartKeypad.tsx';
 import { AdminPinGate } from '../../components/AdminPinGate.tsx';
 import { formatClock } from '../../engine/pace.ts';
+import { BoardControls } from './BoardControls.tsx';
 import { TableTools } from './TableTools.tsx';
 import { END_MATCH_LABEL } from '../../components/admin/labels.ts';
 import { DutyBanner } from '../../components/match/DutyBanner.tsx';
@@ -121,6 +122,7 @@ export function ScorerConsole({ onLock }: { onLock: () => void }) {
           <RouteHeader icon={Crosshair} title="Table Scorer" subtitle={`${state.meta?.name ?? ''} · ${phase.replace('_', ' ')}`} actions={actions} />
         );
       })()}
+      {!remote && !inPractice && <BoardControls key={state.meta?.id} />}
       <main
         className={
           phone && phase === 'IN_PROGRESS' && !inPractice

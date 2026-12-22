@@ -1,0 +1,129 @@
+import { isValidDart, type DartInput, type Multiplier } from '../engine/scoring.ts';
+
+export const BOARD = 'http://127.0.0.1:3180';
+export interface BoardState {
+  running: boolean;
+  status: string;
+  throws: unknown[];
+}
+
+export function parseDart(value: unknown): DartInput | null {
+  if (!value || typeof value !== 'object') return null;
+  const d = value as Record<string, unknown>;
+  if (d.bouncer === true || d.bed === 'Miss' || d.segmentName === 'Miss') return { segment: 0, multiplier: 0 };
+  if (d.failed) return null;
+  const segment = d.segmentNumber as number;
+  const multiplier = d.multiplier as Multiplier;
+  if (multiplier === 0 && (d.bed === 'outside' || d.points === 0)) return { segment: 0, multiplier: 0 };
+  if (segment === 25 && multiplier === 2) return { segment: 50, multiplier: 1 };
+  if (segment === 0 && multiplier === 1) return { segment: 0, multiplier: 0 };
+  return isValidDart({ segment, multiplier }) ? { segment, multiplier } : null;
+}
+
+// A state is the entire physical visit. Never deduplicate by score (three T20s
+// are three different darts), or use the match log as a cursor after Undo.
+export class BoardVisit {
+  private seen: DartInput[] = [];
+  private armed = false;
+  private visit: string | null = null;
+  private blocked = false;
+
+  reset() {
+    this.armed = false;
+    this.seen = [];
+    this.visit = null;
+    this.blocked = false;
+  }
+
+  accept(state: BoardState, visit: string | null, submit: (dart: DartInput) => void): string {
+    if (!state.running || !['throw', 'takeout', 'takeoutInProgress'].includes(state.status) || !Array.isArray(state.throws)) {
+      this.reset();
+      return 'Board ' + state.status;
+    }
+    const darts = state.throws;
+    if (!darts.length && state.status === 'throw') {
+      this.reset();
+      this.armed = true;
+      return visit ? 'Ready' : 'Waiting for play';
+    }
+    if (!this.armed) return 'Clear board first';
+    if (this.blocked) return 'Check keypad · clear board';
+    if (!visit || (this.visit && this.visit !== visit)) {
+      this.armed = false;
+      return 'Clear board';
+    }
+    this.visit = visit;
+    const parsed = darts.map(parseDart);
+    if (darts.length > 3 || darts.length < this.seen.length || this.seen.some((d, i) =>
+      parsed[i]?.segment !== d.segment || parsed[i]?.multiplier !== d.multiplier)) {
+      this.blocked = true;
+      return 'Check keypad · clear board';
+    }
+    for (const dart of parsed.slice(this.seen.length)) {
+      if (!dart) {
+        this.blocked = true;
+        return 'Unknown dart · enter manually';
+      }
+      this.seen.push(dart);
+      submit(dart);
+    }
+    return state.status === 'throw' ? 'Ready' : 'Clear board';
+  }
+}
+
+// Subscribe before taking the initial snapshot. Stale HTTP responses must not
+// rewind a newer WebSocket frame, especially across a takeout.
+export function listenBoard(onState: (state: BoardState | null) => void) {
+  let closed = false;
+  let socket: WebSocket | undefined;
+  let timer: ReturnType<typeof setTimeout>;
+  let revision = 0;
+  const connect = () => {
+    if (closed) return;
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(BOARD.replace('http:', 'ws:') + '/api/events');
+    } catch {
+      onState(null);
+      return;
+    }
+    socket = ws;
+    const receive = (state: BoardState) => {
+      if (closed || socket !== ws) return;
+      revision++;
+      if (typeof state?.status !== 'string' || typeof state.running !== 'boolean' || !Array.isArray(state.throws)) {
+        onState(null);
+      } else onState(state);
+    };
+    ws.onmessage = ({ data }) => {
+      try {
+        const msg = JSON.parse(data);
+        if (msg.type === 'state') receive(msg.data);
+      } catch { onState(null); }
+    };
+    const sync = async () => {
+      const before = revision;
+      try {
+        const response = await fetch(BOARD + '/api/state', { cache: 'no-store', signal: AbortSignal.timeout(2000) });
+        if (!response.ok) throw Error();
+        const state = await response.json();
+        if (before === revision) receive(state);
+      } catch { ws.close(); return; }
+      if (!closed && socket === ws) timer = setTimeout(sync, 1500);
+    };
+    ws.onopen = sync;
+    ws.onclose = () => {
+      if (closed) return;
+      socket = undefined;
+      clearTimeout(timer);
+      onState(null);
+      timer = setTimeout(connect, 2500);
+    };
+  };
+  connect();
+  return () => {
+    closed = true;
+    clearTimeout(timer);
+    socket?.close();
+  };
+}
