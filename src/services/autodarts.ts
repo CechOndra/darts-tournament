@@ -7,6 +7,11 @@ export interface BoardState {
   throws: unknown[];
 }
 
+export async function setDetection(command: 'start' | 'stop') {
+  const r = await fetch(BOARD + '/api/' + command, { method: 'PUT', signal: AbortSignal.timeout(5000) });
+  if (!r.ok) throw Error('AutoDarts refused.');
+}
+
 export function parseDart(value: unknown): DartInput | null {
   if (!value || typeof value !== 'object') return null;
   const d = value as Record<string, unknown>;

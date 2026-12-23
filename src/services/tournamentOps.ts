@@ -3,6 +3,7 @@ import type { EngineAction } from '../engine/actions.ts';
 import { createEmptyState, migrateState, STATE_SCHEMA_VERSION, type TournamentState } from '../engine/state.ts';
 import { buildTournament } from '../engine/tournament.ts';
 import type { TournamentSetup } from '../engine/types.ts';
+import { withAutoBoard } from './boardTurn.ts';
 import type { ControlApi } from './control/types.ts';
 import type { StateEnvelope, TournamentTransport } from './transport/types.ts';
 
@@ -20,7 +21,7 @@ export async function createTournamentFromSetup(
   scorerPin: string,
   clientId: string,
 ): Promise<TournamentState> {
-  const state = buildTournament(setup);
+  const state = withAutoBoard(buildTournament(setup));
   await api.createTournament(hostToken, { id: setup.id, name: setup.name, scorerPin, state, clientId });
   rememberPin(setup.id, scorerPin);
   return state;
@@ -35,7 +36,7 @@ export const randomPin = () => {
 /** Save a one-off match and put it on every screen. */
 export async function createLiveMatch(api: ControlApi, hostToken: string, state: TournamentState, scorerPin: string, clientId: string): Promise<void> {
   const { id, name } = state.meta!;
-  await api.createTournament(hostToken, { id, name, scorerPin, state, clientId });
+  await api.createTournament(hostToken, { id, name, scorerPin, state: withAutoBoard(state), clientId });
   rememberPin(id, scorerPin);
   await api.setActiveTournament(hostToken, id);
 }

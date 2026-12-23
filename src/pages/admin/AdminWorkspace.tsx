@@ -11,6 +11,7 @@ import { useControl } from '../../hooks/ControlProvider.tsx';
 import { useDispatch, useTournamentState, useTransportContext } from '../../hooks/TransportProvider.tsx';
 import { useAsyncAction, usePresenceRole } from '../../hooks/useTransport.ts';
 import { describeControlError } from '../../services/control/index.ts';
+import { AutoScoring } from './AutoScoring.tsx';
 import { BoardSetup } from './BoardSetup.tsx';
 import { countActiveScorers, scorerConflict } from '../../services/presence.ts';
 import { PlayerNamesScreen } from '../../hooks/PlayerNames.tsx';
@@ -183,6 +184,7 @@ export function AdminWorkspace({
               </Section>
               <Section id="section-screens" title="Screens & Guest Link" icon={MonitorSmartphone} open={open.screens} onToggle={() => toggle('screens')}>
                 <BoardSetup state={state} />
+                <AutoScoring state={state} />
                 <ScreensSection state={state} isLive={isLive} />
               </Section>
               {state.live && (

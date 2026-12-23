@@ -1,107 +1,72 @@
 import { Camera, Crosshair } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Modal } from '../../components/ui.tsx';
-import { botTeamId } from '../../engine/botMatch.ts';
-import { computeMatchView } from '../../engine/match.ts';
-import { dartLabel } from '../../engine/scoring.ts';
-import { useTransportContext } from '../../hooks/TransportProvider.tsx';
-import { BOARD, BoardVisit, listenBoard } from '../../services/autodarts.ts';
+import { useTournamentState, useTransportContext } from '../../hooks/TransportProvider.tsx';
+import { setDetection } from '../../services/autodarts.ts';
+import { boardGame, boardTurn, isAutoBoard } from '../../services/boardTurn.ts';
 import { throwDart } from '../../services/matchOps.ts';
 import { ReplayControls } from './ReplayControls.tsx';
+import { useAutoDarts, type BoardMode } from './useAutoDarts.ts';
 
-type Mode = 'Manual' | 'Test' | 'Auto';
+// The game this scorer chose to score by hand. Survives a refresh, ends with the game.
+const MANUAL_KEY = 'darts-go:manual-game';
+const manualGame = (value?: string) => {
+  try {
+    if (value !== undefined) sessionStorage.setItem(MANUAL_KEY, value);
+    return sessionStorage.getItem(MANUAL_KEY);
+  } catch { return null; }
+};
 
 export function BoardControls() {
   const { transport } = useTransportContext();
-  const boardNumber = transport.getSnapshot()?.state.viewingBoard;
-  const [mode, setMode] = useState<Mode>('Manual');
+  const state = useTournamentState()!;
+  const boardNumber = state.viewingBoard;
+  const assigned = isAutoBoard(state);
+  const game = boardGame(state);
+  const opening = () => assigned && manualGame() !== game ? 'Auto' : 'Manual';
+  const [mode, setMode] = useState<BoardMode>(opening);
   const [open, setOpen] = useState(false);
-  const [status, setStatus] = useState('');
-  const [recent, setRecent] = useState<string[]>([]);
   const [problem, setProblem] = useState('');
   const [video, setVideo] = useState(false);
-  const current = useRef(mode);
-  function select(next: Mode) {
-    current.current = next;
+  function select(next: BoardMode) {
     setMode(next);
     setProblem('');
-    if (mode !== next) {
-      setStatus('Connecting…');
-      setRecent([]);
-    }
+    manualGame(next === 'Manual' ? game : '');
   }
+  const { status, recent } = useAutoDarts(mode, {
+    turn: clear => boardTurn(transport.getSnapshot()?.state, clear),
+    score: ({ segment, multiplier }) => transport.getSnapshot()?.state.ffa
+      ? transport.dispatch({ type: 'FFA_THROW', segment, multiplier }, { persist: 'immediate' })
+      : throwDart(transport, segment, multiplier),
+    failed: () => {
+      setMode('Manual');
+      setProblem('Sync failed. Check the score before continuing.');
+    },
+    startDetection: assigned,
+  });
 
+  // The admin's setting starts every game, unless this scorer chose Manual for it.
+  const before = useRef({ assigned, game });
   useEffect(() => {
-    if (mode === 'Manual') return;
-    let active = true;
-    const tracker = new BoardVisit();
-    const turnKey = (clear = false) => {
-      if (mode === 'Test') return 'test';
-      const state = transport.getSnapshot()?.state;
-      if (!state || state.live?.phase !== 'IN_PROGRESS' || state.live.awaitingNextLeg != null) return null;
-      const view = computeMatchView(state);
-      const turn = view?.turn;
-      if (!turn || view.winner || turn.teamId === botTeamId(state)) return null;
-      // If the board cleared before a full visit, a missed dart must be
-      // entered manually before the next player can safely start.
-      if (clear && turn.darts.length && turn.maxDarts <= 3) return 'incomplete';
-      return [view.match.id, turn.legIndex, turn.visitIndex, turn.playerId].join('/');
-    };
-    let disconnect: (() => void) | undefined;
-    let release: (() => void) | undefined;
-    let pending = Promise.resolve();
-    const start = () => {
-      disconnect = listenBoard(board => {
-        if (!active || current.current !== mode) return;
-        if (!board) {
-          tracker.reset();
-          setStatus('Offline · use keypad');
-          return;
-        }
-        const key = turnKey(board.status === 'throw' && board.throws.length === 0);
-        if (key === 'incomplete') {
-          tracker.reset();
-          setStatus('Finish visit on keypad');
-          return;
-        }
-        const message = tracker.accept(board, key, dart => {
-          if (!key || key !== turnKey()) return;
-          setRecent(old => [...old.slice(-11), dartLabel(dart)]);
-          // A frame can include multiple darts. Wait for each committed dart
-          // so a bust or checkout cannot spill into another player's turn.
-          if (mode === 'Auto') pending = pending.then(async () => {
-            if (active && current.current === mode && key === turnKey()) await throwDart(transport, dart.segment, dart.multiplier);
-          }).catch(() => {
-            if (active) {
-              select('Manual');
-              setProblem('Sync failed. Check the score before continuing.');
-            }
-          });
-        });
-        setStatus(message);
-      });
-    };
-    if (mode === 'Auto' && navigator.locks) {
-      void navigator.locks.request('darts-go-autodarts', { ifAvailable: true }, async lock => {
-        if (!active) return;
-        if (!lock) {
-          select('Manual');
-          setProblem('Another tab is already scoring this board.');
-          return;
-        }
-        start();
-        await new Promise<void>(resolve => { release = resolve; });
-      });
-    } else start();
-    return () => { active = false; disconnect?.(); release?.(); };
-  }, [mode, transport]);
+    const old = before.current;
+    before.current = { assigned, game };
+    if (old.assigned === assigned && old.game === game) return;
+    if (assigned) { setMode(opening()); setProblem(''); }
+    else if (old.assigned) setMode('Manual');
+  }, [assigned, game]);
+  // "Play again" is a new game under the same id.
+  const thrown = state.ffa?.darts.length ?? 0;
+  const over = !!state.ffa && boardTurn(state, false) === null && thrown > 0;
+  const wasOver = useRef(over);
+  useEffect(() => {
+    if (wasOver.current && !thrown && assigned) select('Auto');
+    wasOver.current = over;
+  }, [over, thrown]);
 
   const detection = async (command: 'start' | 'stop') => {
     setProblem('');
-    try {
-      const r = await fetch(BOARD + '/api/' + command, { method: 'PUT', signal: AbortSignal.timeout(5000) });
-      if (!r.ok) throw Error();
-    } catch { setProblem('Could not control AutoDarts. Check Desktop and local network access.'); }
+    try { await setDetection(command); }
+    catch { setProblem('Could not control AutoDarts. Check Desktop and local network access.'); }
   };
 
   return (
@@ -113,17 +78,18 @@ export function BoardControls() {
       {mode !== 'Manual' && <>
         <span role="status" className={status === 'Ready' ? 'text-accent-primary' : 'text-accent-warning'}>{status}</span>
         <span className="font-mono">{recent.slice(-3).join(' ')}</span>
-        <Button size="sm" onClick={() => select('Manual')}>Manual</Button>
+        <Button size="sm" onClick={() => select('Manual')}>{assigned ? 'Manual this game' : 'Manual'}</Button>
       </>}
       {problem && <span role="alert" className="text-accent-warning">{problem}</span>}
       <Button size="sm" icon={Camera} onClick={() => setVideo(true)}>Replays</Button>
-      <ReplayControls open={video} close={() => setVideo(false)} />
+      <ReplayControls open={video} close={() => setVideo(false)} automatic={mode === 'Auto'} />
       {open && <Modal title="AutoDarts · this laptop" onClose={() => setOpen(false)}>
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">{(['Manual', 'Test', 'Auto'] as const).map(m => (
             <Button key={m} aria-pressed={mode === m} variant={mode === m ? 'gold' : 'secondary'} onClick={() => select(m)}>{m}</Button>
           ))}</div>
           <p>Run AutoDarts Desktop here. Clear the board and wait for Ready. Test shows detections without scoring. Auto enters darts during live play.</p>
+          {assigned && <p>The admin set this board to automatic, so every game starts on Auto. Manual lasts for this game only.</p>}
           {mode !== 'Manual' && <>
             <div className="rounded-lg bg-bg-elevated p-3">
               <strong>{status}</strong>

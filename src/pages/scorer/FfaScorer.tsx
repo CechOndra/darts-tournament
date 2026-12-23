@@ -12,6 +12,7 @@ import { useTransportContext } from '../../hooks/TransportProvider.tsx';
 import { isRemote } from '../../engine/oneOff.ts';
 import { useDispatch, useTournamentState } from '../../hooks/TransportProvider.tsx';
 import { usePresenceRole } from '../../hooks/useTransport.ts';
+import { BoardControls } from './BoardControls.tsx';
 import { DeviceSound } from './DeviceSound.tsx';
 
 /** The board and keypad of a live free-for-all, wired to the shared state. Used on the scorer and in the admin. */
@@ -164,6 +165,7 @@ export function FfaScorer({ onLock }: { onLock: () => void }) {
         <h1 className="font-display text-lg tracking-wide uppercase">{title}</h1>
         <div className="flex flex-wrap gap-2">{controls}</div>
       </div>
+      {state && !isRemote(state) && <BoardControls key={state.meta?.id} />}
       <FfaControl look={look} />
     </div>
   );

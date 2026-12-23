@@ -418,6 +418,8 @@ export interface TableSettings {
   endMatchLabel?: EndMatchLabel;
   /** Add "(lost the last game)" and the like after the score keeper's name. Missing = off. */
   showDutyReason?: boolean;
+  /** The board that starts every game with automatic scoring. 0 = none, chosen on purpose. Missing = none yet. */
+  autoBoard?: 0 | 1 | 2;
 }
 
 export interface TournamentSettings {
