@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layouts, replayTiles, type Layout } from './replayLayout.ts';
+import { layouts, paintReplay, replayTiles, type Layout } from './replayLayout.ts';
 
 describe('replay composition', () => {
   it('fills the frame with the remaining source for every layout', () => {
@@ -22,6 +22,30 @@ describe('replay composition', () => {
       expect(inset.x + inset.w).toBeLessThan(1280);
       expect(inset.y + inset.h).toBeLessThan(720);
       expect(replayTiles('boardMain', corner, true, true).map(t => t.source)).toEqual(['board', 'player']);
+    }
+  });
+
+  it('rotates only the board about its tile center and restores the player transform', () => {
+    const player = { videoWidth: 1280, videoHeight: 720 } as HTMLVideoElement;
+    const board = { naturalWidth: 1280, naturalHeight: 720 } as HTMLImageElement;
+    for (const layout of Object.keys(layouts) as Layout[]) {
+      const tiles = replayTiles(layout, 'BL', true, true);
+      const tile = tiles.find(t => t.source === 'board');
+      const calls: unknown[] = [];
+      const ctx = {
+        save: () => calls.push('save'), restore: () => calls.push('restore'),
+        translate: (x: number, y: number) => calls.push([x, y]),
+        scale: (x: number, y: number) => calls.push([x, y]),
+        drawImage: (input: unknown) => calls.push(input === player ? 'player' : 'board'),
+        fillRect: () => {},
+      } as unknown as CanvasRenderingContext2D;
+      paintReplay(ctx, layout, 'BL', player, board, true);
+      expect(calls).toEqual(tiles.flatMap<unknown>(t => t === tile
+        ? ['save', [2 * t.x + t.w, 2 * t.y + t.h], [-1, -1], 'board', 'restore']
+        : ['player']));
+      calls.length = 0;
+      paintReplay(ctx, layout, 'BL', player, board, false);
+      expect(calls).toEqual(tiles.map(t => t.source));
     }
   });
 

@@ -6,6 +6,20 @@ import { Composition, PlayerFocus } from './ReplaySettings.tsx';
 import type { Layout, Corner } from '../../services/replayLayout.ts';
 import { clipStore, recordReplay, replayChannel, type Clip } from '../../services/replay.ts';
 
+const angles = ['0', '1', '2'];
+type AnglePreferences = { preferred: string; rotated: string[] };
+
+function readAngles(key: string, manual: boolean): AnglePreferences {
+  const initial = manual ? { preferred: '', rotated: [] } : { preferred: '2', rotated: ['2'] };
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? 'null');
+    if ((saved?.preferred === '' || angles.includes(saved?.preferred)) && Array.isArray(saved.rotated)) {
+      return { preferred: saved.preferred, rotated: angles.filter(id => saved.rotated.includes(id)) };
+    }
+  } catch { /* Local storage may be disabled. */ }
+  return initial;
+}
+
 type Recorder = Awaited<ReturnType<typeof recordReplay>>;
 
 function showReplay(clip: Clip) {
@@ -37,7 +51,9 @@ export function ReplayControls({ open, close }: { open: boolean; close: () => vo
   const state = useTournamentState()!;
   const { transport } = useTransportContext();
   const tournament = transport.tournamentId + (state.viewingBoard === 2 ? ':2' : '');
-  const [board, setBoard] = useState('');
+  const angleKey = 'darts-go:replay-angles:' + (state.viewingBoard === 2 ? 2 : 1);
+  const [anglesPref, setAnglesPref] = useState(() => readAngles(angleKey, state.viewingBoard === 2));
+  const [board, setBoard] = useState(anglesPref.preferred);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [player, setPlayer] = useState('');
   const [names, setNames] = useState<Record<string, string>>({});
@@ -85,6 +101,13 @@ export function ReplayControls({ open, close }: { open: boolean; close: () => vo
     media.addEventListener('devicechange', refresh);
     return () => media.removeEventListener('devicechange', refresh);
   }, []);
+
+  function updateAngles(next: AnglePreferences) {
+    setAnglesPref(next);
+    current.current?.setRotatedAngles(next.rotated);
+    try { localStorage.setItem(angleKey, JSON.stringify(next)); }
+    catch { setMessage('Camera preferences only apply to this session. Browser storage unavailable.'); }
+  }
 
   function compose(next: Layout, position: Corner) {
     setLayout(next);
@@ -142,6 +165,7 @@ export function ReplayControls({ open, close }: { open: boolean; close: () => vo
         setMessage(warning ?? '');
       });
       if (!active.current) { recorder.stop(); return; }
+      recorder.setRotatedAngles(anglesPref.rotated);
       recorder.compose(layout, corner);
       current.current = recorder;
       setRec(recorder);
@@ -189,11 +213,25 @@ export function ReplayControls({ open, close }: { open: boolean; close: () => vo
               <select className="mt-1 block w-full rounded-md bg-bg-elevated p-2" value={board} disabled={busy || finding}
                 onChange={e => void selectSources(player, e.target.value)}>
                 <option disabled={!!rec && !player} value="">Off</option>
-                {['0', '1', '2'].map(id => <option key={id} value={id}>
+                {angles.map(id => <option key={id} value={id}>
                   {names[id]?.trim() ? names[id].trim() + ' · Camera ' + (Number(id) + 1) : 'Camera ' + (Number(id) + 1)}
+                  {id === anglesPref.preferred ? ' · Default' : ''}
                 </option>)}
               </select>
             </label>
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              {board && <label className="flex items-center gap-2 font-semibold">
+                <input type="checkbox" checked={anglesPref.rotated.includes(board)} disabled={busy}
+                  onChange={e => updateAngles({ ...anglesPref, rotated: e.target.checked
+                    ? [...anglesPref.rotated, board] : anglesPref.rotated.filter(id => id !== board) })} />
+                Rotate board 180°
+              </label>}
+              {board !== anglesPref.preferred &&
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => updateAngles({ ...anglesPref, preferred: board })}>
+                  {board ? 'Make default' : 'Default to Off'}
+                </Button>}
+            </div>
+            {board && <p className="text-xs text-text-muted">Default and rotation follow camera numbers on this browser. Check the preview after reconnecting.</p>}
             {board && <details>
               <summary className="cursor-pointer text-xs font-bold">Name this angle</summary>
               <input aria-label="Angle name" maxLength={24} className="mt-2 w-full rounded-md border border-border-strong bg-bg-surface p-2"

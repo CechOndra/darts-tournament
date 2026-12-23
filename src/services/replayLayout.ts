@@ -30,7 +30,7 @@ export function replayTiles(layout: Layout, corner: Corner, player: boolean, boa
 }
 
 export function paintReplay(ctx: CanvasRenderingContext2D, layout: Layout, corner: Corner,
-  player?: HTMLVideoElement, board?: HTMLImageElement) {
+  player?: HTMLVideoElement, board?: HTMLImageElement, rotateBoard = false) {
   const tiles = replayTiles(layout, corner, !!player, !!board);
   if (layout === 'split') {
     ctx.fillStyle = '#10141b';
@@ -50,7 +50,15 @@ export function paintReplay(ctx: CanvasRenderingContext2D, layout: Layout, corne
       ctx.fillStyle = '#10141b';
       ctx.fillRect(x, y, w, h);
     }
+    const rotate = source === 'board' && rotateBoard;
+    if (rotate) {
+      ctx.save();
+      // Rotate around this tile’s center, including when it is an inset.
+      ctx.translate(2 * x + w, 2 * y + h);
+      ctx.scale(-1, -1);
+    }
     ctx.drawImage(input, (iw - dw / scale) / 2, (ih - dh / scale) / 2, dw / scale, dh / scale,
       x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+    if (rotate) ctx.restore();
   }
 }

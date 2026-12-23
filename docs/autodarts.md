@@ -28,6 +28,8 @@ Saved clips are grouped by tournament in IndexedDB. Download important clips bef
 
 Open **Replays** while recording. Change **AutoDarts angle** or **Player camera**. Use **Refresh cameras** after connecting a new webcam. The previous feed stays on while the next opens. If it cannot open, the previous selection remains. Keep at least one camera on. Camera selection does not change scoring or the AutoDarts setup.
 
+Board 1 starts with Camera 3 rotated 180° for the current camera above 20. Board 2 starts with the board view off. **Make default** saves a preferred angle for future scorer sessions. Choose Off and **Default to Off** for a player-only setup. **Rotate board 180°** changes only that angle in the preview and future footage, including insets. These preferences stay in this browser per board number and camera slot, so check the preview after reconnecting. AutoDarts scoring and calibration are unchanged.
+
 Use **Name this angle** after checking the preview. For example, type **A20** for a camera mounted above 20. Names are reminders for the current scorer session, not permanent hardware identities. They reset when the page reloads, the scorer is locked, or the browser reports a camera device change. Verify the angles after moving a camera or reconfiguring AutoDarts.
 
 With both feeds open, use **Player + inset**, **Board + inset**, **Side by side**, **Player only** or **Board only**. The first two support all four inset corners. Side by side centers and crops the player while keeping the whole board picture. Single-view layouts leave the other camera active for quick switches. Select **Off** to release that feed. A saved replay contains the layout changes as they happened. Earlier footage cannot be reframed.

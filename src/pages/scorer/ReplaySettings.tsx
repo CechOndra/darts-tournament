@@ -54,13 +54,32 @@ export function PlayerFocus({ track }: { track: MediaStreamTrack }) {
     setBusy(true);
     setError('');
     try {
-      await track.applyConstraints({ ...track.getConstraints(), advanced: [request as MediaTrackConstraintSet] });
+      // Send focus alone. Some browsers ignore optional constraints alongside the capture format.
+      const exact = {
+        focusMode: { exact: request.focusMode },
+        ...(request.focusDistance === undefined ? {} : { focusDistance: { exact: request.focusDistance } }),
+      };
+      for (const constraints of [exact as MediaTrackConstraints, { advanced: [request as MediaTrackConstraintSet] }]) {
+        if (track.readyState !== 'live') return;
+        try { await track.applyConstraints(constraints); }
+        catch { continue; }
+        // Some drivers report the old settings for the first few frames.
+        for (let attempt = 0; attempt <= 6; attempt++) {
+          if (attempt) await new Promise(resolve => setTimeout(resolve, 100));
+          if (track.readyState !== 'live') return;
+          const actual = track.getSettings() as FocusSettings;
+          if (actual.focusMode === request.focusMode && (request.focusDistance === undefined ||
+            (actual.focusDistance !== undefined && Math.abs(actual.focusDistance - request.focusDistance) <= (range?.step || 0.01) / 2))) {
+            setSettings(actual);
+            return;
+          }
+        }
+      }
       const actual = track.getSettings() as FocusSettings;
       setSettings(actual);
-      if (actual.focusMode !== request.focusMode || (request.focusDistance !== undefined &&
-        (actual.focusDistance === undefined || Math.abs(actual.focusDistance - request.focusDistance) > (range?.step || 0.01)))) {
-        setError('The camera did not confirm the requested focus.');
-      }
+      setError(actual.focusMode === 'continuous' ? 'Autofocus is still on. Try manual focus in the webcam settings.'
+        : actual.focusMode === 'manual' ? 'Manual focus is on. The camera did not confirm the change.'
+        : 'Focus status unavailable. Check the preview or webcam settings.');
     } catch { setError('Focus change unavailable. Check your webcam controls.'); }
     finally { setBusy(false); }
   }
@@ -79,6 +98,7 @@ export function PlayerFocus({ track }: { track: MediaStreamTrack }) {
           value={settings.focusDistance ?? range.min}
           onChange={e => void apply({ focusMode: 'manual', focusDistance: e.target.valueAsNumber })} />
       </label>}
+    {busy && <p role="status" className="text-xs">Checking focus…</p>}
     {error && <p role="status">{error}</p>}
   </div>;
 }

@@ -106,6 +106,7 @@ export async function recordReplay(playerId: string, board: string, onError: (me
   let angle: Angle | undefined;
   let layout: Layout = 'playerMain';
   let corner: Corner = 'BR';
+  let rotatedAngles: readonly string[] = [];
   const encoder = new VideoEncoder({
     output(chunk) {
       chunks.push(chunk);
@@ -176,7 +177,7 @@ export async function recordReplay(playerId: string, board: string, onError: (me
       if (encoder.encodeQueueSize > 2) return;
       const now = performance.now();
       try {
-        paintReplay(ctx, layout, corner, player?.video, angle?.image);
+        paintReplay(ctx, layout, corner, player?.video, angle?.image, !!angle && rotatedAngles.includes(angle.id));
         const frame = new VideoFrame(canvas, { timestamp: Math.round(now * 1000) });
         const keyFrame = now - lastKey >= 1000;
         try { encoder.encode(frame, { keyFrame }); } finally { frame.close(); }
@@ -189,6 +190,10 @@ export async function recordReplay(playerId: string, board: string, onError: (me
   }
   return {
     stop, canvas, switchSources,
+    setRotatedAngles(ids: readonly string[]) {
+      rotatedAngles = ids;
+      lastKey = -Infinity;
+    },
     compose(next: Layout, position: Corner) {
       layout = next;
       corner = position;
