@@ -115,8 +115,6 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 - [ ] 7.10 History: checkout %, best leg (1v1 and free-for-all), 301/501 and BO filters, tournaments All/None; free-for-all games show a tag, not "Free-for-all:" in the name
 - [ ] 7.11 Admin page of a free-for-all has no keypad (settings and a live board only)
 
-- [ ] 7.12 AutoDarts on Auto with the real board: a match bull-off and a free-for-all bull-off with 4+ players. The drawn darts match the real ones, and it carries on after three darts are taken out
-
 ## 8. Remote play (two phones at two boards, real Supabase)
 
 - [ ] 8.1 New match with "Remote play" on: send the scorer link + PIN (Share invite under Live Operations), both phones type the PIN and see "Who are you?"
@@ -142,6 +140,21 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 - [ ] 9.10 Throws first = Coin toss: a coin toss on the scorer (on the stage too) and on the Practice-page match a "Coin toss: X throws first" note; First to goes up to 7
 - [ ] 9.11 Pop theme everywhere: login, tournament list, Practice and History with no tournament open
 - [ ] 9.12 Bot speed slider (Practice > vs Bot): Very fast to "Like a real throw"; the bot's darts come slower or faster on the Practice page and on the scorer, Normal is the same as before
+
+## 10. AutoDarts and replays (branch `feature/two-board-tournaments`)
+
+Passed the unit tests and browser tests (Playwright) with a simulated board and cameras. Nobody has tried these on the real board and cameras yet. Guide: `docs/autodarts.md`.
+
+- [ ] 10.1 Admin sets the board to automatic: every match, free-for-all and practice game starts on Auto; "Manual this game" lasts one game
+- [ ] 10.2 Cameras set up once in Admin start by themselves when the scorer opens, and come back after unplugging one
+- [ ] 10.3 Scores are right over a full match: trebles, doubles, bulls, misses, bounce-outs, a bust, a checkout
+- [ ] 10.4 Bull-off in a match and in a free-for-all with 4+ players: the drawn darts match the real ones, and it carries on after three darts are taken out
+- [ ] 10.5 Replays after a 180, a checkout and a last-dart T17-T20: the dart is in the picture and the timing feels right
+- [ ] 10.6 Dart zoom: the blue lines fit the real camera picture, and the close-up is centred on the dart and sharp enough
+- [ ] 10.7 Player and score bar, highlight reel and export of the reel
+- [ ] 10.8 Free-for-all: a bust returns to the score before the visit, averages look right, the light-blue thrower is readable
+- [ ] 10.9 Stats of a finished match open from the history page
+- [ ] 10.10 A long evening with recording on: the laptop keeps up and detection is as good as without recording
 
 ## Done
 

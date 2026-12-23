@@ -49,9 +49,16 @@ Saved clips are grouped by tournament in IndexedDB. Download important clips bef
 - **Last-dart trebles** are a quick extra: when AutoDarts scores a T17, T18, T19 or T20 as the last dart of a visit and no meme shows, Stage plays that dart in slow motion and then the reaction, about 8 seconds in all. It starts 2 seconds before AutoDarts reported the dart. Typed scores never trigger it, because the app cannot know when that dart landed. These are not saved.
 - **Length** is 5, 10, 15 or 20 seconds, 10 by default, and includes the 3.5 seconds of reaction. Clips start on a keyframe, so they can run up to a second longer. It also applies to **Replay now**. The saved clip always keeps the whole buffer.
 - **Playback speed** (1×, 0.75×, 0.5×) applies to Stage and to previews. Downloads stay at normal speed.
+- **Zoom in on the last dart** shows the dart landing close up in slow motion. It follows a 180 or checkout replay, and opens a last-dart treble. It needs AutoDarts on Auto and the setup below. Saved clips and the reel on Stage include it. Downloads, the exported reel and **Replay now** do not.
 - **Show player and score** adds a bar below the picture with the score at the moment of the highlight. Older clips show their title instead.
 
 A replay covers the live score on Stage until it ends. Scoring continues underneath. Click Stage or press Escape there to end it early.
+
+### Set up the dart zoom
+
+Do this once for each board angle you record. With the buffer running, open **Replays** and choose **Set up dart zoom**. On the picture, click the outer edge of the double ring in the middle of **20**, then **6**, **3** and **11**. Blue lines appear: they should follow the rings and the bull. Choose **Save**, or **Start over** if they are off. Repeat it after moving a camera. **Check dart zoom** shows the saved lines on the current picture.
+
+The board is recorded a second time for this, cropped and at the camera's own resolution. Untick **Zoom in on the last dart** to save that work on a slow laptop.
 
 ### Highlight reel
 
