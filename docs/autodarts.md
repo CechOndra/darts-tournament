@@ -7,8 +7,19 @@ Use Chrome or Edge on the laptop connected to the cameras. Open the scorer and S
 1. Open AutoDarts Desktop with your usual configured board. Leave the board empty and its light on. The integration uses the local manager at http://127.0.0.1:3180 and never asks for AutoDarts credentials. Desktop may still require its normal setup or sign-in.
 2. Run `npm run dev -- --host 127.0.0.1` and open `http://127.0.0.1:5173/#/scorer` using the port printed by Vite. Unlock with the Darts Go scorer PIN. A local app can still use the configured Supabase project. For a rehearsal use a separate test tournament.
 3. Choose **AutoDarts → Test** and **Start detection** if stopped. Wait for **Ready**. Throw a visit and compare the reported segments to the actual darts. Pull all darts and wait for Ready again. Test mode never dispatches throws.
-4. Choose **Auto** on one scorer only. Scoring begins during active match play. Leave the other laptop in **Manual**. Remote games, the free-for-all scorer, bull-off and the warm-up panel keep their own controls. Modes reset on refresh or lock.
+4. Choose **Auto** on one scorer only. Scoring begins during active match play. Leave the other laptop in **Manual**. Remote games and the bull-off keep their own controls. Without the Admin setting below, a scorer starts on Manual.
 5. The local feed uses the Board Manager state socket and periodic HTTP reconciliation. It counts new positions in the physical visit. Always clear the board before changing modes or after a reconnect. Never run two scoring tabs for one board.
+
+### Set it once in Admin
+
+Open the event on the laptop with AutoDarts and go to **Admin > Live > Screens & Guest Link** (for a free-for-all, **Screens** on its admin page).
+
+1. Under **Automatic scoring (AutoDarts)** choose **Every game starts on automatic**, or the board with two boards enabled. Every game then starts on Auto, and the scorer switches detection on if it is off. Changing this in Admin applies to all open scorers.
+2. Choose **Set up replay cameras on this laptop**, pick the cameras, **Start buffer**, and tick **Start these cameras by themselves**. Scorer windows in this browser start recording when they open and try again every 15 seconds after a camera drops out. **Stop buffer** keeps it off until the page is reloaded.
+
+**Manual this game** on the scorer turns Auto off for the current game only, also after a refresh. The next match, or **Play again** in a free-for-all, starts on Auto again. New events and practice on this laptop begin with the last choice made in Admin. One tab scores the board at a time. A second one shows **Another tab is scoring** and takes over when the first closes.
+
+Auto works in matches, free-for-all, the scorer's keypad practice, and the drills and bot matches under **Admin > Practice**. Use the **AutoDarts** button there. Highlights and replays work in matches and free-for-all, not in practice. Remote games stay manual.
 
 ## Corrections
 
@@ -28,7 +39,8 @@ Saved clips are grouped by tournament in IndexedDB. Download important clips bef
 
 **Replays > Instant replays on Stage** controls what Stage shows. The choices are remembered in this browser.
 
-- **Play automatically after** is off until you turn it on. With the buffer running, a **180** or a **checkout** then plays on Stage 3.5 seconds after the dart is scored. Untick either one to skip it. Undo during those 3.5 seconds cancels the replay.
+- **Play automatically after** is off until you turn it on. With the buffer running, a **180** or a **checkout** then plays on Stage 3.5 seconds after the dart is scored. Untick any of them to skip it. Undo during those 3.5 seconds cancels the replay.
+- **Last-dart trebles** are a quick extra: when AutoDarts scores a T17, T18, T19 or T20 as the last dart of a visit and no meme shows, Stage plays that dart in slow motion and then the reaction, about 8 seconds in all. It starts 2 seconds before AutoDarts reported the dart. Typed scores never trigger it, because the app cannot know when that dart landed. These are not saved.
 - **Length** is 5, 10, 15 or 20 seconds, 10 by default, and includes the 3.5 seconds of reaction. Clips start on a keyframe, so they can run up to a second longer. It also applies to **Replay now**. The saved clip always keeps the whole buffer.
 - **Playback speed** (1×, 0.75×, 0.5×) applies to Stage and to previews. Downloads stay at normal speed.
 - **Show player and score** adds a bar below the picture with the score at the moment of the highlight. Older clips show their title instead.
