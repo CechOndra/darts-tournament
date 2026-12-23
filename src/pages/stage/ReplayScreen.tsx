@@ -1,12 +1,14 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import { zoomTransform } from '../../services/replayZoom.ts';
 import { DART_RATE, replayTimeout, type Playback } from '../../services/replayPlayback.ts';
 
 /** Full-screen playback of one clip or a reel. Click or Escape ends all of it. */
 export function ReplayScreen({ playback, change }: { playback: Playback; change: Dispatch<SetStateAction<Playback | null>> }) {
   const [src, setSrc] = useState('');
   const { clips, rate, overlay, slowUntil } = playback;
-  const opening = slowUntil ? Math.min(DART_RATE, rate) : rate;
   const clip = clips[0]!;
+  const zoom = clip.zoom;
+  const opening = slowUntil || zoom ? Math.min(DART_RATE, rate) : rate;
   const next = () => change(p => p && p.clips.length > 1 ? { ...p, clips: p.clips.slice(1) } : null);
   useEffect(() => {
     const url = URL.createObjectURL(clip.video);
@@ -28,12 +30,17 @@ export function ReplayScreen({ playback, change }: { playback: Playback; change:
   }, [playback]);
   if (!src) return null;
   const info = overlay && clip.info;
-  const label = 'Replay' + (rate === 1 ? '' : ' ' + rate + '×');
+  const label = zoom ? 'Close-up' : 'Replay' + (rate === 1 ? '' : ' ' + rate + '×');
   return <button aria-label="End replay" className="fixed inset-0 z-[100] flex flex-col bg-black" onClick={() => change(null)}>
     {/* A new URL per request remounts the video, so repeating a clip starts over. */}
-    <video key={src} src={src} className="min-h-0 w-full flex-1 object-contain" autoPlay muted playsInline
-      onLoadedMetadata={e => { e.currentTarget.playbackRate = opening; }}
-      onTimeUpdate={slowUntil ? e => { if (e.currentTarget.duration - e.currentTarget.currentTime <= slowUntil) e.currentTarget.playbackRate = rate; } : undefined} onEnded={next} onError={next} />
+    <span className="grid min-h-0 w-full flex-1 place-items-center overflow-hidden" style={{ containerType: 'size' }}>
+    <video key={src} src={src} className="aspect-video object-contain" style={{ width: 'min(100cqw, 177.78cqh)' }} autoPlay muted playsInline
+      onLoadedMetadata={e => {
+        e.currentTarget.playbackRate = opening;
+        if (zoom) e.currentTarget.animate([{ transform: 'none' }, { transform: zoomTransform(zoom) }], { duration: 900, easing: 'ease-in-out', fill: 'forwards' });
+      }}
+      onTimeUpdate={slowUntil && !zoom ? e => { if (e.currentTarget.duration - e.currentTarget.currentTime <= slowUntil) e.currentTarget.playbackRate = rate; } : undefined} onEnded={next} onError={next} />
+    </span>
     {/* Below the picture, because the inset can sit in any corner of the recording. */}
     {info ? <span className="flex w-full shrink-0 items-center gap-8 border-t-4 border-border-strong bg-bg-surface px-8 py-3 text-left font-display text-3xl text-text-primary uppercase">
       <span className="shrink-0 text-accent-gold">{label}</span>

@@ -5,7 +5,8 @@ import { useTournamentState, useTransportContext } from '../../hooks/TransportPr
 import { setDetection } from '../../services/autodarts.ts';
 import { boardGame, boardTurn, bullTurn, isAutoBoard } from '../../services/boardTurn.ts';
 import { throwDart } from '../../services/matchOps.ts';
-import { ReplayControls } from './ReplayControls.tsx';
+import { lastDartId } from '../../services/replayMoment.ts';
+import { ReplayControls, type DartSpot } from './ReplayControls.tsx';
 import { useAutoDarts, type BoardMode } from './useAutoDarts.ts';
 
 // The game this scorer chose to score by hand. Survives a refresh, ends with the game.
@@ -33,15 +34,21 @@ export function BoardControls() {
     setProblem('');
     manualGame(next === 'Manual' ? game : '');
   }
+  // Where and when AutoDarts saw each dart, for replay close-ups.
+  const spots = useRef(new Map<string, DartSpot>());
   const { status, recent } = useAutoDarts(mode, {
     turn: clear => boardTurn(transport.getSnapshot()?.state, clear),
-    score: ({ segment, multiplier }, at) => {
+    score: async ({ segment, multiplier }, at) => {
+      const time = performance.now();
       const now = transport.getSnapshot()?.state;
       const bull = bullTurn(now);
       if (bull) return at && transport.dispatch(bull.action(at), { persist: 'immediate' });
-      return now?.ffa
+      await (now?.ffa
         ? transport.dispatch({ type: 'FFA_THROW', segment, multiplier }, { persist: 'immediate' })
-        : throwDart(transport, segment, multiplier);
+        : throwDart(transport, segment, multiplier));
+      const after = transport.getSnapshot()?.state;
+      const id = after && lastDartId(after);
+      if (id && at) spots.current.set(id, { at, time });
     },
     failed: () => {
       setMode('Manual');
@@ -87,7 +94,7 @@ export function BoardControls() {
       </>}
       {problem && <span role="alert" className="text-accent-warning">{problem}</span>}
       <Button size="sm" icon={Camera} onClick={() => setVideo(true)}>Replays</Button>
-      <ReplayControls open={video} close={() => setVideo(false)} automatic={mode === 'Auto'} />
+      <ReplayControls open={video} close={() => setVideo(false)} automatic={mode === 'Auto'} spots={spots.current} />
       {open && <Modal title="AutoDarts · this laptop" onClose={() => setOpen(false)}>
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">{(['Manual', 'Test', 'Auto'] as const).map(m => (

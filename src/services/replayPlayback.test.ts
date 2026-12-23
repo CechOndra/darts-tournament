@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RATES, readPlayback, readPrefs, replayRate, replayTimeout } from './replayPlayback.ts';
+import { closeUpOf, withCloseUps, RATES, readPlayback, readPrefs, replayRate, replayTimeout } from './replayPlayback.ts';
 
 const clip = { id: 'a', tournament: 't', match: 'm', title: 'Ann · 180', at: 1, video: new Blob(['x']) };
 
@@ -35,10 +35,17 @@ describe('replay playback', () => {
   });
 
   it('keeps automatic replays off until the host opts in', () => {
-    const defaults = { rate: 1, overlay: true, instant: false, off: [], seconds: 10 };
+    const defaults = { rate: 1, overlay: true, zoom: true, instant: false, off: [], seconds: 10 };
     for (const saved of [null, {}, 'x', { rate: 9, instant: 'yes', off: 'max', seconds: 999 }]) expect(readPrefs(saved)).toEqual(defaults);
-    const chosen = { rate: 0.5, overlay: false, instant: true, off: ['treble'], seconds: 5 };
+    const chosen = { rate: 0.5, overlay: false, zoom: false, instant: true, off: ['treble'], seconds: 5 };
     expect(readPrefs(chosen)).toEqual(chosen);
     expect(readPrefs({ instant: true, moments: ['max', 'checkout'] }).off).toEqual([]); // saved before trebles existed
+  });
+  it('plays a close-up right after its clip, unless zoom is off', () => {
+    const clip = { id: '1', tournament: 't', match: 'm', title: 'x', at: 1, video: new Blob(['main']) };
+    const close = { ...clip, closeUp: { video: new Blob(['close']), x: 0.4, y: 0.6 } };
+    expect(closeUpOf(close)).toMatchObject([{ video: close.closeUp.video, zoom: { x: 0.4, y: 0.6 }, closeUp: undefined }]);
+    expect(withCloseUps([close, clip], true).map(c => !!c.zoom)).toEqual([false, true, false]);
+    expect(withCloseUps([close, clip], false)).toEqual([close, clip]);
   });
 });

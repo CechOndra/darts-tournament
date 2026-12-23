@@ -21,6 +21,8 @@ export interface Playback {
 export interface ReplayPrefs {
   rate: number;
   overlay: boolean;
+  /** Show the last dart landing close up, where there is a recording of it. */
+  zoom: boolean;
   /** Play highlights on Stage without being asked. Off until the host opts in. */
   instant: boolean;
   /** Moments switched off, so ones added in later versions start on. */
@@ -32,6 +34,13 @@ export const replayRate = (value: unknown) => RATES.find(rate => rate === value)
 
 /** Give up on a stalled clip. The buffer never holds more than about 21 seconds of video. */
 export const replayTimeout = (rate: number) => 30_000 / rate;
+
+/** The close-up of a clip as a clip of its own. */
+export const closeUpOf = (clip: Clip): Clip[] =>
+  clip.closeUp ? [{ ...clip, video: clip.closeUp.video, zoom: { x: clip.closeUp.x, y: clip.closeUp.y }, closeUp: undefined }] : [];
+
+/** Each clip, followed by its close-up. */
+export const withCloseUps = (clips: Clip[], zoom: boolean): Clip[] => clips.flatMap(clip => zoom ? [clip, ...closeUpOf(clip)] : [clip]);
 
 /** Read a channel message, ignoring anything meant for another tournament or board. Older ones are a bare clip. */
 export function readPlayback(data: any, tournament: string): Playback | null {
@@ -47,6 +56,7 @@ export function readPrefs(saved: any): ReplayPrefs {
   return {
     rate: replayRate(saved?.rate),
     overlay: saved?.overlay !== false,
+    zoom: saved?.zoom !== false,
     instant: saved?.instant === true,
     off: Array.isArray(saved?.off) ? all.filter(kind => saved.off.includes(kind)) : [],
     seconds: LENGTHS.find(seconds => seconds === saved?.seconds) ?? 10,

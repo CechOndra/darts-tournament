@@ -3,6 +3,8 @@ import { paintReplay, type Corner, type Layout } from './replayLayout.ts';
 import { BOARD } from './autodarts.ts';
 import type { ClipInfo } from './replayMoment.ts';
 import { joinClips } from './replayReel.ts';
+import { boardBox, boardToPicture, type Point } from './replayZoom.ts';
+import type { BullDart } from '../engine/bullOff.ts';
 
 const WIDTH = 1280, HEIGHT = 720;
 
@@ -17,6 +19,10 @@ export interface Clip {
   info?: ClipInfo;
   /** The visit an automatic highlight belongs to. */
   moment?: string;
+  /** A separate recording of just the board while the last dart lands, and where in it the dart is. */
+  closeUp?: Point & { video: Blob };
+  /** Playback only: this is a close-up, so zoom in on this point. */
+  zoom?: Point;
   /** The host's choice for the reel. Unset follows the default. */
   reel?: boolean;
 }
@@ -110,38 +116,117 @@ async function openAngle(id: string): Promise<Angle> {
   return { id, image };
 }
 
+/** Encodes a canvas and keeps the last `seconds` of it. */
+function videoBuffer(canvas: HTMLCanvasElement, { bitrate, seconds, keyMs, onError }: { bitrate: number; seconds: number; keyMs: number; onError: () => void }) {
+  const { width, height } = canvas;
+  const chunks: EncodedVideoChunk[] = [];
+  let lastKey = -Infinity;
+  const encoder = new VideoEncoder({
+    output(chunk) {
+      chunks.push(chunk);
+      while (chunks.length && chunk.timestamp - chunks[0]!.timestamp > seconds * 1_000_000) chunks.shift();
+    },
+    error: onError,
+  });
+  return {
+    start: () => encoder.configure({ codec: 'vp8', width, height, bitrate, framerate: 25, latencyMode: 'realtime' }),
+    busy: () => encoder.encodeQueueSize > 2,
+    /** Start the next frame afresh, after the picture changed. */
+    cut() { lastKey = -Infinity; },
+    add(now: number) {
+      const frame = new VideoFrame(canvas, { timestamp: Math.round(now * 1000) });
+      const keyFrame = now - lastKey >= keyMs;
+      try { encoder.encode(frame, { keyFrame }); } finally { frame.close(); }
+      if (keyFrame) lastKey = now;
+    },
+    /** The part between two times (ms), or roughly the last few seconds. Starts at a keyframe, so up to `keyMs` early. */
+    save(last: number, from = (chunks.at(-1)?.timestamp ?? 0) / 1000 - last * 1000, to = Infinity) {
+      const first = Math.max(chunks.findIndex(c => c.type === 'key'), chunks.findLastIndex(c => c.type === 'key' && c.timestamp <= from * 1000));
+      const part = first < 0 ? [] : chunks.slice(first).filter(c => c.timestamp <= to * 1000);
+      if (part.length < 2) throw Error('Buffer warming up. Try again in a moment.');
+      const mux = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'V_VP8', width, height }, firstTimestampBehavior: 'offset' });
+      for (const chunk of part) mux.addVideoChunk(chunk);
+      mux.finalize();
+      return new Blob([mux.target.buffer], { type: 'video/webm' });
+    },
+    close() {
+      if (encoder.state !== 'closed') encoder.close();
+      chunks.length = 0;
+    },
+  };
+}
+
+/** Close-up of a dart: this long before and after AutoDarts reported it (ms). */
+const CLOSE_BEFORE = 1500, CLOSE_AFTER = 700;
+
+/** Records only the board at the camera's own resolution, for close-ups. Much smaller than the main picture. */
+function closeUpBuffer(marks: Point[], rotated: boolean) {
+  const box = boardBox(marks);
+  const at = boardToPicture(marks);
+  const canvas = document.createElement('canvas');
+  // Even numbers, as the codec wants.
+  canvas.width = Math.round(WIDTH * box.size / 2) * 2;
+  canvas.height = Math.round(HEIGHT * box.size / 2) * 2;
+  const ctx = canvas.getContext('2d', { alpha: false })!;
+  if (rotated) ctx.setTransform(-1, 0, 0, -1, canvas.width, canvas.height);
+  let broken = false;
+  const video = videoBuffer(canvas, { bitrate: 2_500_000, seconds: 8, keyMs: 500, onError: () => { broken = true; } });
+  video.start();
+  return {
+    marks, rotated, close: video.close,
+    // Never lets a problem here reach the main recording.
+    add(image: HTMLImageElement, now: number) {
+      if (broken || video.busy()) return;
+      try {
+        const { naturalWidth: w, naturalHeight: h } = image;
+        ctx.drawImage(image, box.x * w, box.y * h, box.size * w, box.size * h, 0, 0, canvas.width, canvas.height);
+        video.add(now);
+      } catch { broken = true; }
+    },
+    save(dart: BullDart, time: number) {
+      if (broken) return undefined;
+      const p = at(dart);
+      const x = (p.x - box.x) / box.size, y = (p.y - box.y) / box.size;
+      try { return { video: video.save(0, time - CLOSE_BEFORE, time + CLOSE_AFTER), ...(rotated ? { x: 1 - x, y: 1 - y } : { x, y }) }; }
+      catch { return undefined; }
+    },
+  };
+}
+
 // The encoder and keyframe history survive camera and composition changes.
 export async function recordReplay(playerId: string, board: string, onError: (message: string) => void,
   onChange: (sources: ReplaySources, warning?: string) => void = () => {}) {
   if (!window.VideoEncoder) throw Error('Use Chrome or Edge on localhost or HTTPS.');
   const canvas = document.createElement('canvas');
-  const width = canvas.width = WIDTH;
-  const height = canvas.height = HEIGHT;
+  canvas.width = WIDTH;
+  canvas.height = HEIGHT;
   const ctx = canvas.getContext('2d', { alpha: false })!;
-  const chunks: EncodedVideoChunk[] = [];
   let interval: number | undefined;
   let closed = false;
   let switching = false;
-  let lastKey = -Infinity;
   let player: Player | undefined;
   let angle: Angle | undefined;
   let layout: Layout = 'playerMain';
   let corner: Corner = 'BR';
   let rotatedAngles: readonly string[] = [];
-  const encoder = new VideoEncoder({
-    output(chunk) {
-      chunks.push(chunk);
-      while (chunks.length && chunk.timestamp - chunks[0]!.timestamp > 21_000_000) chunks.shift();
-    },
-    error: () => fail('Video encoding stopped. Scoring is unaffected.'),
-  });
+  let marked: Record<string, Point[]> = {};
+  let closeUps: ReturnType<typeof closeUpBuffer> | undefined;
+  const main = videoBuffer(canvas, { bitrate: 3_000_000, seconds: 21, keyMs: 1000, onError: () => fail('Video encoding stopped. Scoring is unaffected.') });
+  /** Match the close-up recording to the current angle. Angles without marks have none. */
+  function aim() {
+    const marks = angle && marked[angle.id];
+    const rotated = !!angle && rotatedAngles.includes(angle.id);
+    if (closeUps && closeUps.marks === marks && closeUps.rotated === rotated) return;
+    closeUps?.close();
+    closeUps = marks && closeUpBuffer(marks, rotated);
+  }
   function stop() {
     closed = true;
     clearInterval(interval);
     releaseAngle(angle);
     releasePlayer(player);
-    if (encoder.state !== 'closed') encoder.close();
-    chunks.length = 0;
+    main.close();
+    closeUps?.close();
   }
   function fail(message: string) {
     if (closed) return;
@@ -149,7 +234,8 @@ export async function recordReplay(playerId: string, board: string, onError: (me
     onError(message);
   }
   function changed(warning?: string) {
-    lastKey = -Infinity;
+    main.cut();
+    aim();
     onChange({ player: player?.id ?? '', board: angle?.id ?? '', track: player?.track }, warning);
   }
   function lost(source: 'player' | 'board') {
@@ -193,17 +279,15 @@ export async function recordReplay(playerId: string, board: string, onError: (me
   }
   try {
     await switchSources(playerId, board);
-    encoder.configure({ codec: 'vp8', width, height, bitrate: 3_000_000, framerate: 25, latencyMode: 'realtime' });
+    main.start();
     interval = window.setInterval(() => {
-      if (encoder.encodeQueueSize > 2) return;
+      if (main.busy()) return;
       const now = performance.now();
       try {
         paintReplay(ctx, layout, corner, player?.video, angle?.image, !!angle && rotatedAngles.includes(angle.id));
-        const frame = new VideoFrame(canvas, { timestamp: Math.round(now * 1000) });
-        const keyFrame = now - lastKey >= 1000;
-        try { encoder.encode(frame, { keyFrame }); } finally { frame.close(); }
-        if (keyFrame) lastKey = now;
+        main.add(now);
       } catch { fail('Cannot record these cameras. Try one source.'); }
+      if (!closed && angle) closeUps?.add(angle.image, now);
     }, 40);
   } catch (error) {
     stop();
@@ -211,25 +295,31 @@ export async function recordReplay(playerId: string, board: string, onError: (me
   }
   return {
     stop, canvas, switchSources,
-    setRotatedAngles(ids: readonly string[]) {
-      rotatedAngles = ids;
-      lastKey = -Infinity;
+    /** Which angles are upside down, and the board marks of those to record close-ups from. */
+    setAngles(rotated: readonly string[], marks: Record<string, Point[]>) {
+      if (rotated !== rotatedAngles) main.cut();
+      rotatedAngles = rotated;
+      marked = marks;
+      aim();
     },
+    /** The board camera's picture right now. */
+    still() {
+      if (!angle) return null;
+      const picture = document.createElement('canvas');
+      picture.width = angle.image.naturalWidth;
+      picture.height = angle.image.naturalHeight;
+      picture.getContext('2d')!.drawImage(angle.image, 0, 0);
+      return picture;
+    },
+    /** The board while a dart landed. `time` is when AutoDarts reported it (performance.now). */
+    closeUp: (dart: BullDart, time: number) => closeUps?.save(dart, time),
     compose(next: Layout, position: Corner) {
       layout = next;
       corner = position;
-      lastKey = -Infinity;
+      main.cut();
     },
     /** Everything in the buffer, or roughly the last few seconds (cut at a keyframe, up to a second early). */
-    save(seconds = Infinity) {
-      const from = (chunks.at(-1)?.timestamp ?? 0) - seconds * 1_000_000;
-      const first = Math.max(chunks.findIndex(c => c.type === 'key'), chunks.findLastIndex(c => c.type === 'key' && c.timestamp <= from));
-      if (first < 0 || chunks.length - first < 2) throw Error('Buffer warming up. Try again in a moment.');
-      const mux = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'V_VP8', width, height }, firstTimestampBehavior: 'offset' });
-      for (const chunk of chunks.slice(first)) mux.addVideoChunk(chunk);
-      mux.finalize();
-      return new Blob([mux.target.buffer], { type: 'video/webm' });
-    },
+    save: (seconds = Infinity) => main.save(seconds),
   };
 }
 
