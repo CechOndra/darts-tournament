@@ -115,6 +115,8 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 - [ ] 7.10 History: checkout %, best leg (1v1 and free-for-all), 301/501 and BO filters, tournaments All/None; free-for-all games show a tag, not "Free-for-all:" in the name
 - [ ] 7.11 Admin page of a free-for-all has no keypad (settings and a live board only)
 
+- [ ] 7.12 AutoDarts on Auto with the real board: a match bull-off and a free-for-all bull-off with 4+ players. The drawn darts match the real ones, and it carries on after three darts are taken out
+
 ## 8. Remote play (two phones at two boards, real Supabase)
 
 - [ ] 8.1 New match with "Remote play" on: send the scorer link + PIN (Share invite under Live Operations), both phones type the PIN and see "Who are you?"
