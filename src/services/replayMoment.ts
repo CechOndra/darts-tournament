@@ -1,10 +1,12 @@
+import { ffaLabels, ffaView, type FfaGame } from '../engine/ffa.ts';
 import { computeMatchView } from '../engine/match.ts';
+import { detectMeme, memeSettings, type MemeVisit } from '../engine/memes.ts';
 import { dartLabel } from '../engine/scoring.ts';
 import { playersOfTeam } from '../engine/selectors.ts';
 import type { TournamentState } from '../engine/state.ts';
-import { otherSide, type DartThrow } from '../engine/types.ts';
+import { otherSide } from '../engine/types.ts';
 
-export const MOMENTS = { max: '180s', checkout: 'Checkouts' } as const;
+export const MOMENTS = { max: '180s', checkout: 'Checkouts', treble: 'Last-dart trebles (T17 to T20)' } as const;
 export type MomentKind = keyof typeof MOMENTS;
 
 /** The score as it stood at one dart. Saved with the clip, so later play cannot change it. */
@@ -16,24 +18,73 @@ export interface ClipInfo {
   leg: string;
 }
 
-/** Describe a dart: who threw it, the score it left, and whether it is worth a highlight. */
-export function replayMoment(state: TournamentState, dart: DartThrow) {
-  if (state.live?.matchId !== dart.matchId) return null;
-  const view = computeMatchView(state);
-  const leg = view?.legs[dart.legIndex];
-  const visit = leg?.visits.find(v => v.visitIndex === dart.visitIndex);
-  if (!view || !leg || !visit) return null;
-  const kind: MomentKind | null = dart.isCheckoutDart ? 'checkout'
-    : visit.complete && !visit.bust && visit.scored === 180 ? 'max' : null;
+const matchDarts = (state: TournamentState) => state.throws.filter(d => d.matchId === state.live?.matchId);
+// Free-for-all darts have no id of their own: the place in the game and the segment identify one.
+const ffaDartId = (game: FfaGame, n: number) => game.darts[n - 1] && 'ffa/' + n + '/' + dartLabel(game.darts[n - 1]!);
+
+/** The newest dart of the game being played. */
+export const lastDartId = (state: TournamentState): string | undefined =>
+  state.ffa ? ffaDartId(state.ffa, state.ffa.darts.length) : state.throws.findLast(d => d.matchId === state.live?.matchId)?.id;
+
+/** False once a dart has been undone. */
+export const dartStands = (state: TournamentState | undefined, id: string): boolean =>
+  !!state && (state.ffa ? ffaDartId(state.ffa, Number(id.split('/')[1])) === id : state.throws.some(d => d.id === id));
+
+function highlight(state: TournamentState, visits: MemeVisit[], visit: MemeVisit): MomentKind | null {
+  if (visit.checkout) return 'checkout';
+  if (!visit.complete || visit.bust) return null;
+  if (visit.scored === 180) return 'max';
+  const dart = visit.darts.at(-1)!;
+  if (dart.multiplier !== 3 || dart.segment < 17) return null;
+  // The meme has the stage to itself.
+  const memes = memeSettings(state);
+  const meme = memes.enabled ? detectMeme({ visits }, visit, memes) : null;
+  return meme && !memes.off.includes(meme) ? null : 'treble';
+}
+
+const scoreLine = (visit: MemeVisit, left: number, last: string) => visit.checkout ? visit.scoreBefore + ' checkout on ' + last
+  : (visit.bust ? 'Bust' : 'Scored ' + visit.scored) + ' · ' + left + ' left';
+
+/** Describe the newest dart: who threw it, the score it left, and whether it is worth a highlight. */
+export function replayMoment(state: TournamentState) {
+  if (state.ffa) {
+    const { config, darts } = state.ffa;
+    const view = ffaView(state.ffa);
+    if (!view.latest) return null;
+    const { dart, visit, leg } = view.latest;
+    const names = ffaLabels(config);
+    const player = names[visit.player]!;
+    // A checkout resets everybody's score, so read the others from just before this dart.
+    const before = ffaView({ config, darts: darts.slice(0, -1) }).remaining;
+    const rival = names.map((_, i) => i).filter(i => i !== visit.player).sort((a, b) => before[a]! - before[b]!)[0]!;
+    const info: ClipInfo = {
+      player,
+      score: scoreLine(visit, view.remaining[visit.player]!, dartLabel(dart)),
+      opponent: (names.length > 2 ? 'Closest: ' : '') + names[rival],
+      opponentScore: before[rival] + ' left',
+      leg: 'Leg ' + (visit.legIndex + 1),
+    };
+    const kind = highlight(state, leg, visit);
+    // No key: "Play again" repeats the same leg and visit numbers.
+    return { kind, info, title: title(player, kind, dartLabel(dart)), key: undefined };
+  }
+  const dart = matchDarts(state).at(-1);
+  const view = dart && computeMatchView(state);
+  const leg = view?.legs[dart!.legIndex];
+  const visit = leg?.visits.find(v => v.visitIndex === dart!.visitIndex);
+  if (!dart || !view || !leg || !visit) return null;
   const other = otherSide(visit.side);
   const player = state.players[dart.playerId]?.name ?? 'Player';
   const info: ClipInfo = {
     player,
-    score: dart.isCheckoutDart ? visit.scoreBefore + ' checkout on ' + dartLabel(dart)
-      : (visit.bust ? 'Bust' : 'Scored ' + visit.scored) + ' · ' + leg.remaining[visit.side] + ' left',
+    score: scoreLine(visit, leg.remaining[visit.side], dartLabel(dart)),
     opponent: playersOfTeam(state, view.teamIds[other]).map(p => p.name).join(' & '),
     opponentScore: leg.remaining[other] + ' left',
     leg: 'Leg ' + (dart.legIndex + 1) + ' · ' + view.legsWon[visit.side] + '–' + view.legsWon[other],
   };
-  return { kind, info, title: player + (kind === 'checkout' ? ' · Checkout' : ' · 180'), key: [dart.matchId, dart.legIndex, dart.visitIndex].join('/') };
+  const kind = highlight(state, leg.visits, visit);
+  return { kind, info, title: title(player, kind, dartLabel(dart)), key: [dart.matchId, dart.legIndex, dart.visitIndex].join('/') as string | undefined };
 }
+
+const title = (player: string, kind: MomentKind | null, dart: string) =>
+  player + ' · ' + (kind === 'checkout' ? 'Checkout' : kind === 'max' ? '180' : dart);

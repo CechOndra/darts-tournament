@@ -5,12 +5,17 @@ export const RATES = [1, 0.75, 0.5];
 export const LENGTHS = [5, 10, 15, 20];
 /** Time kept after the scoring dart, for the reaction. */
 export const REACTION_SECONDS = 3.5;
+/** A last-dart highlight starts this long before AutoDarts reported the dart, and slows down until then. */
+export const DART_SECONDS = 2;
+export const DART_RATE = 0.5;
 
 /** What the scorer asks a screen to play, in order. No clips means stop. */
 export interface Playback {
   clips: Clip[];
   rate: number;
   overlay: boolean;
+  /** Play in slow motion until this many seconds are left, then at `rate`. */
+  slowUntil?: number;
 }
 
 export interface ReplayPrefs {
@@ -18,7 +23,8 @@ export interface ReplayPrefs {
   overlay: boolean;
   /** Play highlights on Stage without being asked. Off until the host opts in. */
   instant: boolean;
-  moments: MomentKind[];
+  /** Moments switched off, so ones added in later versions start on. */
+  off: MomentKind[];
   seconds: number;
 }
 
@@ -32,7 +38,7 @@ export function readPlayback(data: any, tournament: string): Playback | null {
   if (data?.tournament !== tournament) return null;
   const clips = Array.isArray(data.clips) ? data.clips : [data];
   if (!clips.every((clip: any) => clip?.video instanceof Blob)) return null;
-  return { clips, rate: replayRate(data.rate), overlay: data.overlay !== false };
+  return { clips, rate: replayRate(data.rate), overlay: data.overlay !== false, ...(data.slowUntil > 0 ? { slowUntil: Number(data.slowUntil) } : {}) };
 }
 
 /** Saved preferences, with defaults for anything missing or invalid. */
@@ -42,7 +48,7 @@ export function readPrefs(saved: any): ReplayPrefs {
     rate: replayRate(saved?.rate),
     overlay: saved?.overlay !== false,
     instant: saved?.instant === true,
-    moments: Array.isArray(saved?.moments) ? all.filter(kind => saved.moments.includes(kind)) : all,
+    off: Array.isArray(saved?.off) ? all.filter(kind => saved.off.includes(kind)) : [],
     seconds: LENGTHS.find(seconds => seconds === saved?.seconds) ?? 10,
   };
 }

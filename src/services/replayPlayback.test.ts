@@ -23,6 +23,8 @@ describe('replay playback', () => {
   it('reads a reel, and an empty one as stop', () => {
     expect(readPlayback({ tournament: 't', clips: [clip, clip], rate: 0.5, overlay: false }, 't')).toEqual({ clips: [clip, clip], rate: 0.5, overlay: false });
     expect(readPlayback({ tournament: 't', clips: [] }, 't')?.clips).toEqual([]);
+    expect(readPlayback({ tournament: 't', clips: [clip], slowUntil: 3.5 }, 't')?.slowUntil).toBe(3.5);
+    expect(readPlayback({ tournament: 't', clips: [clip], slowUntil: 'x' }, 't')).not.toHaveProperty('slowUntil');
   });
 
   it('ignores other boards and malformed messages', () => {
@@ -33,10 +35,10 @@ describe('replay playback', () => {
   });
 
   it('keeps automatic replays off until the host opts in', () => {
-    const defaults = { rate: 1, overlay: true, instant: false, moments: ['max', 'checkout'], seconds: 10 };
-    for (const saved of [null, {}, 'x', { rate: 9, instant: 'yes', moments: 'max', seconds: 999 }]) expect(readPrefs(saved)).toEqual(defaults);
-    const chosen = { rate: 0.5, overlay: false, instant: true, moments: ['checkout'], seconds: 5 };
+    const defaults = { rate: 1, overlay: true, instant: false, off: [], seconds: 10 };
+    for (const saved of [null, {}, 'x', { rate: 9, instant: 'yes', off: 'max', seconds: 999 }]) expect(readPrefs(saved)).toEqual(defaults);
+    const chosen = { rate: 0.5, overlay: false, instant: true, off: ['treble'], seconds: 5 };
     expect(readPrefs(chosen)).toEqual(chosen);
-    expect(readPrefs({ moments: [] }).moments).toEqual([]);
+    expect(readPrefs({ instant: true, moments: ['max', 'checkout'] }).off).toEqual([]); // saved before trebles existed
   });
 });
