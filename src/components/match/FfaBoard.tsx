@@ -4,6 +4,8 @@ import { checkoutLines } from '../../engine/checkout.ts';
 import { DEFAULT_RULES } from '../../engine/defaults.ts';
 import type { FinishType } from '../../engine/types.ts';
 import { Avatar } from '../ui.tsx';
+import { FfaBullPanel } from './FfaBull.tsx';
+import type { BullDart } from '../../engine/bullOff.ts';
 import { FfaWheelPanel, useRecent } from './FfaWheel.tsx';
 import { Route, TITLE } from './CheckoutRoutes.tsx';
 import type { ReactNode } from 'react';
@@ -43,7 +45,7 @@ export function FfaBoard({ game, size = 'md', routes }: { game: FfaGame; size?: 
         const active = !done && view.current === i;
         const last = view.lastVisit[i];
         return (
-          <div key={i} aria-current={active} className={`surface space-y-1 p-3 text-center ${xl ? (many ? 'space-y-2 p-5' : 'space-y-3 p-8') : ''} ${active ? '!bg-sky-300 text-slate-900 ring-4 ring-sky-600' : ''} ${done && view.winner === i ? 'ring-4 ring-accent-success' : ''}`}>
+          <div key={i} aria-current={active} className={`surface space-y-1 p-3 text-center ${xl ? (many ? 'space-y-2 p-5' : 'space-y-3 p-8') : ''} ${active ? '!bg-sky-100 text-slate-900 ring-2 ring-sky-300' : ''} ${done && view.winner === i ? 'ring-4 ring-accent-success' : ''}`}>
             <div className="flex items-center justify-center gap-2">
               {game.config.photos && (game.config.ids?.[i] || game.config.avatars?.[i]) && <Avatar name={name} src={game.config.avatars?.[i] ?? null} size={xl ? (many ? 72 : 120) : 44} />}
               <LegDots game={game} won={view.legsWon[i]!} vertical active={active} />
@@ -58,7 +60,7 @@ export function FfaBoard({ game, size = 'md', routes }: { game: FfaGame; size?: 
               <>
               <div className="flex justify-center gap-1 pt-1">
                 {[0, 1, 2].map((d) => (
-                  <span key={d} className={`flex items-center justify-center rounded-md border font-mono font-bold ${xl ? (many ? 'h-12 w-20 text-xl' : 'h-14 w-24 text-2xl') : 'h-8 w-14 text-sm'} ${view.visit[d] ? 'border-slate-900/60 bg-white/60' : 'border-dashed border-slate-900/40'}`}>
+                  <span key={d} className={`flex items-center justify-center rounded-md border font-mono font-bold ${xl ? (many ? 'h-12 w-20 text-xl' : 'h-14 w-24 text-2xl') : 'h-8 w-14 text-sm'} ${view.visit[d] ? 'border-slate-900/60 bg-white' : 'border-dashed border-slate-900/40'}`}>
                     {view.visit[d] ? dartLabel(view.visit[d]!) : d + 1}
                   </span>
                 ))}
@@ -114,7 +116,7 @@ export function FfaResults({ game, size = 'md', children }: { game: FfaGame; siz
 export type FfaLook = 'normal' | 'compact' | 'focus';
 
 /** `waiting`: remote play, not this phone's turn (the keypad is locked and says who is up). `canUndo` overrides the default. */
-export function FfaPlay({ game, routes, look = 'normal', onSpin, onSkip, onDart, onUndo, resultActions, waiting, canUndo, undoLabel, notice }: { game: FfaGame; routes?: readonly FinishType[]; look?: FfaLook; onSpin?: () => void; onSkip?: () => void; onDart: (segment: number, multiplier: Multiplier) => void; onUndo: () => void; resultActions: ReactNode; waiting?: string; canUndo?: boolean; undoLabel?: string; notice?: ReactNode }) {
+export function FfaPlay({ game, routes, look = 'normal', onSpin, onSkip, onBull, onDart, onUndo, resultActions, waiting, canUndo, undoLabel, notice }: { game: FfaGame; routes?: readonly FinishType[]; look?: FfaLook; onSpin?: () => void; onSkip?: () => void; onBull?: (d: BullDart) => void; onDart: (segment: number, multiplier: Multiplier) => void; onUndo: () => void; resultActions: ReactNode; waiting?: string; canUndo?: boolean; undoLabel?: string; notice?: ReactNode }) {
   const compact = look !== 'normal';
   const phone = useIsPhone();
   const keypad = useKeypadPrefs(compact && !phone ? 'STACKED_ROWS' : 'MODIFIER', phone ? 'numbers' : undefined);
@@ -130,6 +132,7 @@ export function FfaPlay({ game, routes, look = 'normal', onSpin, onSkip, onDart,
   ) : (
     keys
   );
+  if (game.config.bullOff) return <FfaBullPanel game={game} onBull={onBull} onUndo={onUndo} onSkip={onSkip} waiting={waiting} />;
   // The wheel stays up while it turns and for a moment after, then the keypad takes over.
   if (view.pendingStart || turning) return <FfaWheelPanel game={game} size={compact ? 280 : 360} onSpin={onSpin} onSkip={onSkip} />;
   if (compact && view.winner === null) return look === 'focus' ? <FfaFocus game={game} routes={routes} onDart={onDart} pad={pad} /> : <FfaCompact game={game} routes={routes} onDart={onDart} pad={pad} />;
@@ -214,7 +217,7 @@ function FfaCompact({ game, routes, onDart, pad }: { game: FfaGame; routes?: rea
         {ffaLabels(game.config).map((name, i) => {
           const active = view.current === i;
           return (
-            <div key={i} aria-current={active} className={`flex min-w-0 flex-col items-center gap-0.5 border-r border-border-subtle p-1.5 text-center last:border-r-0 ${active ? 'bg-sky-300 text-slate-900' : 'bg-bg-elevated'}`}>
+            <div key={i} aria-current={active} className={`flex min-w-0 flex-col items-center gap-0.5 border-r border-border-subtle p-1.5 text-center last:border-r-0 ${active ? 'bg-sky-100 text-slate-900' : 'bg-bg-elevated'}`}>
               <div className="flex items-center gap-1.5">
                 {game.config.photos && (game.config.ids?.[i] || game.config.avatars?.[i]) && <Avatar name={name} src={game.config.avatars?.[i] ?? null} size={n > 5 ? 28 : 40} />}
                 <LegDots game={game} won={view.legsWon[i]!} vertical active={active} />
@@ -260,7 +263,7 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
         ))}
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 lg:flex-row">
-        <div className="flex min-h-0 flex-col items-center gap-3 rounded-md bg-sky-300 p-4 text-center text-slate-900 lg:w-5/12">
+        <div className="flex min-h-0 flex-col items-center gap-3 rounded-md bg-sky-100 p-4 text-center text-slate-900 lg:w-5/12">
           <div className="flex items-center gap-4">
             {photo(me, 84)}
             <LegDots game={game} won={view.legsWon[me]!} vertical active />
@@ -269,7 +272,7 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
           <p className="font-display text-[clamp(7rem,15vw,13rem)] leading-none font-bold tabular-nums">{view.remaining[me]}</p>
           <div className="flex gap-2">
             {[0, 1, 2].map((d) => (
-              <span key={d} className={`flex h-14 w-20 items-center justify-center rounded-md border font-mono text-2xl font-bold ${view.visit[d] ? 'border-slate-900/60 bg-white/60' : 'border-dashed border-slate-900/40'}`}>
+              <span key={d} className={`flex h-14 w-20 items-center justify-center rounded-md border font-mono text-2xl font-bold ${view.visit[d] ? 'border-slate-900/60 bg-white' : 'border-dashed border-slate-900/40'}`}>
                 {view.visit[d] ? dartLabel(view.visit[d]!) : d + 1}
               </span>
             ))}
@@ -278,7 +281,7 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
           {mine.length > 0 && (
             <ul className="min-h-0 w-full flex-1 space-y-1 overflow-y-auto text-xl">
               {mine.map((v) => (
-                <li key={v.visitIndex} className="flex justify-between gap-2 rounded-md bg-white/40 px-3 py-1.5">
+                <li key={v.visitIndex} className="flex justify-between gap-2 rounded-md bg-white/70 px-3 py-1.5">
                   <span className="truncate font-mono">{v.darts.map((d) => dartLabel(d)).join(' ')}</span>
                   <span className="font-bold">{v.bust ? 'BUST' : v.scored}</span>
                 </li>
@@ -299,6 +302,7 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
 /** Read-only screen (guest phones): the wheel while it runs, then the board. */
 export function FfaScreen({ game, routes }: { game: FfaGame; routes?: readonly FinishType[] }) {
   const turning = useRecent(game.config.spin?.at, wheelSeconds(game.config) * 1000 + 2500);
+  if (game.config.bullOff) return <FfaBullPanel game={game} />;
   if (ffaView(game).pendingStart || turning) return <FfaWheelPanel game={game} size={260} />;
   return (
     <>

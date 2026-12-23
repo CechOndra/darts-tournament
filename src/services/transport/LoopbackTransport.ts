@@ -95,6 +95,43 @@ export class LoopbackTransport<S, A> extends BaseTransport<S, A> {
     this.post({ kind: 'state', envelope });
   }
 
+  protected override async commitVersion(envelope: StateEnvelope<S>): Promise<PersistResult<S>> {
+    // Chromium tabs can see stale localStorage even inside a Web Lock.
+    // IndexedDB serializes read/write transactions across renderer processes.
+    // Keep the legacy snapshot for startup, backups and the control API.
+    return navigator.locks.request(this.storageKey, () => new Promise<PersistResult<S>>((resolve, reject) => {
+      const db = indexedDB.open('darts-go-board-commits', 1);
+      db.onupgradeneeded = () => db.result.createObjectStore('states');
+      db.onerror = () => reject(db.error);
+      db.onsuccess = () => {
+        const tx = db.result.transaction('states', 'readwrite');
+        const states = tx.objectStore('states');
+        const get = states.get(this.storageKey);
+        let result: PersistResult<S>;
+        get.onsuccess = () => {
+          const mirror = this.readStorage();
+          const saved = get.result as StateEnvelope<S> | undefined;
+          const latest = saved && mirror && saved.version >= mirror.version ? saved : mirror;
+          if (latest?.version !== envelope.version - 1) {
+            result = { ok: false, latest, reason: 'stale_version' };
+            return;
+          }
+          states.put(envelope, this.storageKey);
+          result = { ok: true };
+        };
+        tx.oncomplete = () => {
+          if (result.ok) {
+            try { localStorage.setItem(this.storageKey, JSON.stringify(envelope)); }
+            catch (err) { reject(err); return; }
+          }
+          resolve(result);
+        };
+        tx.onabort = () => reject(tx.error);
+        db.result.close();
+      };
+    }));
+  }
+
   protected async persistState(envelope: StateEnvelope<S>): Promise<PersistResult<S>> {
     try {
       globalThis.localStorage?.setItem(this.storageKey, JSON.stringify(envelope));

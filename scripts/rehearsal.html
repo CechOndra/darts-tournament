@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Darts Go &middot; Highlight rehearsal</title>
+<link rel="stylesheet" href="/src/index.css">
+<style>
+  main { max-width:790px; margin:5vh auto; padding:24px }
+  h1 { font-size:clamp(34px,6vw,56px); letter-spacing:-.04em; line-height:1.04; margin:.25em 0 }
+  h2 { font-size:21px; font-weight:900 }
+  p { color:var(--text-muted); margin:10px 0 }
+  small { font-weight:900; letter-spacing:.13em }
+  section { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; margin:20px 0 }
+  article { padding:18px }
+  .btn { display:inline-block; padding:11px 20px; margin:6px 10px 6px 0 }
+  .primary { background:var(--accent-primary); color:var(--on-primary) }
+  .btn:disabled { opacity:.5 }
+  ol { list-style:decimal; margin:10px 0 18px 22px }
+  li { padding:5px 0 5px 4px }
+  li::marker { font-weight:900 }
+  summary { cursor:pointer; font-weight:800; margin:12px 0 }
+  #pin { background:var(--bg-elevated); border:2px solid; border-radius:12px; padding:3px 12px; letter-spacing:.08em }
+</style>
+<main>
+  <small>DARTS GO / LOCAL REHEARSAL</small>
+  <h1 class="font-display">Try a highlight replay</h1>
+  <p>One board, two players, 301 double out. Your scores and silent clips stay in this browser.</p>
+  <button class="btn primary" id="create" disabled>Start one-board test</button>
+  <strong id="pin">PIN 2468</strong>
+  <p id="status" role="status"></p>
+  <div id="links"></div>
+  <h2>Record your first clip</h2>
+  <ol>
+    <li>Open <strong>Scorer</strong> and <strong>Stage</strong> in separate windows of this browser. Keep the scorer visible. Enter <strong>2468</strong> on the scorer.</li>
+    <li>For the board view, open <strong>AutoDarts &rarr; Test &rarr; Start detection</strong>. Wait for Ready on an empty board. Test shows hits without changing the score.</li>
+    <li>In <strong>Replays</strong>, choose a board angle. Select <strong>Find player cameras</strong>, allow access, then pick the <strong>Eternico</strong>. Either camera can also be used alone.</li>
+    <li>Choose <strong>Start buffer</strong>, check the preview and close the dialog. Throw a few darts. After 20 seconds, press <strong>Replay now</strong> and watch Stage.</li>
+    <li>Go back to <strong>Replays</strong> to watch or download the clip. When finished, stop the buffer and AutoDarts detection.</li>
+  </ol>
+  <details>
+    <summary>Test automatic highlights without throwing a 180</summary>
+    <p>In a fresh match, start the buffer and keep scoring on Manual. Tap T20 three times. Wait four seconds, enter three misses for the opponent, then T20, T11, D14. Wait four more seconds. Replays should contain both a 180 and a checkout.</p>
+  </details>
+  <details>
+    <summary>Two-board rehearsal for later</summary>
+    <p>Two simultaneous semifinals in one bracket. Confirm both results to unlock the final on Board 1.</p>
+    <button class="btn btn-secondary" id="dual" disabled>Start two-board test</button>
+    <div id="dualLinks"></div>
+  </details>
+</main>
+<script type="module">
+import { LoopbackControlApi } from '/src/services/control/LoopbackControlApi.ts';
+import { buildTournament } from '/src/engine/tournament.ts';
+import { DEFAULT_STRUCTURE, DEFAULT_RULES } from '/src/engine/defaults.ts';
+import { tournamentReducer } from '/src/engine/reducer.ts';
+import { upNextMatch } from '/src/engine/selectors.ts';
+import { swapBoards } from '/src/engine/boards.ts';
+
+import { applyTheme } from '/src/hooks/useTheme.ts';
+import { DEFAULT_THEME } from '/src/engine/themes.ts';
+import { oneOffSetup } from '/src/engine/oneOff.ts';
+
+applyTheme(DEFAULT_THEME);
+const dual = document.querySelector('#dual');
+const dualLinks = document.querySelector('#dualLinks');
+const status = document.querySelector('#status');
+const create = document.querySelector('#create');
+const links = document.querySelector('#links');
+const api = new LoopbackControlApi();
+const storageKey = 'darts.rehearsal';
+function show(id, two) {
+  if (!/^trial-[0-9]+$/.test(id)) return;
+  const target = two ? dualLinks : links;
+  target.innerHTML = '<section>' + (two ? [1,2] : [1]).map(n =>
+    '<article class="surface"><h2>' + (two ? 'Board ' + n : 'Your test match') + '</h2>' + ['scorer','stage'].map(route =>
+      '<a class="btn ' + (route === 'stage' ? 'btn-secondary' : 'primary') + '" target="_blank" rel="noopener" href="/#/' + route + '?t=' + id + '&board=' + n + '">' + (route === 'stage' ? 'Stage' : 'Scorer') + '</a>').join('') +
+    '</article>').join('') + '</section>' + (two ? '<a class="underline" target="_blank" rel="noopener" href="/#/?t=' + id + '">Guest view and standings</a>' : '');
+}
+if (import.meta.env.VITE_TRANSPORT_MODE !== 'loopback' || location.hostname !== '127.0.0.1' || location.port !== '5186') {
+  status.textContent = 'Run npm run rehearsal and use the local link printed in the terminal.';
+} else {
+  create.disabled = dual.disabled = false;
+  show(localStorage.getItem(storageKey + '.single') ?? '', false);
+  show(localStorage.getItem(storageKey) ?? '', true);
+}
+create.onclick = () => start(false);
+dual.onclick = () => start(true);
+async function start(two) {
+  create.disabled = dual.disabled = true;
+  try {
+    let password = localStorage.getItem(storageKey + '.host');
+    const claimed = (await api.hostStatus()).claimed;
+    if (claimed && !password) throw Error('This browser already has a local host. Use a fresh browser profile for rehearsal.');
+    password ??= crypto.randomUUID();
+    const token = claimed ? await api.hostLogin('rehearsal',password) : await api.claimHost('rehearsal',password);
+    localStorage.setItem(storageKey + '.host',password);
+    const id = 'trial-' + Date.now();
+    const name = 'Rehearsal ' + new Date().toLocaleTimeString();
+    const rules = { ...DEFAULT_RULES, startingScore:301, checkoutMode:'DOUBLE_OUT' };
+    const library = ['Player 1','Player 2'].map((name,i) => ({ id:'player-'+i, kind:'PLAYER', name }));
+    let state = buildTournament(two ? { id, name, createdAt:Date.now(), cards:{mode:'OFF'}, roster:[],
+      structure:{ ...DEFAULT_STRUCTURE, teamCount:4, playersPerTeam:1, mode:'PLAYOFFS_ONLY',
+        playoff:{...DEFAULT_STRUCTURE.playoff,formats:{...DEFAULT_STRUCTURE.playoff.formats,SF:'BO1',FINAL:'BO1'}} },
+      rules } : oneOffSetup({ id, createdAt:Date.now(), library, rules, format:'BO1', ranked:false,
+        sides:library.map(player => ({teamId:'',playerIds:[player.id]})) }));
+    state = tournamentReducer(state,{type:'SET_THEME',theme:DEFAULT_THEME});
+    if (two) state = tournamentReducer(state,{type:'SET_TWO_BOARDS',enabled:true});
+    for (const board of (two ? [1,2] : [1])) {
+      const matchId = upNextMatch(board === 1 ? state : swapBoards(state)).id;
+      for (const action of [{type:'START_MATCH',matchId,at:Date.now()}, {type:'SET_LEG_START',legIndex:0,firstTeam:'home',resolvedBy:'MANUAL'}, {type:'BEGIN_PLAY'}]) {
+        state = tournamentReducer(state,{...action,board});
+      }
+    }
+    await api.createTournament(token,{id,name,scorerPin:'2468',state,clientId:'rehearsal'});
+    await api.logout(token);
+    localStorage.setItem(two ? storageKey : storageKey + '.single',id);
+    status.textContent = two ? 'Both semifinals are ready.' : 'Match ready. Open both windows below.';
+    show(id,two);
+    (two ? dualLinks : links).scrollIntoView({block:'nearest'});
+  } catch (e) { status.textContent = e.message; }
+  finally { create.disabled = dual.disabled = false; }
+};
+</script>
+</html>

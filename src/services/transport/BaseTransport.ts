@@ -43,6 +43,7 @@ export abstract class BaseTransport<S, A> implements TournamentTransport<S, A> {
 
   private persistTimer: ReturnType<typeof setTimeout> | null = null;
   private pendingPersist: StateEnvelope<S> | null = null;
+  private writes: Promise<void> = Promise.resolve();
   private persistChain: Promise<void> = Promise.resolve();
   private readonly persistDebounceMs: number;
 
@@ -88,6 +89,11 @@ export abstract class BaseTransport<S, A> implements TournamentTransport<S, A> {
 
   // ---------------------------------------------------------------- state
   async dispatch(action: A, options?: DispatchOptions): Promise<StateEnvelope<S>> {
+    if (this.envelope && this.config.serializeWrites?.(this.envelope.state, action)) {
+      const queued = this.writes.then(() => this.commitAction(action));
+      this.writes = queued.then(() => undefined, () => undefined);
+      return queued;
+    }
     const prev = this.envelope;
     const base = prev?.state ?? this.config.createInitialState();
     const nextState = this.config.reducer(base, action);
@@ -112,6 +118,47 @@ export abstract class BaseTransport<S, A> implements TournamentTransport<S, A> {
       : null;
     await this.publishState(envelope, delta);
     return envelope;
+  }
+
+  // Two scorers can start from the same version. Only publish the winner of
+  // the storage race. Re-run the other action against the committed snapshot.
+  private async commitAction(action: A): Promise<StateEnvelope<S>> {
+    await this.flush();
+    const initial = this.envelope!;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const prev = this.envelope!;
+      if (this.config.canRebase && !this.config.canRebase(initial.state, prev.state, action)) {
+        throw Error('This board changed. Check its score before continuing.');
+      }
+      const state = this.config.reducer(prev.state, action);
+      if (state === prev.state) return prev;
+      const next = {
+        tournamentId: this.tournamentId, version: prev.version + 1,
+        updatedAt: Math.max(Date.now(), prev.updatedAt + 1), originClientId: this.clientId, state,
+      };
+      const result = await this.commitVersion(next);
+      if (!result.ok) {
+        this.acceptAuthoritativeEnvelope(result.latest);
+        if (result.reason === 'stale_version' && this.envelope!.version > prev.version) continue;
+        throw Error('Board save failed: ' + result.reason);
+      }
+      this.acceptAuthoritativeEnvelope(next);
+      const { state: _state, ...head } = next;
+      await this.announceCommit(next, {
+        ...head, action, base: { version: prev.version, updatedAt: prev.updatedAt, originClientId: prev.originClientId },
+      });
+      return next;
+    }
+    throw Error('Concurrent updates. Check the board and retry.');
+  }
+
+  protected commitVersion(next: StateEnvelope<S>): Promise<PersistResult<S>> {
+    return this.persistState(next);
+  }
+
+  protected async announceCommit(next: StateEnvelope<S>, delta: StateDelta<A>) {
+    // The durable write succeeded even if the notification fails.
+    await this.publishState(next, delta).catch(err => console.warn('Board notification failed', err));
   }
 
   /**

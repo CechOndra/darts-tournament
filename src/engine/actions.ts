@@ -23,7 +23,10 @@ export type RulesPatch = Partial<Omit<GameRules, 'specialRules'>> & {
 };
 
 /** Every state mutation flows through a typed action dispatched via the transport. */
-export type EngineAction =
+export type EngineAction = Action & { board?: 1 | 2; expectedMatch?: string | null };
+type Action =
+  | { type: 'SET_TWO_BOARDS'; enabled: boolean }
+  | { type: 'SET_BOARD_CUTOFF'; from: NonNullable<TournamentState['boardOneOnlyFrom']> }
   | { type: 'INITIALIZE'; setup: TournamentSetup }
   | { type: 'RENAME_TOURNAMENT'; name: string }
   | { type: 'RENAME_TEAM'; teamId: string; name: string }
@@ -55,6 +58,8 @@ export type EngineAction =
   | { type: 'RESET_STATE' }
   | { type: 'FFA_THROW'; segment: number; multiplier: Multiplier }
   | { type: 'FFA_UNDO' }
+  /** Bull-off: where the next player's dart landed (board units, see bullOff.ts). */
+  | { type: 'FFA_BULL'; x: number; y: number }
   | { type: 'FFA_RESTART' }
   | { type: 'SET_READY'; side: string; ready: boolean }
   | { type: 'FFA_SPIN'; pick: number; at: number }

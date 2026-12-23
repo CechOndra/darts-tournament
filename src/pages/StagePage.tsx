@@ -4,6 +4,7 @@ import { ActiveEffects } from '../components/cards/ActiveEffects.tsx';
 import { CheckoutRoutes } from '../components/match/CheckoutRoutes.tsx';
 import { DutyBanner } from '../components/match/DutyBanner.tsx';
 import { FfaBoard, FfaResults } from '../components/match/FfaBoard.tsx';
+import { FfaBullPanel } from '../components/match/FfaBull.tsx';
 import { FfaWheelPanel, useRecent } from '../components/match/FfaWheel.tsx';
 import { ffaView, wheelSeconds } from '../engine/ffa.ts';
 import { MatchSummary } from '../components/match/MatchSummary.tsx';
@@ -30,6 +31,7 @@ import { setMuted, unlockAudio } from '../services/audio/sound.ts';
 import { HelpBanner, useHelpAlert } from '../components/HelpBanner.tsx';
 import { CardEventsOverlay } from './stage/CardEventsOverlay.tsx';
 import { MemeOverlay } from './stage/MemeOverlay.tsx';
+import { StageReplay } from './stage/StageReplay.tsx';
 import { DartSounds } from './stage/DartSounds.tsx';
 import { ScoreCaller } from './stage/ScoreCaller.tsx';
 import { CrowdSoundPlayer, JoinQr, StageOverlayView } from './stage/StageExtras.tsx';
@@ -75,6 +77,7 @@ export function StagePage() {
         <TournamentScope tournamentId={id}>
           <PlayerNamesScreen screen="stage">
             <StageLive />
+            <StageReplay tournament={id} />
           </PlayerNamesScreen>
         </TournamentScope>
       )}
@@ -128,7 +131,7 @@ function StageLive() {
       <header className="flex items-center justify-between">
         <div className="flex min-w-0 items-center gap-4">
           <Target size={40} className="shrink-0 text-accent-primary" aria-hidden />
-          <h1 className="truncate font-display text-3xl font-bold tracking-wider uppercase">{state.meta?.name}</h1>
+          <h1 className="truncate font-display text-3xl font-bold tracking-wider uppercase">{state.meta?.name}{state.twoBoards && ' · Board ' + state.viewingBoard}</h1>
           {view && phase !== 'UP_NEXT' && (
             <span className="font-display text-2xl tracking-widest text-text-muted uppercase">
               · {matchLabel(state, view.match)} · {view.match.format}
@@ -181,7 +184,9 @@ function FfaStage({ state, status }: { state: TournamentState; status: string })
         <Clock />
       </header>
       <main className="relative flex min-h-0 flex-1 flex-col justify-center gap-8">
-        {wheel ? (
+        {game.config.bullOff ? (
+          <FfaBullPanel game={game} size="60vh" />
+        ) : wheel ? (
           <FfaWheelPanel game={game} size={560} />
         ) : (
           <>
@@ -211,7 +216,7 @@ function UpNextStage({ state }: { state: TournamentState }) {
   }, [hasResults]);
 
   if (!match && isOneOff(state)) return <div className="m-auto"><MatchOver state={state} size="xl" /></div>;
-  if (!match) return <p className="m-auto font-display text-6xl uppercase">All matches complete</p>;
+  if (!match) return <p className="m-auto font-display text-6xl uppercase">{state.twoBoards && (state.secondLive || state.queue.length) ? 'Waiting for an available match' : 'All matches complete'}</p>;
   if (showTables) {
     return (
       <div className="flex h-full flex-col gap-6">

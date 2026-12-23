@@ -1,5 +1,6 @@
 import { Bot, Play, RotateCcw, Save, Target, Trophy, User } from 'lucide-react';
 import { useEffect, useMemo, type Dispatch, type SetStateAction } from 'react';
+import { flushSync } from 'react-dom';
 import { DartKeypad } from '../../components/match/DartKeypad.tsx';
 import { Dartboard, useBoardPref } from '../../components/Dartboard.tsx';
 import { Button, Notice } from '../../components/ui.tsx';
@@ -7,6 +8,7 @@ import { avg3, BOT_LEVELS, botGameView, botLabel, botThrow, playerThrow, playerU
 import { bestCheckout } from '../../engine/checkout.ts';
 import { exact } from '../../engine/drills.ts';
 import { dartLabel } from '../../engine/scoring.ts';
+import { PracticeBoard } from '../scorer/PracticeBoard.tsx';
 import type { useKeypadPrefs } from '../../hooks/useKeypadPrefs.ts';
 
 const pct = (n: number, of: number) => (of ? `${Math.round((100 * n) / of)}% (${n}/${of})` : '-');
@@ -103,7 +105,11 @@ export function BotMatch({
             Coin toss: {game.config.botStarts ? botName : playerName} throws first
           </p>
         )}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <PracticeBoard
+            turn={(clear) => (view.done || view.turn !== 0 ? null : clear && view.current.length ? 'incomplete' : `${view.leg}/${view.owners.length - view.current.length}`)}
+            score={(dart) => flushSync(() => setGame((g) => g && playerThrow(g, dart)))}
+          />
           <Button size="sm" icon={Target} aria-pressed={board} onClick={() => setBoard(!board)}>{board ? 'Hide board' : 'Board'}</Button>
           <Button size="sm" icon={RotateCcw} onClick={onRestart}>Restart</Button>
           <Button size="sm" onClick={onBack}>Back</Button>

@@ -1,0 +1,455 @@
+import { useEffect, useRef, useState } from 'react';
+import { Button, Modal } from '../../components/ui.tsx';
+import { useTournamentState, useTransportContext } from '../../hooks/TransportProvider.tsx';
+import { Composition, PlayerFocus } from './ReplaySettings.tsx';
+import { layouts, type Layout, type Corner } from '../../services/replayLayout.ts';
+import { clipFile, clipStore, exportReel, recordReplay, replayChannel, type Clip } from '../../services/replay.ts';
+import { dartStands, lastDartId, MOMENTS, replayMoment, type MomentKind } from '../../services/replayMoment.ts';
+import type { BullDart } from '../../engine/bullOff.ts';
+import { validMarks, type Point } from '../../services/replayZoom.ts';
+import { ZoomSetup } from './ZoomSetup.tsx';
+import { reelClips } from '../../services/replayReel.ts';
+import { ReplayScreen } from '../stage/ReplayScreen.tsx';
+import { closeUpOf, withCloseUps, DART_SECONDS, LENGTHS, RATES, REACTION_SECONDS, readPrefs, type Playback, type ReplayPrefs } from '../../services/replayPlayback.ts';
+
+const angles = ['0', '1', '2'];
+/** `marks`: the board's four points per angle, for zooming in on a dart. */
+type AnglePreferences = { preferred: string; rotated: string[]; marks: Record<string, Point[]> };
+export interface DartSpot { at: BullDart; time: number }
+const NO_MARKS = {};
+
+function readAngles(key: string, manual: boolean): AnglePreferences {
+  const initial = manual ? { preferred: '', rotated: [], marks: {} } : { preferred: '2', rotated: ['2'], marks: {} };
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? 'null');
+    if ((saved?.preferred === '' || angles.includes(saved?.preferred)) && Array.isArray(saved.rotated)) {
+      return { preferred: saved.preferred, rotated: angles.filter(id => saved.rotated.includes(id)),
+        marks: Object.fromEntries(angles.filter(id => validMarks(saved.marks?.[id])).map(id => [id, saved.marks[id]])) };
+    }
+  } catch { /* Local storage may be disabled. */ }
+  return initial;
+}
+
+/** Cameras and layout, set up once per board on the laptop that records. */
+interface Setup { player: string; board: string; layout: Layout; corner: Corner; autoStart: boolean }
+function savedSetup(key: string): Setup | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(key) ?? 'null');
+    if (typeof s?.player !== 'string' || !['', ...angles].includes(s.board) || !(s.layout in layouts) || !/^[TB][LR]$/.test(s.corner)) return null;
+    return { player: s.player, board: s.board, layout: s.layout, corner: s.corner, autoStart: s.autoStart === true };
+  } catch { return null; }
+}
+/** How soon to try the cameras again when they are not ready or drop out. */
+const RETRY_MS = 15_000;
+
+const PREFS_KEY = 'darts-go:replay-playback';
+function savedPrefs(): ReplayPrefs {
+  try { return readPrefs(JSON.parse(localStorage.getItem(PREFS_KEY) ?? 'null')); }
+  catch { return readPrefs(null); }
+}
+
+type Recorder = Awaited<ReturnType<typeof recordReplay>>;
+
+function showOnStage(tournament: string, list: Clip[], { rate, overlay, zoom }: ReplayPrefs, slowUntil?: number) {
+  const clips = withCloseUps(list, zoom);
+  const channel = replayChannel(tournament);
+  channel.postMessage({ tournament, clips, rate, overlay, slowUntil });
+  channel.close();
+}
+
+function ClipRow({ clip, prefs, inReel, include, remove }: { clip: Clip; prefs: ReplayPrefs; inReel: boolean; include: (on: boolean) => void; remove: () => void }) {
+  const { rate } = prefs;
+  const preview = useRef<HTMLVideoElement>(null);
+  const [url, setUrl] = useState('');
+  const [making, setMaking] = useState(false);
+  async function download() {
+    setMaking(true);
+    // Whatever goes wrong with the close-up, the clip itself can always be kept.
+    const file = await clipFile(clip, prefs.zoom).catch(() => clip.video);
+    setMaking(false);
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(file);
+    link.download = 'darts-' + clip.at + '.webm';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  }
+  useEffect(() => {
+    const src = URL.createObjectURL(clip.video);
+    setUrl(src);
+    return () => URL.revokeObjectURL(src);
+  }, [clip.video]);
+  useEffect(() => {
+    // Loading a video resets its speed to the default, so set both.
+    if (preview.current) preview.current.defaultPlaybackRate = preview.current.playbackRate = rate;
+  }, [url, rate]);
+  return <article className="space-y-2 rounded-lg bg-bg-elevated p-3">
+    <strong>{clip.title}</strong>
+    <p className="text-xs text-text-muted">{new Date(clip.at).toLocaleString()} · {clip.match}</p>
+    {clip.info && <p className="text-xs">{clip.info.player}: {clip.info.score} · {clip.info.opponent}: {clip.info.opponentScore} · {clip.info.leg}</p>}
+    {url && <video ref={preview} src={url} className="w-full" controls muted playsInline preload="none" />}
+    <div className="flex flex-wrap items-center gap-3">
+      <Button size="sm" onClick={() => showOnStage(clip.tournament, [clip], prefs)}>Play on Stage</Button>
+      <Button size="sm" busy={making} onClick={() => void download()}>Download</Button>
+      <Button size="sm" variant="ghost" onClick={remove}>Delete</Button>
+      <label className="flex items-center gap-2"><input type="checkbox" checked={inReel} onChange={e => include(e.target.checked)} />In reel</label>
+    </div>
+  </article>;
+}
+
+/** `automatic`: AutoDarts is scoring, so a dart's time is known. `setup`: only choosing cameras (admin), nothing is recorded as a highlight. `spots`: where AutoDarts saw each dart. */
+export function ReplayControls({ open, close, automatic = false, setup = false, spots }: { open: boolean; close: () => void; automatic?: boolean; setup?: boolean; spots?: Map<string, DartSpot> }) {
+  const state = useTournamentState()!;
+  const { transport } = useTransportContext();
+  const tournament = transport.tournamentId + (state.viewingBoard === 2 ? ':2' : '');
+  const angleKey = 'darts-go:replay-angles:' + (state.viewingBoard === 2 ? 2 : 1);
+  const [anglesPref, setAnglesPref] = useState(() => readAngles(angleKey, state.viewingBoard === 2));
+  const setupKey = 'darts-go:replay-setup:' + (state.viewingBoard === 2 ? 2 : 1);
+  const [saved] = useState(() => savedSetup(setupKey));
+  const [board, setBoard] = useState(saved?.board ?? anglesPref.preferred);
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [player, setPlayer] = useState(saved?.player ?? '');
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [layout, setLayout] = useState<Layout>(saved?.layout ?? 'playerMain');
+  const [corner, setCorner] = useState<Corner>(saved?.corner ?? 'BR');
+  const [autoStart, setAutoStart] = useState(saved?.autoStart ?? false);
+  // Stopped by hand: stay stopped until started by hand or reloaded.
+  const [stopped, setStopped] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [track, setTrack] = useState<MediaStreamTrack>();
+  const [finding, setFinding] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [clips, setClips] = useState<Clip[]>([]);
+  const [auto, setAuto] = useState(true);
+  const [marking, setMarking] = useState<HTMLCanvasElement | null>(null);
+  const [reelPreview, setReelPreview] = useState<Playback | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [prefs, setPrefs] = useState(savedPrefs);
+  // Read when a delayed highlight fires, so a change during the reaction time counts.
+  const options = useRef({ auto, prefs, automatic });
+  options.current = { auto, prefs, automatic };
+  const [rec, setRec] = useState<Recorder | null>(null);
+  const active = useRef(true);
+  const preview = useRef<HTMLDivElement>(null);
+  const current = useRef<Recorder | null>(null);
+  const last = lastDartId(state);
+  const game = state.ffa ? 'Free-for-all' : state.live?.matchId ?? 'Practice';
+  const previous = useRef(last);
+  const timers = useRef(new Map<string, number>());
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      pending.forEach(id => window.clearTimeout(id));
+      pending.clear();
+    };
+  }, [rec]);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; current.current?.stop(); };
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    if (rec && preview.current) preview.current.replaceChildren(rec.canvas);
+    void clipStore('list', tournament).then(setClips).catch(() => setMessage('Local storage unavailable.'));
+  }, [open, rec, tournament]);
+
+  useEffect(() => {
+    const media = navigator.mediaDevices;
+    if (!media) return;
+    const refresh = () => {
+      setNames({});
+      void media.enumerateDevices().then(list => {
+        if (active.current) setDevices(old => old.length ? list.filter(d => d.kind === 'videoinput') : old);
+      }).catch(() => undefined);
+    };
+    media.addEventListener('devicechange', refresh);
+    return () => media.removeEventListener('devicechange', refresh);
+  }, []);
+
+  function updateAngles(next: AnglePreferences) {
+    setAnglesPref(next);
+    try { localStorage.setItem(angleKey, JSON.stringify(next)); }
+    catch { setMessage('Camera preferences only apply to this session. Browser storage unavailable.'); }
+  }
+
+  // Close-ups cost a little video encoding, so only record them when they can be used.
+  useEffect(() => {
+    rec?.setAngles(anglesPref.rotated, automatic && prefs.zoom ? anglesPref.marks : NO_MARKS);
+  }, [rec, anglesPref, automatic, prefs.zoom]);
+  useEffect(() => setMarking(null), [rec, board, open]);
+
+  function updatePrefs(change: Partial<ReplayPrefs>) {
+    const next = { ...prefs, ...change };
+    setPrefs(next);
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); }
+    catch { setMessage('Replay settings only apply to this session. Browser storage unavailable.'); }
+  }
+
+  function compose(next: Layout, position: Corner) {
+    setLayout(next);
+    setCorner(position);
+    current.current?.compose(next, position);
+  }
+
+  async function selectSources(nextPlayer: string, nextBoard: string) {
+    if (!rec) {
+      setPlayer(nextPlayer);
+      setBoard(nextBoard);
+      return;
+    }
+    setBusy(true);
+    setMessage('');
+    try {
+      await rec.switchSources(nextPlayer, nextBoard);
+    } catch (e) {
+      setMessage('Camera unchanged. ' + (e as Error).message);
+    } finally { setBusy(false); }
+  }
+
+  // Remember the cameras to start by themselves only once they have worked.
+  useEffect(() => {
+    if (!rec && autoStart) return;
+    try { localStorage.setItem(setupKey, JSON.stringify({ player, board, layout, corner, autoStart } satisfies Setup)); }
+    catch { setMessage('Camera setup only applies to this session. Browser storage unavailable.'); }
+  }, [rec, player, board, layout, corner, autoStart]);
+
+  // Get recording by itself, and again after a camera drops out or AutoDarts starts late.
+  useEffect(() => {
+    if (!autoStart || stopped || rec || busy || (!board && !player)) return;
+    const timer = window.setTimeout(() => void start().finally(() => setRetry(n => n + 1)), retry ? RETRY_MS : 0);
+    return () => window.clearTimeout(timer);
+  }, [autoStart, stopped, rec, busy, retry, player, board]);
+
+  async function cameras() {
+    setFinding(true);
+    try {
+      if (!navigator.mediaDevices) throw Error('Open the scorer on localhost or HTTPS.');
+      let inputs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      if (!inputs.some(d => d.label)) {
+        const permission = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        permission.getTracks().forEach(t => t.stop());
+        inputs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      }
+      setDevices(inputs);
+      if (!current.current && !inputs.some(d => d.deviceId === player)) {
+        setPlayer(inputs.find(d => /eternico/i.test(d.label))?.deviceId ?? '');
+      }
+      setMessage('');
+    } catch (e) { setMessage('Camera access failed. ' + (e as Error).message); }
+    finally { setFinding(false); }
+  }
+  async function start() {
+    setBusy(true);
+    setMessage('');
+    setStopped(false);
+    try {
+      const recorder = await recordReplay(player, board, error => {
+        setMessage(error);
+        current.current = null;
+        setRec(null);
+        setTrack(undefined);
+      }, (sources, warning) => {
+        if (!active.current) return;
+        setPlayer(sources.player);
+        setBoard(sources.board);
+        setTrack(sources.track);
+        setMessage(warning ?? '');
+      });
+      if (!active.current) { recorder.stop(); return; }
+      recorder.compose(layout, corner);
+      current.current = recorder;
+      setRec(recorder);
+    } catch (e) { setMessage('Recording unavailable. ' + ((e as Error).message || 'The player camera was not found. Check it is connected, or choose another.')); }
+    finally { setBusy(false); }
+  }
+  async function save(title: string, match: string, { play = false, keep = true, dart = false, ...extra }: { play?: boolean; keep?: boolean; dart?: boolean } & Pick<Clip, 'info' | 'moment' | 'closeUp'>) {
+    if (!current.current) return;
+    try {
+      const { prefs } = options.current;
+      if (dart) {
+        // The dart close up and then the reaction, or without a close-up the dart and reaction in one.
+        const close = !!extra.closeUp;
+        const clip: Clip = { id: crypto.randomUUID(), video: current.current.save(close ? REACTION_SECONDS : DART_SECONDS + REACTION_SECONDS), title, match, tournament, at: Date.now(), ...extra };
+        showOnStage(tournament, [...closeUpOf(clip), { ...clip, closeUp: undefined }], prefs, close ? undefined : REACTION_SECONDS);
+        return;
+      }
+      const clip: Clip = { id: crypto.randomUUID(), video: current.current.save(), title, match, tournament, at: Date.now(), ...extra };
+      // Stage gets the short version. The saved clip keeps the whole buffer.
+      if (play) showOnStage(tournament, [{ ...clip, video: current.current.save(prefs.seconds) }], prefs);
+      if (!keep) return;
+      setClips(await clipStore('save', tournament, clip));
+      setMessage('Saved · ' + title);
+    } catch (e) { setMessage('Save failed. ' + (e as Error).message); }
+  }
+
+  useEffect(() => {
+    const old = previous.current;
+    previous.current = last;
+    if (setup || !rec || !last || old === last || (old && !dartStands(state, old))) return;
+    const moment = replayMoment(state);
+    if (!moment?.kind) return;
+    const { kind, title, info, key } = moment;
+    // Keep a few seconds of reaction, and cancel a corrected winning dart.
+    window.clearTimeout(timers.current.get(last));
+    const seen = performance.now();
+    const timer = window.setTimeout(() => {
+      timers.current.delete(last);
+      const { auto, prefs, automatic } = options.current;
+      const dart = kind === 'treble';
+      // Typed scores arrive whenever the scorer taps, so only AutoDarts can point at a single dart.
+      const play = prefs.instant && !prefs.off.includes(kind) && (!dart || automatic);
+      if ((play || (auto && !dart)) && current.current === rec && dartStands(transport.getSnapshot()?.state, last)) {
+        // A free-for-all dart typed after an undo can have the id of the one before it.
+        const spot = spots?.get(last);
+        const closeUp = spot && Math.abs(seen - spot.time) < 3000 ? rec.closeUp(spot.at, spot.time) : undefined;
+        void save(title, game, { play, keep: auto, dart, info, moment: key, closeUp });
+      }
+    }, REACTION_SECONDS * 1000);
+    timers.current.set(last, timer);
+  }, [last, rec, transport]);
+
+  const manual = (title: string, play = false) =>
+    void save(title, game, { play, info: replayMoment(state)?.info });
+  const reel = reelClips(clips);
+  async function exportFile() {
+    const pick = (window as { showSaveFilePicker?: (options: object) => Promise<FileSystemFileHandle> }).showSaveFilePicker;
+    if (!pick) { setMessage('Use Chrome or Edge to export the reel.'); return; }
+    setExporting(true);
+    try {
+      const file = await pick({ suggestedName: 'darts-highlights.webm', types: [{ accept: { 'video/webm': ['.webm'] } }] });
+      await exportReel(reel, await file.createWritable(), prefs.zoom);
+      setMessage('Reel exported · ' + reel.length + ' clips');
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') setMessage('Export failed. ' + (e as Error).message);
+    } finally { setExporting(false); }
+  }
+
+  const saveButton = <Button size="sm" variant="gold" onClick={() => manual('Highlight')}>Save last 20s</Button>;
+  return <>
+    {rec && <><span className="text-accent-danger">● REC</span>{saveButton}
+      <Button size="sm" onClick={() => manual('Instant replay', true)}>Replay now</Button></>}
+    {message && !open && <span role="status">{message}</span>}
+    {open && <Modal title="Local replays" wide onClose={close}>
+      <div className="space-y-4">
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <label className="block font-bold">AutoDarts angle
+              <select className="mt-1 block w-full rounded-md bg-bg-elevated p-2" value={board} disabled={busy || finding}
+                onChange={e => void selectSources(player, e.target.value)}>
+                <option disabled={!!rec && !player} value="">Off</option>
+                {angles.map(id => <option key={id} value={id}>
+                  {names[id]?.trim() ? names[id].trim() + ' · Camera ' + (Number(id) + 1) : 'Camera ' + (Number(id) + 1)}
+                  {id === anglesPref.preferred ? ' · Default' : ''}
+                </option>)}
+              </select>
+            </label>
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              {board && <label className="flex items-center gap-2 font-semibold">
+                <input type="checkbox" checked={anglesPref.rotated.includes(board)} disabled={busy}
+                  onChange={e => updateAngles({ ...anglesPref, rotated: e.target.checked
+                    ? [...anglesPref.rotated, board] : anglesPref.rotated.filter(id => id !== board) })} />
+                Rotate board 180°
+              </label>}
+              {board && rec && <Button size="sm" disabled={busy} onClick={() => setMarking(rec.still())}>
+                {anglesPref.marks[board] ? 'Check dart zoom' : 'Set up dart zoom'}
+              </Button>}
+              {board !== anglesPref.preferred &&
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => updateAngles({ ...anglesPref, preferred: board })}>
+                  {board ? 'Make default' : 'Default to Off'}
+                </Button>}
+            </div>
+            {board && <p className="text-xs text-text-muted">Default and rotation follow camera numbers on this browser. Check the preview after reconnecting.</p>}
+            {board && <details>
+              <summary className="cursor-pointer text-xs font-bold">Name this angle</summary>
+              <input aria-label="Angle name" maxLength={24} className="mt-2 w-full rounded-md border border-border-strong bg-bg-surface p-2"
+                placeholder="e.g. A20" value={names[board] ?? ''} onChange={e => setNames({ ...names, [board]: e.target.value })} />
+              <p className="text-xs text-text-muted">Check the picture first. Names reset on reload or device changes.</p>
+            </details>}
+            {!!devices.length && <label className="block font-bold">Player camera
+              <select className="mt-1 block w-full rounded-md bg-bg-elevated p-2" value={player} disabled={busy || finding}
+                onChange={e => void selectSources(e.target.value, board)}>
+                <option disabled={!!rec && !board} value="">Off</option>
+                {devices.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || 'Camera ' + (i + 1)}</option>)}
+              </select>
+            </label>}
+            <Button size="sm" disabled={busy} busy={finding} onClick={() => void cameras()}>
+              {devices.length ? 'Refresh cameras' : 'Find player cameras'}
+            </Button>
+            {rec && track && <PlayerFocus key={track.id} track={track} />}
+          </div>
+          {rec ? <div className="space-y-2">
+            <div ref={preview} className="overflow-hidden rounded-lg bg-black [&_canvas]:w-full" />
+            <div className="flex flex-wrap gap-2">{saveButton}
+              <Button size="sm" onClick={() => { setStopped(true); rec.stop(); current.current = null; setTrack(undefined); setRec(null); }}>Stop buffer</Button>
+            </div>
+          </div> : <div className="space-y-3 rounded-lg bg-bg-elevated p-3">
+            <p>Start AutoDarts detection for a board angle. For the player, choose a separate webcam such as the Eternico.</p>
+            <Button variant="primary" busy={busy} disabled={finding || (!board && !player)} onClick={() => void start()}>Start buffer</Button>
+          </div>}
+        </div>
+        {marking && <ZoomSetup still={marking} rotated={anglesPref.rotated.includes(board)} marks={anglesPref.marks[board]} close={() => setMarking(null)} save={points => {
+          const { [board]: _, ...others } = anglesPref.marks;
+          updateAngles({ ...anglesPref, marks: points ? { ...others, [board]: points } : others });
+          setMarking(null);
+        }} />}
+        {busy && <p role="status">Connecting to camera…</p>}
+        {message && <p role="status" className="font-semibold">{message}</p>}
+        {board && player && <Composition layout={layout} corner={corner} change={compose} />}
+        <p className="text-xs text-text-muted">Changes apply to new frames. Single-view layouts keep both feeds open for quick cuts. Choose Off to release a feed. Clips stay in this browser.</p>
+        <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={autoStart} onChange={e => setAutoStart(e.target.checked)} />Start these cameras by themselves whenever the scorer opens on this laptop</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} />Save 180s and checkouts with 3.5 seconds of reaction</label>
+        <fieldset className="space-y-2 rounded-lg border border-border-subtle p-3">
+          <legend className="px-1 font-display uppercase">Instant replays on Stage</legend>
+          <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={prefs.instant}
+            onChange={e => updatePrefs({ instant: e.target.checked })} />Play automatically after</label>
+          <div className="flex flex-wrap gap-4 pl-6">
+            {(Object.keys(MOMENTS) as MomentKind[]).map(kind => <label key={kind} className="flex items-center gap-2">
+              <input type="checkbox" disabled={!prefs.instant} checked={!prefs.off.includes(kind)} onChange={e => updatePrefs({
+                off: e.target.checked ? prefs.off.filter(k => k !== kind) : [...prefs.off, kind] })} />{MOMENTS[kind]}
+            </label>)}
+          </div>
+          <div className="flex flex-wrap gap-4">
+            <label className="flex items-center gap-2 font-semibold">Length
+              <select className="rounded-md bg-bg-elevated p-2" value={prefs.seconds} onChange={e => updatePrefs({ seconds: Number(e.target.value) })}>
+                {LENGTHS.map(n => <option key={n} value={n}>{n} seconds</option>)}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 font-semibold">Playback speed
+              <select className="rounded-md bg-bg-elevated p-2" value={prefs.rate} onChange={e => updatePrefs({ rate: Number(e.target.value) })}>
+                {RATES.map(r => <option key={r} value={r}>{r}×</option>)}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={prefs.overlay}
+              onChange={e => updatePrefs({ overlay: e.target.checked })} />Show player and score</label>
+            <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={prefs.zoom}
+              onChange={e => updatePrefs({ zoom: e.target.checked })} />Zoom in on the last dart</label>
+          </div>
+          <p className="text-xs text-text-muted">
+            Automatic replays start {REACTION_SECONDS} seconds after the dart is scored and show about {prefs.seconds - REACTION_SECONDS} seconds before it plus the reaction.
+            They cover Stage for about {Math.round(prefs.seconds / prefs.rate)} seconds. Click Stage or press Escape there to end one.
+            A last-dart treble is a quick one: the dart in slow motion, then the reaction. It needs AutoDarts on Auto and steps aside for a meme.
+            The zoom needs AutoDarts on Auto and Set up dart zoom once for the board angle.
+            Length also applies to Replay now. Speed also applies to saved clips. Downloads stay full length at normal speed.
+          </p>
+        </fieldset>
+        <section className="space-y-2 rounded-lg border border-border-subtle p-3">
+          <h3 className="font-display uppercase">Highlight reel · {reel.length}</h3>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={!reel.length} onClick={() => setReelPreview({ clips: withCloseUps(reel, prefs.zoom), rate: prefs.rate, overlay: prefs.overlay })}>Preview reel</Button>
+            <Button size="sm" disabled={!reel.length} onClick={() => showOnStage(tournament, reel, prefs)}>Play reel on Stage</Button>
+            <Button size="sm" variant="ghost" onClick={() => showOnStage(tournament, [], prefs)}>Stop Stage playback</Button>
+            <Button size="sm" disabled={!reel.length || !!rec} busy={exporting} onClick={() => void exportFile()}>Export as one file</Button>
+          </div>
+          <p className="text-xs text-text-muted">180s and checkouts from this tournament, oldest first. Tick In reel on a clip to add or remove it.
+            {rec ? ' Stop the buffer to export.' : ' The file has the close-ups, but not the player and score bar.'}</p>
+        </section>
+        <h3 className="font-display uppercase">Tournament clips · {clips.length}</h3>
+        <div className="grid gap-3 sm:grid-cols-2">{clips.map(clip => <ClipRow key={clip.id} clip={clip} prefs={prefs} inReel={reel.includes(clip)} include={on =>
+          void clipStore('save', tournament, { ...clip, reel: on }).then(setClips).catch(() => setMessage('Save failed.'))} remove={() => {
+          if (window.confirm('Delete this local clip?')) void clipStore('remove', tournament, clip).then(setClips).catch(() => setMessage('Delete failed.'));
+        }} />)}</div>
+      </div>
+    </Modal>}
+    {reelPreview && <ReplayScreen playback={reelPreview} change={setReelPreview} />}
+  </>;
+}

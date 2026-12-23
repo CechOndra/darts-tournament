@@ -1,0 +1,113 @@
+# Local scoring and replays
+
+Use Chrome or Edge on the laptop connected to the cameras. Open the scorer and Stage in separate windows of the same browser profile at the same origin. Keep the scorer visible on the laptop and put Stage on the projector. A background or sleeping scorer can slow capture. Use localhost or HTTPS and allow local network and camera access when prompted.
+
+## Before the match
+
+1. Open AutoDarts Desktop with your usual configured board. Leave the board empty and its light on. The integration uses the local manager at http://127.0.0.1:3180 and never asks for AutoDarts credentials. Desktop may still require its normal setup or sign-in.
+2. Run `npm run dev -- --host 127.0.0.1` and open `http://127.0.0.1:5173/#/scorer` using the port printed by Vite. Unlock with the Darts Go scorer PIN. A local app can still use the configured Supabase project. For a rehearsal use a separate test tournament.
+3. Choose **AutoDarts → Test** and **Start detection** if stopped. Wait for **Ready**. Throw a visit and compare the reported segments to the actual darts. Pull all darts and wait for Ready again. Test mode never dispatches throws.
+4. Choose **Auto** on one scorer only. Scoring begins during active match play. Leave the other laptop in **Manual**. Remote games keep their own controls. Without the Admin setting below, a scorer starts on Manual.
+5. The local feed uses the Board Manager state socket and periodic HTTP reconciliation. It counts new positions in the physical visit. Always clear the board before changing modes or after a reconnect. Never run two scoring tabs for one board.
+
+### This laptop on localhost, everyone else on the live site
+
+Scorer, cameras, replays and Stage run on this laptop. Scores go through Supabase, so phones, tablets and a second scorer can use the live site. Use **Stage** and **Scorer** buttons in this laptop's Admin to open them here. QR codes and copied links point to the live site, because other devices cannot open this laptop's localhost. All devices must run the same version: publish this one before the event. Scoring needs internet access.
+
+### Set it once in Admin
+
+Open the event on the laptop with AutoDarts and go to **Admin > Live > Screens & Guest Link** (for a free-for-all, **Screens** on its admin page).
+
+1. Under **Automatic scoring (AutoDarts)** choose **Every game starts on automatic**, or the board with two boards enabled. Every game then starts on Auto, and the scorer switches detection on if it is off. Changing this in Admin applies to all open scorers.
+2. Choose **Set up replay cameras on this laptop**, pick the cameras, **Start buffer**, and tick **Start these cameras by themselves**. Scorer windows in this browser start recording when they open and try again every 15 seconds after a camera drops out. **Stop buffer** keeps it off until the page is reloaded.
+
+**Manual this game** on the scorer turns Auto off for the current game only, also after a refresh. The next match, or **Play again** in a free-for-all, starts on Auto again. New events and practice on this laptop begin with the last choice made in Admin. One tab scores the board at a time. A second one shows **Another tab is scoring** and takes over when the first closes.
+
+Auto works in matches, free-for-all, the scorer's keypad practice, and the drills and bot matches under **Admin > Practice**. Use the **AutoDarts** button there. Highlights and replays work in matches and free-for-all, not in practice. Remote games stay manual.
+
+### Bull-off
+
+On Auto, AutoDarts also places the bull-off darts. The closest dart starts, measured from the position AutoDarts reports, and both in the inner bull throw again. For a match, set the first-throw rule to **Closest to bull**. For a free-for-all, set **Throwing order** to **Bull-off**: everyone throws one dart, and the distances decide the whole order.
+
+Throw in the order the scorer shows. AutoDarts follows three darts at a time, so with more players take the darts out when it says **Clear board**, then carry on. The drawing keeps the earlier darts. You can also take each dart out straight away. A bouncer or a dart without a position is not counted: clear the board and throw again, or tap where it landed. **Undo** removes the last dart until the order is decided. After that, change the order by hand before the first scoring dart.
+
+## Corrections
+
+Choose **Manual**, use **Undo** back to the error, then enter the correct darts on the normal keypad. If the detector misses a dart completely, enter the missing dart or miss manually. Finish the visit before switching back. A fourth dart from a power card may need manual entry. Undo remains available after checkout until the match is finalized. Correction updates Darts Go only.
+
+If the board stays in takeout, clear it completely, stop and restart detection, then wait for Ready. Check the last visit before resuming after any interruption. Switching to Manual leaves Desktop detection running. **Stop detection** stops it for other AutoDarts users too.
+
+## Highlights
+
+In **Replays**, choose a board angle with detection running, a separate player webcam, or both. The board picture comes from Desktop's local MJPEG preview. Never pick one of the three scoring cameras as a player camera. On a manual board, leave the board angle off and use only a webcam.
+
+**Start buffer** records silent 720p WebM locally. **Save last 20s** saves up to about 20 seconds, starting at a keyframe. **Replay now** saves the same clip and plays its last seconds on the local Stage. Automatic saves for checkouts and 180s wait 3.5 seconds for reactions. Keep the scorer open and recording through that delay. Use **Play on Stage** for saved clips. Click the replay or press Escape to return early.
+
+Saved clips are grouped by tournament in IndexedDB. Download important clips before clearing site data, changing origins or running low on disk. Delete unwanted clips locally. No video is sent to Supabase or guest phones. Inform people before recording them.
+
+### Instant replays, speed and overlay
+
+**Replays > Instant replays on Stage** controls what Stage shows. The choices are remembered in this browser.
+
+- **Play automatically after** is off until you turn it on. With the buffer running, a **180** or a **checkout** then plays on Stage 3.5 seconds after the dart is scored. Untick any of them to skip it. Undo during those 3.5 seconds cancels the replay.
+- **Last-dart trebles** are a quick extra: when AutoDarts scores a T17, T18, T19 or T20 as the last dart of a visit and no meme shows, Stage plays that dart in slow motion and then the reaction, about 8 seconds in all. It starts 2 seconds before AutoDarts reported the dart. Typed scores never trigger it, because the app cannot know when that dart landed. These are not saved.
+- **Length** is 5, 10, 15 or 20 seconds, 10 by default, and includes the 3.5 seconds of reaction. Clips start on a keyframe, so they can run up to a second longer. It also applies to **Replay now**. The saved clip always keeps the whole buffer.
+- **Playback speed** (1×, 0.75×, 0.5×) applies to Stage and to previews. Downloads stay at normal speed, with the close-up in slow motion.
+- **Zoom in on the last dart** shows the dart landing close up in slow motion. It follows a 180 or checkout replay, and opens a last-dart treble. It needs AutoDarts on Auto and the setup below. Saved clips and the reel include it, on Stage and as files. **Download** and **Export as one file** draw it into the video, which takes a few seconds. **Replay now** does not have it.
+- **Show player and score** adds a bar below the picture with the score at the moment of the highlight. Older clips show their title instead.
+
+A replay covers the live score on Stage until it ends. Scoring continues underneath. Click Stage or press Escape there to end it early.
+
+### Set up the dart zoom
+
+Do this once for each board angle you record. With the buffer running, open **Replays** and choose **Set up dart zoom**. On the picture, click the outer edge of the double ring in the middle of **20**, then **6**, **3** and **11**. Blue lines appear: they should follow the rings and the bull. Choose **Save**, or **Start over** if they are off. Repeat it after moving a camera. **Check dart zoom** shows the saved lines on the current picture.
+
+The board is recorded a second time for this, cropped and at the camera's own resolution. Untick **Zoom in on the last dart** to save that work on a slow laptop.
+
+### Highlight reel
+
+**Highlight reel** collects this tournament's 180s and checkouts, oldest first. Tick or untick **In reel** on any clip, including manual saves. A visit that was undone and entered again appears once. **Preview reel** plays on the scorer, **Play reel on Stage** on Stage, and **Stop Stage playback** ends whatever Stage is playing.
+
+**Export as one file** joins the clips into one WebM video, to keep or share. Stop the buffer first. The file runs at normal speed without the score bar, with each close-up in slow motion after its clip. Board 2 has its own reel on its own laptop.
+
+### Change views during a match
+
+Open **Replays** while recording. Change **AutoDarts angle** or **Player camera**. Use **Refresh cameras** after connecting a new webcam. The previous feed stays on while the next opens. If it cannot open, the previous selection remains. Keep at least one camera on. Camera selection does not change scoring or the AutoDarts setup.
+
+Board 1 starts with Camera 3 rotated 180° for the current camera above 20. Board 2 starts with the board view off. **Make default** saves a preferred angle for future scorer sessions. Choose Off and **Default to Off** for a player-only setup. **Rotate board 180°** changes only that angle in the preview and future footage, including insets. These preferences stay in this browser per board number and camera slot, so check the preview after reconnecting. AutoDarts scoring and calibration are unchanged.
+
+Use **Name this angle** after checking the preview. For example, type **A20** for a camera mounted above 20. Names are reminders for the current scorer session, not permanent hardware identities. They reset when the page reloads, the scorer is locked, or the browser reports a camera device change. Verify the angles after moving a camera or reconfiguring AutoDarts.
+
+With both feeds open, use **Player + inset**, **Board + inset**, **Side by side**, **Player only** or **Board only**. The first two support all four inset corners. Side by side centers and crops the player while keeping the whole board picture. Single-view layouts leave the other camera active for quick switches. Select **Off** to release that feed. A saved replay contains the layout changes as they happened. Earlier footage cannot be reframed.
+
+If the webcam and browser expose focus controls, **Player focus** lets you switch between automatic and manual focus. Use a volunteer at the throwing line to set manual focus with the distance slider if available. Watch for blur when the player walks toward the board. Focus affects the player picture only.
+
+## One-board highlight rehearsal
+
+Run `npm run rehearsal` and open [the rehearsal page](http://127.0.0.1:5186/scripts/rehearsal.html). Choose **Start one-board test**. Open **Scorer** and **Stage** in separate windows of the same browser profile. Enter **2468** on the scorer. The match starts at 301 with double out. No Supabase tournament is involved.
+
+1. Choose **AutoDarts > Test > Start detection** with the board empty. Wait for Ready. Test shows hits without changing the score. Skip this step for a player-only clip.
+2. In **Replays**, choose a board angle and use **Find player cameras** to choose the Eternico. Start the buffer, check the preview and close the dialog.
+3. Keep the scorer visible, throw a few darts, then use **Replay now** after 20 seconds. Stage returns to scoring when the clip ends. Escape ends playback early.
+4. For automatic highlights, start a fresh test if necessary. Keep scoring on Manual, start recording and tap T20 three times. Wait four seconds, enter three misses for the opponent, then T20, T11, D14. Check **Replays** after four more seconds. Expect a 180 clip and a checkout clip.
+5. Download clips to keep a copy. Stop the buffer and detection when done. Refreshing the rehearsal page restores the latest links.
+
+## Two boards
+
+For later, expand **Two-board rehearsal for later** and choose **Start two-board test**. The scorer PIN is **2468** for both boards. Two simultaneous 301 semifinals feed one final. Confirm both results to unlock it.
+
+### Choose when to switch to Board 1
+
+In **Admin > Live > Screens & Guest Link**, enable two boards when both are idle. Set **Reserve matches for Board 1** any time, including during play. Choose **All playoffs**, **Semifinals onward** (includes third place), **Final only**, or **No round restrictions**. For quarterfinals on two boards and semifinals on the automatic board, choose **Semifinals onward** before the first semifinal starts. Current matches stay where they started. This setting controls assignment only. Turn Auto on at the Board 1 scorer separately.
+
+### Run two laptops
+
+In a regular tournament with both boards idle, choose **Admin > Live > Screens & Guest Link > Enable two boards**. Use the board-specific scorer and Stage links. For a second laptop running its own local build, replace only the origin with that laptop's localhost origin and retain the whole hash including the tournament ID and board number. Both must use the same build and Supabase project or the same LAN relay. Rehearsal mode cannot sync across laptops.
+
+Use one unlocked scorer per board. Board 1 can use automatic scoring. Board 2 can stay in Manual with just a player camera. Admin can pause or restart either match under Live Operations. Guests switch boards on the live page. Both matches share standings and the playoff bracket. A team stays reserved until its previous result is confirmed. Board 1 has priority when only one match is available and both boards are idle.
+
+Two-board mode waits for storage confirmation before publishing a score and retries version conflicts from the other board. On Supabase this writes one tournament snapshot per action, so connection speed and snapshot size matter. No video passes through Supabase. Use a test tournament and check database usage and latency before a live event. All devices need this version. Existing one-board tournaments remain in single-board mode unless enabled by the host.
+
+## Measuring accuracy
+
+Test with recording enabled and normal venue lighting. Independently note the actual segments in order and compare them with Test mode, including misses, bounces, doubles, bulls, tight groups and takeouts. Count absent, duplicate and wrong detections separately. A short successful visit cannot establish 99% accuracy. Compare detection with and without recording under similar conditions before relying on automation.

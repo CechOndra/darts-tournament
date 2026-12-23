@@ -1,7 +1,8 @@
 import type { EngineAction, RulesPatch } from './actions.ts';
+import { allowedOnSecond, eligible, swapBoards } from './boards.ts';
 import { cardsReducer, isCardAction } from './cards.ts';
 import { isMatchAction, matchReducer } from './matchReducer.ts';
-import { ffaReorder, ffaRestart, ffaSkipWheel, ffaSpin, ffaThrow, ffaUndo } from './ffa.ts';
+import { ffaReorder, ffaBull, ffaRestart, ffaSkipWheel, ffaSpin, ffaThrow, ffaUndo } from './ffa.ts';
 import { isValidDart } from './scoring.ts';
 import { hasStarted } from './selectors.ts';
 import { createEmptyState, migrateState, type TournamentState } from './state.ts';
@@ -35,6 +36,29 @@ const isMovable = (m: Match | undefined) => !!m && m.status === 'SCHEDULED';
 /** Pure reducer: (state, action) -> new state. Never mutates its inputs; invalid actions are no-ops. */
 export function tournamentReducer(input: TournamentState, action: EngineAction): TournamentState {
   const state = migrateState(input);
+  if (action.type === 'SET_TWO_BOARDS') {
+    if (state.live || state.secondLive || state.meta?.kind || state.ffa || !state.meta) return state;
+    return { ...state, twoBoards: action.enabled, secondLive: null };
+  }
+  if (action.type === 'SET_BOARD_CUTOFF') {
+    return state.twoBoards ? { ...state, boardOneOnlyFrom: action.from } : state;
+  }
+  if (action.board === 2) {
+    if (action.type === 'START_MATCH') {
+      const match = state.matches.find(m => m.id === action.matchId);
+      if (!match || !allowedOnSecond(state, match)) return state;
+    }
+    if (!state.twoBoards) return state;
+    const scoped = swapBoards(state);
+    const result = tournamentReducer(scoped, { ...action, board: 1 });
+    return result === scoped ? state : swapBoards(result);
+  }
+  if (action.expectedMatch !== undefined && action.expectedMatch !== (state.live?.matchId ?? null)) return state;
+  if (state.twoBoards && action.type === 'START_MATCH') {
+    const match = state.matches.find(m => m.id === action.matchId);
+    if (!match || !eligible(state, match)) return state;
+  }
+  if (state.twoBoards && action.type === 'REOPEN_MATCH' && state.secondLive) return state;
   if (action.type === 'START_MATCH') {
     const next = matchReducer(state, action);
     return next.live && !state.live ? { ...next, ready: undefined } : next;
@@ -51,6 +75,8 @@ export function tournamentReducer(input: TournamentState, action: EngineAction):
     }
     case 'FFA_UNDO':
       return state.ffa ? { ...state, ffa: ffaUndo(state.ffa) } : state;
+    case 'FFA_BULL':
+      return state.ffa ? { ...state, ffa: ffaBull(state.ffa, action) } : state;
     case 'FFA_SET_PHOTOS':
       return state.ffa ? { ...state, ffa: { ...state.ffa, config: { ...state.ffa.config, photos: action.value } } } : state;
     case 'FFA_RESTART':

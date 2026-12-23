@@ -1,0 +1,64 @@
+import type { Clip } from './replay.ts';
+import { MOMENTS, type MomentKind } from './replayMoment.ts';
+
+export const RATES = [1, 0.75, 0.5];
+export const LENGTHS = [5, 10, 15, 20];
+/** Time kept after the scoring dart, for the reaction. */
+export const REACTION_SECONDS = 3.5;
+/** A last-dart highlight starts this long before AutoDarts reported the dart, and slows down until then. */
+export const DART_SECONDS = 2;
+export const DART_RATE = 0.5;
+
+/** What the scorer asks a screen to play, in order. No clips means stop. */
+export interface Playback {
+  clips: Clip[];
+  rate: number;
+  overlay: boolean;
+  /** Play in slow motion until this many seconds are left, then at `rate`. */
+  slowUntil?: number;
+}
+
+export interface ReplayPrefs {
+  rate: number;
+  overlay: boolean;
+  /** Show the last dart landing close up, where there is a recording of it. */
+  zoom: boolean;
+  /** Play highlights on Stage without being asked. Off until the host opts in. */
+  instant: boolean;
+  /** Moments switched off, so ones added in later versions start on. */
+  off: MomentKind[];
+  seconds: number;
+}
+
+export const replayRate = (value: unknown) => RATES.find(rate => rate === value) ?? 1;
+
+/** Give up on a stalled clip. The buffer never holds more than about 21 seconds of video. */
+export const replayTimeout = (rate: number) => 30_000 / rate;
+
+/** The close-up of a clip as a clip of its own. */
+export const closeUpOf = (clip: Clip): Clip[] =>
+  clip.closeUp ? [{ ...clip, video: clip.closeUp.video, zoom: { x: clip.closeUp.x, y: clip.closeUp.y }, closeUp: undefined }] : [];
+
+/** Each clip, followed by its close-up. */
+export const withCloseUps = (clips: Clip[], zoom: boolean): Clip[] => clips.flatMap(clip => zoom ? [clip, ...closeUpOf(clip)] : [clip]);
+
+/** Read a channel message, ignoring anything meant for another tournament or board. Older ones are a bare clip. */
+export function readPlayback(data: any, tournament: string): Playback | null {
+  if (data?.tournament !== tournament) return null;
+  const clips = Array.isArray(data.clips) ? data.clips : [data];
+  if (!clips.every((clip: any) => clip?.video instanceof Blob)) return null;
+  return { clips, rate: replayRate(data.rate), overlay: data.overlay !== false, ...(data.slowUntil > 0 ? { slowUntil: Number(data.slowUntil) } : {}) };
+}
+
+/** Saved preferences, with defaults for anything missing or invalid. */
+export function readPrefs(saved: any): ReplayPrefs {
+  const all = Object.keys(MOMENTS) as MomentKind[];
+  return {
+    rate: replayRate(saved?.rate),
+    overlay: saved?.overlay !== false,
+    zoom: saved?.zoom !== false,
+    instant: saved?.instant === true,
+    off: Array.isArray(saved?.off) ? all.filter(kind => saved.off.includes(kind)) : [],
+    seconds: LENGTHS.find(seconds => seconds === saved?.seconds) ?? 10,
+  };
+}

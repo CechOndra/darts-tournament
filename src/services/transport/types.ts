@@ -121,4 +121,7 @@ export interface TransportConfig<S, A> {
   createInitialState: () => S;
   /** Debounce window for 'debounced' persistence (ms). */
   persistDebounceMs?: number;
+  /** Concurrent writers must commit before publishing. */
+  serializeWrites?: (state: S, action: A) => boolean;
+  canRebase?: (from: S, to: S, action: A) => boolean;
 }

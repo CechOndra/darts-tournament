@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TournamentState } from './state.ts';
-import { ffaThrow, ffaUndo, ffaView, newFfa, type FfaConfig, type FfaGame } from './ffa.ts';
+import { ffaBull, ffaReorder, ffaRestart, ffaThrow, ffaUndo, ffaView, newFfa, type FfaConfig, type FfaGame } from './ffa.ts';
 import type { DartInput } from './scoring.ts';
 import { detectMeme } from './memes.ts';
 
@@ -84,6 +84,34 @@ describe('free-for-all in the shared state', () => {
     s = tournamentReducer(s, { type: 'SET_READY', side: 'B', ready: false });
     expect(s.ready).toEqual(['A']);
     expect(tournamentReducer(s, { type: 'FFA_RESTART' }).ready).toBeUndefined();
+  });
+});
+
+describe('free-for-all bust and average', () => {
+  const S = (segment: number) => ({ segment, multiplier: 1 as const });
+  const two = { ...config, names: ['A', 'B'], startingScore: 100 };
+
+  it('a bust puts the score back to the start of the visit', () => {
+    const g = play(newFfa(two), T20, S(20), S(20));
+    const v = ffaView(g);
+    expect(v.remaining).toEqual([100, 100]);
+    expect(v.lastVisit[0]).toEqual({ scored: 0, bust: true });
+    expect(v.current).toBe(1);
+    // The next visit starts from the restored score.
+    const next = ffaView(play(g, S(1), S(1), S(1), S(20)));
+    expect(next.remaining).toEqual([80, 97]);
+    expect(next.stats[0]!.average).toBe(15); // 20 points, 4 darts
+  });
+
+  it('games stored before the fix keep their result', () => {
+    const g = { config: two, darts: [T20, S(20), S(20), S1, S1, S1, S(20), D20] };
+    expect(ffaView({ ...g, config: { ...two, startingScore: 100 } }).remaining[0]).toBe(20);
+  });
+
+  it('the average counts the darts of an open visit with their points', () => {
+    const g = play(newFfa({ ...two, startingScore: 501 }), T20, T20, S(20), S(1), S(1), S(1));
+    expect(ffaView(g).stats[0]!.average).toBe(140);
+    expect(ffaView(play(g, S(20))).stats[0]!.average).toBe(120); // 160 points, 4 darts
   });
 });
 
@@ -218,5 +246,22 @@ describe('caller names the next player', () => {
     expect(ffaCallerLines(off, g, visit)).toEqual(['62']);
     const finish = play(newFfa({ ...config, startingScore: 100 }), T20, S1, S1);
     expect(ffaCallerLines(base, finish, ffaView(finish).lastCompleted!.visit)[1]).toBe('B, you require 100');
+  });
+});
+
+describe('free-for-all bull-off', () => {
+  it('holds the scoring, seats everyone by distance, can be undone or skipped, and comes back on Play again', () => {
+    const start = newFfa({ ...config, bullStart: true, ids: ['a', 'b', 'c'] });
+    expect(ffaView(start).pendingStart).toBe(true);
+    expect(ffaThrow(start, T20)).toBe(start);
+    const two = ffaBull(ffaBull(start, { x: 0.3, y: 0 }), { x: 0.2, y: 0 });
+    expect(ffaUndo(two).config.bullOff).toHaveLength(1);
+    expect(ffaBull(two, { x: NaN, y: 0 })).toBe(two);
+    const done = ffaBull(two, { x: 0, y: 0.1 });
+    expect(done.config).toMatchObject({ names: ['C', 'B', 'A'], ids: ['c', 'b', 'a'] });
+    expect(ffaView(done).pendingStart).toBe(false);
+    expect(ffaBull(done, { x: 0, y: 0 })).toBe(done);
+    expect(ffaView(ffaReorder(two, [0, 1, 2]))).toMatchObject({ pendingStart: false, current: 0 });
+    expect(ffaRestart(ffaThrow(done, T20)).config).toMatchObject({ names: ['C', 'B', 'A'], bullOff: [] });
   });
 });

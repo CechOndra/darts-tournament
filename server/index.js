@@ -354,7 +354,7 @@ io.on('connection', (socket) => {
     broadcastPresence(id);
   });
 
-  socket.on(EVENTS.STATE_PUSH, ({ envelope, token } = {}, ack) => {
+  socket.on(EVENTS.STATE_PUSH, ({ envelope, token, baseVersion } = {}, ack) => {
     const reply = typeof ack === 'function' ? ack : () => undefined;
     const session = sessions.get(socket.id);
     if (!session || !envelope || safeId(envelope.tournamentId) !== session.tournamentId) {
@@ -364,7 +364,8 @@ io.on('connection', (socket) => {
     if (!sessionFor(token, session.tournamentId)) {
       return reply({ ok: false, reason: 'unauthorized', current: record.envelope });
     }
-    if (!isNewer(envelope, record.envelope)) {
+    if ((baseVersion !== undefined && (record.envelope?.version !== baseVersion || envelope.version !== baseVersion + 1)) ||
+        (record.envelope?.state?.twoBoards && baseVersion === undefined) || !isNewer(envelope, record.envelope)) {
       return reply({ ok: false, reason: 'stale_version', current: record.envelope });
     }
     record.envelope = envelope;

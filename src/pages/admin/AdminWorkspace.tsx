@@ -11,7 +11,9 @@ import { useControl } from '../../hooks/ControlProvider.tsx';
 import { useDispatch, useTournamentState, useTransportContext } from '../../hooks/TransportProvider.tsx';
 import { useAsyncAction, usePresenceRole } from '../../hooks/useTransport.ts';
 import { describeControlError } from '../../services/control/index.ts';
-import { countActiveScorers } from '../../services/presence.ts';
+import { AutoScoring } from './AutoScoring.tsx';
+import { BoardSetup } from './BoardSetup.tsx';
+import { countActiveScorers, scorerConflict } from '../../services/presence.ts';
 import { PlayerNamesScreen } from '../../hooks/PlayerNames.tsx';
 import { TestModeSection } from './sections/TestModeSection.tsx';
 import { LiveOpsSection, PinRotation } from './sections/LiveOpsSection.tsx';
@@ -77,6 +79,7 @@ export function AdminWorkspace({
   const isLive = activeTournamentId === tournamentId;
   useHelpAlert(state);
   const scorers = countActiveScorers(peers);
+  const conflict = scorerConflict(peers, state?.twoBoards);
 
   const toggle = (id: SectionId) => setOpen((o) => ({ ...o, [id]: !o[id] }));
   const jump = (id: SectionId) => {
@@ -116,7 +119,7 @@ export function AdminWorkspace({
         subtitle={isOneOff(state) ? 'One-off match' : next ? `Up next: ${describeSlot(state, next.home)} vs ${describeSlot(state, next.away)}` : 'All matches played'}
         actions={
           <>
-            {scorers > 1 && (
+            {conflict && (
               <button type="button" onClick={() => setSheet('pin')} className="animate-pulse">
                 <Badge tone="danger">
                   <ShieldAlert size={12} className="mr-1" aria-hidden /> {scorers} SCORERS
@@ -168,7 +171,7 @@ export function AdminWorkspace({
               <Icon size={16} aria-hidden />
               <span className="sm:hidden">{short}</span>
               <span className="hidden sm:inline">{label}</span>
-              {id === 'live' && scorers > 1 && <span className="h-2 w-2 rounded-full bg-accent-danger" aria-label="alert" />}
+              {id === 'live' && conflict && <span className="h-2 w-2 rounded-full bg-accent-danger" aria-label="alert" />}
             </button>
           ))}
         </nav>
@@ -180,6 +183,8 @@ export function AdminWorkspace({
                 <LiveSwitches state={state} />
               </Section>
               <Section id="section-screens" title="Screens & Guest Link" icon={MonitorSmartphone} open={open.screens} onToggle={() => toggle('screens')}>
+                <BoardSetup state={state} />
+                <AutoScoring state={state} />
                 <ScreensSection state={state} isLive={isLive} />
               </Section>
               {state.live && (
@@ -188,7 +193,7 @@ export function AdminWorkspace({
                 </Section>
               )}
               <Section id="section-live" title="Live Operations" icon={KeyRound} open={open.live} onToggle={() => toggle('live')}
-                badge={scorers > 1 && !state.meta?.remote ? <Badge tone="danger">{scorers} scorers</Badge> : undefined}>
+                badge={conflict && !state.meta?.remote ? <Badge tone="danger">{scorers} scorers</Badge> : undefined}>
                 <LiveOpsSection state={state} />
               </Section>
               {!oneOff && (
@@ -260,7 +265,7 @@ export function AdminWorkspace({
           <QuickAction icon={Eye} label="Visibility" onClick={() => jump('visibility')} />
           <QuickAction icon={CalendarClock} label="Next Match" onClick={() => jump('schedule')} />
           <QuickAction icon={Layers} label="Cards" onClick={() => jump('cards')} />
-          <QuickAction icon={KeyRound} label="PIN" alert={scorers > 1} onClick={() => setSheet('pin')} />
+          <QuickAction icon={KeyRound} label="PIN" alert={conflict} onClick={() => setSheet('pin')} />
           <QuickAction icon={Coffee} label="Breaks" onClick={() => setSheet('break')} />
         </nav>
       )}

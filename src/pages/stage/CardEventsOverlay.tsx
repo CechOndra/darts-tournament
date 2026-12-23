@@ -27,8 +27,8 @@ const LAND_S = { common: 2.4, uncommon: 2.8, rare: 3.4, legendary: 3.8 };
 
 /** Watches the card log and plays the matching animation once per new draw / play. */
 export function CardEventsOverlay({ state }: { state: TournamentState }) {
-  const draws = state.cards.draws;
-  const plays = state.cards.plays;
+  const draws = state.twoBoards ? state.cards.draws.filter(d => d.matchId === state.live?.matchId) : state.cards.draws;
+  const plays = state.twoBoards ? state.cards.plays.filter(p => p.matchId === state.live?.matchId) : state.cards.plays;
   const lastDraw = draws[draws.length - 1];
   const lastPlay = plays[plays.length - 1];
   const seen = useRef<{ draw: string | null; play: string | null } | null>(null);
