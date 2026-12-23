@@ -4,6 +4,8 @@ Start with **slow-motion playback** on the scorer and Stage. It's the smallest i
 
 **Update, 23 December 2026.** Slow motion, score overlays, opt-in instant replays and the highlight reel are implemented in the working tree and described in [the guide](docs/autodarts.md). Dart-impact zoom and spectator highlights remain. Logic lives in `src/services/replayPlayback.ts`, `replayMoment.ts` and `replayReel.ts`, and shared playback in `src/pages/stage/ReplayScreen.tsx`. Run Vitest from a folder path with a capital `C:`. A lowercase drive letter makes every test file fail to load.
 
+**Later the same day.** Admin can set a board to start every game on Auto (`settings.table.autoBoard`, `src/pages/admin/AutoScoring.tsx`). The shared hook `src/pages/scorer/useAutoDarts.ts` scores matches, free-for-all and practice, and `src/services/boardTurn.ts` decides when a visit is complete. Last-dart trebles replay only on Auto. All of it was checked with a simulated board and webcam. Real AutoDarts and cameras are still to be tested.
+
 ## Before editing
 
 - The local branch is `feature/two-board-tournaments`. The last replay implementation commit at handoff was `f89addd`. The branch has not been merged or deployed.
