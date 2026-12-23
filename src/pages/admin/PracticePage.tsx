@@ -1,5 +1,6 @@
 import { Check, Lightbulb, Palette, Play, RotateCcw, Save, Target, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { DartKeypad } from '../../components/match/DartKeypad.tsx';
 import { DartIcon } from '../../components/DartIcon.tsx';
 import { Dartboard, useBoardPref } from '../../components/Dartboard.tsx';
@@ -16,6 +17,7 @@ import { useKeypadPrefs } from '../../hooks/useKeypadPrefs.ts';
 import { useAsyncAction } from '../../hooks/useTransport.ts';
 import { describeControlError } from '../../services/control/index.ts';
 import { createId, getClientId } from '../../services/transport/ids.ts';
+import { PracticeBoard } from '../scorer/PracticeBoard.tsx';
 import { BotMatch } from './BotMatch.tsx';
 import { BotPicker } from './BotPicker.tsx';
 import { BOT_MATCH_PREFIX, botMatchState, botPracticeRecord } from '../../engine/botMatch.ts';
@@ -235,7 +237,12 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
           <p className="font-display text-lg tracking-wide uppercase">
             {player?.name ?? 'Practice'} · {drillLabel(session.config)}
           </p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            {/* Drills count darts one by one; only legs and scoring need every visit to have three. */}
+            <PracticeBoard
+              turn={(clear) => (view.done ? null : clear && view.thrown.length && ['LEG', 'SCORING'].includes(session.config.kind) ? 'incomplete' : 'drill')}
+              score={(dart) => flushSync(() => setSession((s) => s && drillThrow(s, dart)))}
+            />
             <Button size="sm" icon={Target} aria-pressed={board} onClick={() => setBoard(!board)}>{board ? 'Hide board' : 'Board'}</Button>
             <Button size="sm" icon={RotateCcw} onClick={start}>Restart</Button>
             <Button size="sm" onClick={() => setSession(null)}>Back</Button>

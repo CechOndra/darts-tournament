@@ -1,5 +1,6 @@
 import { LogOut, RotateCcw } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { BULL_OPTIONS, KEYPAD_LABEL } from '../../components/admin/labels.ts';
 import { DartKeypad } from '../../components/match/DartKeypad.tsx';
 import { Button, SegmentedControl, Toggle } from '../../components/ui.tsx';
@@ -7,6 +8,7 @@ import { newPractice, practiceThrow, practiceUndo, practiceView } from '../../en
 import { dartLabel } from '../../engine/scoring.ts';
 import type { TournamentState } from '../../engine/state.ts';
 import { KEYPAD_LAYOUTS } from '../../engine/types.ts';
+import { PracticeBoard } from './PracticeBoard.tsx';
 import type { KeypadControl } from './KeypadSettings.tsx';
 
 /** Local-only sandbox: try keypad layouts without touching tournament data. */
@@ -21,7 +23,11 @@ export function PracticePanel({ state, keypad, onExit }: { state: TournamentStat
       <section className="surface flex min-h-0 flex-col gap-3 overflow-hidden border-accent-info/60 p-4">
         <div className="flex items-center justify-between gap-2">
           <p className="rounded bg-accent-info/20 px-2 py-1 font-display text-sm tracking-widest text-accent-info uppercase">Practice - not counted</p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <PracticeBoard
+              turn={(clear) => (view.finished ? null : clear && view.current.darts.length ? 'incomplete' : String(view.visits.length))}
+              score={(dart) => flushSync(() => setPractice((p) => practiceThrow(p, dart)))}
+            />
             <Button size="sm" icon={RotateCcw} onClick={() => setPractice(newPractice(startingScore, checkoutMode))}>
               Restart
             </Button>
