@@ -1,5 +1,5 @@
 import { Volume2, VolumeX } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../components/ui.tsx';
 import { useTournamentState } from '../../hooks/TransportProvider.tsx';
 import { useMatchView } from '../../hooks/useMatch.ts';
@@ -33,6 +33,17 @@ export function DeviceSound() {
 }
 
 function Speakers() {
+  // Safari: sound stays on in storage across reloads / returning to the tab, but audio only resumes after a tap (iPhones accept click, not pointerdown).
+  useEffect(() => {
+    const unlock = () => void unlockAudio();
+    unlock();
+    document.addEventListener('click', unlock);
+    document.addEventListener('visibilitychange', unlock);
+    return () => {
+      document.removeEventListener('click', unlock);
+      document.removeEventListener('visibilitychange', unlock);
+    };
+  }, []);
   const state = useTournamentState()!;
   const view = useMatchView(state);
   useWinSong(state);

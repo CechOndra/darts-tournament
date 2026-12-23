@@ -100,8 +100,8 @@ function FfaExtras({ state }: { state: TournamentState }) {
       <Toggle label="Win song" checked={vis.winSong !== false} onChange={(winSong) => send({ type: 'UPDATE_VISIBILITY', patch: { winSong } })} />
       <Toggle label="Game-on sound" checked={vis.gameOn !== false} onChange={(gameOn) => send({ type: 'UPDATE_VISIBILITY', patch: { gameOn } })} />
       <Toggle label="Leg-win sound" checked={vis.legSong !== false} onChange={(legSong) => send({ type: 'UPDATE_VISIBILITY', patch: { legSong } })} />
-      <Toggle label="Score caller" checked={vis.scoreCaller === true} onChange={(scoreCaller) => send({ type: 'UPDATE_VISIBILITY', patch: { scoreCaller } })} />
-      <Toggle label="Caller: next player" checked={vis.callNext !== false} disabled={vis.scoreCaller !== true} onChange={(callNext) => send({ type: 'UPDATE_VISIBILITY', patch: { callNext } })} />
+      <Toggle label="Score caller" checked={vis.scoreCaller !== false} onChange={(scoreCaller) => send({ type: 'UPDATE_VISIBILITY', patch: { scoreCaller } })} />
+      <Toggle label="Caller: next player" checked={vis.callNext !== false} disabled={vis.scoreCaller === false} onChange={(callNext) => send({ type: 'UPDATE_VISIBILITY', patch: { callNext } })} />
     </section>
   );
 }

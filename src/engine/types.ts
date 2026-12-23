@@ -228,7 +228,7 @@ export interface VisibilitySettings {
   showBreaksToGuests: boolean;
   /** Guest phones: reveal the Ultimate Team (team of the tournament). Missing = off. */
   showUltimateTeam?: boolean;
-  /** Stage: small join QR code between matches. Missing = on. */
+  /** Stage: small join QR code between matches. Missing = off. */
   showJoinQr?: boolean;
   /** Stage + tablet: "= total" of the darts thrown so far this visit, after the dart slots. Missing = off. */
   visitTotal?: boolean;
@@ -250,7 +250,7 @@ export interface VisibilitySettings {
   gameOn?: boolean;
   /** Caller names the next thrower after each visit (unless "you require" already does). Missing = on. */
   callNext?: boolean;
-  /** Stage announces each visit ("One hundred and eighty!"). Missing = off. */
+  /** Stage announces each visit ("One hundred and eighty!"). Missing = on. */
   scoreCaller?: boolean;
   /** Caller also says "Anna, you require 40" on a finish. Missing = on. */
   callRequire?: boolean;

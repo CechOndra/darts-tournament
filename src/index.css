@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* A phone held sideways. */
+@custom-variant short (@media (orientation: landscape) and (max-height: 500px));
+
 /*
  * =====================================================================
  *  CENTRALIZED WHOLE-APP THEME TOKENS

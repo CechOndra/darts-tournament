@@ -156,6 +156,9 @@ Passed the unit tests and browser tests (Playwright) with a simulated board and 
 - [ ] 10.9 Stats of a finished match open from the history page
 - [ ] 10.10 Laptop on localhost with a phone on the live site (after publishing): the QR code on Stage opens the live site, and scores from AutoDarts show up on the phone
 - [ ] 10.11 A long evening with recording on: the laptop keeps up and detection is as good as without recording
+- [ ] 10.12 Checkout memes: madhouse (double 1), bull, 100+ and big fish (170) show without a meme sound; with instant replays on, the meme waits behind the replay and comes back after it. Other checkouts show no meme
+- [ ] 10.13 iPhone scorer: "Sound on", flip the ringer switch to loud, reload the page and tap once: the caller and leg sounds play
+- [ ] 10.14 Admin > Practice on a phone and on the tablet (upright and sideways): Free leg and vs Bot fit without scrolling; typing a visit total such as 85 works
 
 ## Done
 

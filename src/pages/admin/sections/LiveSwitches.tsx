@@ -19,17 +19,17 @@ export function LiveSwitches({ state }: { state: TournamentState }) {
       <Toggle
         label="Score caller"
         description="The stage announces every visit like a TV caller (One hundred and eighty!). Uses the stage PC's built-in voice."
-        checked={v.scoreCaller === true}
+        checked={v.scoreCaller !== false}
         onChange={(scoreCaller) => set({ scoreCaller })}
       />
       <Toggle
         label="Caller: you require..."
-        description="Also calls the finish for the next thrower, e.g. Anna, you require 40. After a referee clip it only follows if this is switched on."
+        description="Also calls the finish for the next thrower, e.g. Anna, you require 40."
         checked={v.callRequire !== false}
-        disabled={v.scoreCaller !== true}
+        disabled={v.scoreCaller === false}
         onChange={(callRequire) => set({ callRequire })}
       />
-      <Toggle label="Caller: next player" description="Names who throws next after each visit (not when you require already does)." checked={v.callNext !== false} disabled={v.scoreCaller !== true} onChange={(callNext) => set({ callNext })} />
+      <Toggle label="Caller: next player" description="Names who throws next after each visit (not when you require already does)." checked={v.callNext !== false} disabled={v.scoreCaller === false} onChange={(callNext) => set({ callNext })} />
       {v.soundboardFeature !== false && (
         <Toggle
           label="Crowd buttons"
@@ -56,7 +56,7 @@ export function LiveSwitches({ state }: { state: TournamentState }) {
           />
         ))}
       </div>
-      <Toggle label="Small join QR on the stage" checked={v.showJoinQr !== false} onChange={(showJoinQr) => set({ showJoinQr })} />
+      <Toggle label="Small join QR on the stage" checked={v.showJoinQr === true} onChange={(showJoinQr) => set({ showJoinQr })} />
     </div>
   );
 }

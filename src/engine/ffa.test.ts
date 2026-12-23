@@ -219,6 +219,22 @@ describe('bed and breakfast', () => {
   });
 });
 
+describe('memes on a checkout', () => {
+  const meme = (darts: [number, number][]) => {
+    const scored = darts.reduce((a, [s, m]) => a + s * m, 0);
+    const v = { visitIndex: 0, playerId: '0', darts: darts.map(([segment, multiplier]) => ({ segment, multiplier })), scoreBefore: scored, scored, bust: false, checkout: true, complete: true };
+    return detectMeme({ visits: [v] }, v);
+  };
+  it('only a special finish brings one', () => {
+    expect(meme([[20, 3], [20, 3], [50, 1]])).toBe('BIG_FISH');
+    expect(meme([[20, 3], [20, 3], [20, 2]])).toBe('BIG_CHECKOUT');
+    expect(meme([[1, 1], [50, 1]])).toBe('BULL_FINISH');
+    expect(meme([[1, 1], [1, 2]])).toBe('MADHOUSE');
+    expect(meme([[17, 1], [18, 1], [16, 2]])).toBeNull(); // 67
+    expect(meme([[8, 1], [8, 1], [8, 2]])).toBeNull(); // three of a kind
+  });
+});
+
 describe('checkout rate and best leg', () => {
   it('counts darts thrown at a double, the winning dart included, and the fewest darts in a won leg', async () => {
     const { summarizeFfa, ffaTotals } = await import('./ffaHistory.ts');

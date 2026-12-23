@@ -63,7 +63,7 @@ function BullText({ label, points, mode }: { label: string; points: number; mode
   if (mode === 'numbers') return <>{points}</>;
   if (mode === 'words') return <>{label}</>;
   return (
-    <span className="flex flex-col items-center">
+    <span className="flex flex-col items-center text-center">
       {label}
       <span className="text-xs opacity-80">({points})</span>
     </span>
@@ -77,10 +77,10 @@ function SpecialRow({ disabled, onDart, onUndo, canUndo, after, isDimmed, undoLa
   };
   return (
     <div className="grid grid-cols-10 gap-1.5">
-      <button type="button" disabled={disabled} onClick={() => hit(25, 1)} aria-label="Single bull 25" className={`${KEY} col-span-2 border-border-subtle bg-bg-elevated leading-tight ${bullLabels === 'numbers' ? 'text-lg' : 'text-sm'} ${isDimmed?.(25, 1) ? DIM : ''}`}>
+      <button type="button" disabled={disabled} onClick={() => hit(25, 1)} aria-label="Single bull 25" className={`${KEY} col-span-2 border-border-subtle bg-bg-elevated leading-tight ${bullLabels === 'numbers' ? 'text-lg' : 'text-sm max-sm:text-xs max-sm:leading-none short:text-xs short:leading-none'} ${isDimmed?.(25, 1) ? DIM : ''}`}>
         <BullText label="Single BULL" points={25} mode={bullLabels} />
       </button>
-      <button type="button" disabled={disabled} onClick={() => hit(50, 1)} aria-label="Double bull 50" className={`${KEY} col-span-2 leading-tight ${TONE[2]} ${bullLabels === 'numbers' ? 'text-lg' : 'text-sm'} ${isDimmed?.(50, 1) ? DIM : ''}`}>
+      <button type="button" disabled={disabled} onClick={() => hit(50, 1)} aria-label="Double bull 50" className={`${KEY} col-span-2 leading-tight ${TONE[2]} ${bullLabels === 'numbers' ? 'text-lg' : 'text-sm max-sm:text-xs max-sm:leading-none short:text-xs short:leading-none'} ${isDimmed?.(50, 1) ? DIM : ''}`}>
         <BullText label="Double BULL" points={50} mode={bullLabels} />
       </button>
       <button type="button" disabled={disabled} onClick={() => hit(0, 0)} aria-label="Miss" className={`${KEY} col-span-3 border-accent-danger bg-accent-danger/15 text-lg text-text-primary`}>

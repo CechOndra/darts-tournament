@@ -110,16 +110,14 @@ function calloutClip(key: string): Promise<string | null> {
 
 /**
  * Announce a finished visit. `lines` are the voice lines (first = the score itself);
- * with a clip the score line is skipped and the rest only follows when `requireAfterClip`.
+ * with a clip the score line is skipped and the rest follows it.
  */
-export async function callScore(key: string, lines: string[], requireAfterClip: boolean): Promise<void> {
+export async function callScore(key: string, lines: string[]): Promise<void> {
   if (!lines.length || isMuted()) return;
   if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
   const url = await calloutClip(key);
   if (!url) return speak(lines);
-  // After a clip only the "you require" line needs the admin's say-so; naming the next thrower always follows.
-  const rest = lines.slice(1).filter((l) => requireAfterClip || !l.includes('you require'));
   const clip = new Audio(url);
-  clip.onended = () => speak(rest);
+  clip.onended = () => speak(lines.slice(1));
   clip.play().catch(() => speak(lines));
 }

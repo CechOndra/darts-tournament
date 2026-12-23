@@ -1,7 +1,9 @@
 import { Check, Lightbulb, Palette, Play, RotateCcw, Save, Target, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { keypadHeight, PLAY_KEYPAD, PLAY_SCREEN, PLAY_TOP } from './playScreen.ts';
 import { DartKeypad } from '../../components/match/DartKeypad.tsx';
+import { VisitTotalInput } from '../../components/match/VisitTotalInput.tsx';
 import { DartIcon } from '../../components/DartIcon.tsx';
 import { Dartboard, useBoardPref } from '../../components/Dartboard.tsx';
 import { Button, Field, Notice, SegmentedControl, TextInput, Toggle } from '../../components/ui.tsx';
@@ -227,31 +229,33 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
     // A checkout route is only lit once the player asked to see it.
     const aims = view.hint && !hint ? [] : view.aim;
     return (
-      <div className="space-y-4">
+      <div className={PLAY_SCREEN}>
         {liveId && (
           <TournamentScope tournamentId={liveId}>
             <PracticeBroadcast session={session} />
           </TournamentScope>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="font-display text-lg tracking-wide uppercase">
+        <div className={PLAY_TOP}>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="min-w-0 flex-1 basis-32 truncate font-display tracking-wide uppercase sm:text-lg">
             {player?.name ?? 'Practice'} · {drillLabel(session.config)}
           </p>
-          <div className="flex flex-wrap gap-2">
+          <Button size="sm" icon={Target} aria-label={board ? 'Hide board' : 'Board'} aria-pressed={board} onClick={() => setBoard(!board)}><span className="hidden sm:inline short:hidden">{board ? 'Hide board' : 'Board'}</span></Button>
+          <Button size="sm" icon={RotateCcw} aria-label="Restart" onClick={start}><span className="hidden sm:inline short:hidden">Restart</span></Button>
+          <Button size="sm" onClick={() => setSession(null)}>Back</Button>
+          {/* AutoDarts runs on the laptop, so phones do not get the button. */}
+          <div className="max-sm:w-full max-sm:pointer-coarse:hidden">
             {/* Drills count darts one by one; only legs and scoring need every visit to have three. */}
             <PracticeBoard
               turn={(clear) => (view.done ? null : clear && view.thrown.length && ['LEG', 'SCORING'].includes(session.config.kind) ? 'incomplete' : 'drill')}
               score={(dart) => flushSync(() => setSession((s) => s && drillThrow(s, dart)))}
             />
-            <Button size="sm" icon={Target} aria-pressed={board} onClick={() => setBoard(!board)}>{board ? 'Hide board' : 'Board'}</Button>
-            <Button size="sm" icon={RotateCcw} onClick={start}>Restart</Button>
-            <Button size="sm" onClick={() => setSession(null)}>Back</Button>
           </div>
         </div>
-        <div className={`surface flex items-center justify-center gap-4 p-4 ${showBoard ? 'max-lg:flex-row' : ''} flex-col`}>
-          {showBoard && <Dartboard aims={aims} className="w-28 shrink-0 sm:w-52 lg:hidden" />}
+        <div className={`surface flex items-center justify-center gap-4 p-2 sm:p-4 short:p-2 ${showBoard ? 'max-lg:flex-row' : ''} flex-col`}>
+          {showBoard && <Dartboard aims={aims} className="w-28 shrink-0 sm:w-52 lg:hidden short:hidden" />}
           <div className="min-w-0 space-y-2 text-center">
-          <p className="font-display text-7xl leading-none font-bold tabular-nums">{view.prompt}</p>
+          <p className="font-display text-6xl leading-none sm:text-7xl short:text-5xl font-bold tabular-nums">{view.prompt}</p>
           <p className="text-sm text-text-muted">{view.detail}</p>
           {session.config.kind === 'RANDOM' ? (
             <DartStrip
@@ -289,6 +293,15 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
           )}
           </div>
         </div>
+        {!view.done && session.config.kind === 'LEG' && (
+          <VisitTotalInput
+            remaining={Number(view.prompt)}
+            mode={session.config.mode}
+            disabled={view.thrown.length > 0}
+            onDarts={(darts) => setSession((s) => s && darts.reduce(drillThrow, s))}
+          />
+        )}
+        </div>
         {view.done ? (
           <div className="surface space-y-3 p-4">
             <p className="font-display text-2xl">{result.headline}</p>
@@ -309,8 +322,8 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
             </div>
           </div>
         ) : (
-          <div className="flex justify-center gap-4">
-            <div className="surface h-[26rem] max-w-3xl flex-1 p-3">
+          <div className={PLAY_KEYPAD}>
+            <div className="surface max-h-[36rem] max-w-3xl flex-1 p-2 sm:p-3 short:p-2" style={keypadHeight(keypad.layout)}>
               <DartKeypad
                 layout={keypad.layout}
                 stickyModifier={keypad.prefs.stickyModifier}
@@ -320,7 +333,7 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
                 canUndo={session.darts.length > 0}
               />
             </div>
-            {showBoard && <Dartboard aims={aims} className="hidden h-[26rem] shrink-0 lg:block" />}
+            {showBoard && <Dartboard aims={aims} className="hidden max-h-[26rem] shrink-0 lg:block" />}
           </div>
         )}
       </div>

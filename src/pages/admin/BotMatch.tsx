@@ -1,7 +1,9 @@
 import { Bot, Play, RotateCcw, Save, Target, Trophy, User } from 'lucide-react';
 import { useEffect, useMemo, type Dispatch, type SetStateAction } from 'react';
 import { flushSync } from 'react-dom';
+import { keypadHeight, PLAY_KEYPAD, PLAY_SCREEN, PLAY_TOP } from './playScreen.ts';
 import { DartKeypad } from '../../components/match/DartKeypad.tsx';
+import { VisitTotalInput } from '../../components/match/VisitTotalInput.tsx';
 import { Dartboard, useBoardPref } from '../../components/Dartboard.tsx';
 import { Button, Notice } from '../../components/ui.tsx';
 import { avg3, BOT_LEVELS, botGameView, botLabel, botThrow, playerThrow, playerUndo, type BotGame, type BotSide } from '../../engine/bot.ts';
@@ -58,7 +60,7 @@ export function BotMatch({
     const route = i === 0 ? yourRoute : null;
     const shown = active ? view.current : (s.last?.darts ?? []);
     return (
-      <div className={`surface space-y-2 p-4 ${active ? 'border-accent-gold/70' : 'opacity-80'}`}>
+      <div className={`surface space-y-1 p-2 sm:space-y-2 sm:p-4 short:space-y-1 short:p-2 ${active ? 'border-accent-gold/70' : 'opacity-80'}`}>
         <p className="flex items-center justify-between gap-2 font-display text-lg tracking-wide uppercase">
           <span className="flex items-center gap-2 truncate">
             {i === 0 ? <User size={18} aria-hidden /> : <Bot size={18} aria-hidden />}
@@ -67,12 +69,12 @@ export function BotMatch({
           <span className="tabular-nums" aria-label="Legs won">{s.legs}</span>
         </p>
         <div className="flex items-center justify-between gap-2">
-          <p className="font-display text-6xl leading-none font-bold tabular-nums">{s.remaining}</p>
-          {board && route && <Dartboard aims={[exact(route.darts[0]!)]} className="w-24 shrink-0 sm:w-36 lg:hidden" />}
+          <p className="font-display text-5xl leading-none sm:text-6xl short:text-4xl font-bold tabular-nums">{s.remaining}</p>
+          {board && route && <Dartboard aims={[exact(route.darts[0]!)]} className="w-16 shrink-0 sm:w-36 lg:hidden short:hidden" />}
         </div>
         <div className="flex gap-2">
           {[0, 1, 2].map((k) => (
-            <span key={k} className={`flex h-9 w-14 items-center justify-center rounded-md border font-mono font-bold ${shown[k] ? 'border-accent-info/70 bg-accent-info/10' : 'border-dashed border-border-strong text-text-muted'}`}>
+            <span key={k} className={`flex h-8 w-11 items-center sm:h-9 sm:w-14 short:h-7 short:w-10 justify-center rounded-md border font-mono font-bold ${shown[k] ? 'border-accent-info/70 bg-accent-info/10' : 'border-dashed border-border-strong text-text-muted'}`}>
               {shown[k] ? dartLabel(shown[k]!) : ''}
             </span>
           ))}
@@ -95,29 +97,42 @@ export function BotMatch({
   );
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-display text-lg tracking-wide uppercase">
-          {botLabel(game.config)} · Leg {view.leg}
+    <div className={PLAY_SCREEN}>
+      <div className={PLAY_TOP}>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="min-w-0 flex-1 basis-32 truncate font-display tracking-wide uppercase sm:text-lg">
+          Leg {view.leg} · {botLabel(game.config)}
         </p>
+        <Button size="sm" icon={Target} aria-label={board ? 'Hide board' : 'Board'} aria-pressed={board} onClick={() => setBoard(!board)}><span className="hidden sm:inline short:hidden">{board ? 'Hide board' : 'Board'}</span></Button>
+        <Button size="sm" icon={RotateCcw} aria-label="Restart" onClick={onRestart}><span className="hidden sm:inline short:hidden">Restart</span></Button>
+        <Button size="sm" onClick={onBack}>Back</Button>
+        <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:pointer-coarse:w-auto">
+          {/* AutoDarts runs on the laptop, so phones do not get the button. */}
+          <div className="max-sm:pointer-coarse:hidden">
+            <PracticeBoard
+              turn={(clear) => (view.done || view.turn !== 0 ? null : clear && view.current.length ? 'incomplete' : `${view.leg}/${view.owners.length - view.current.length}`)}
+              score={(dart) => flushSync(() => setGame((g) => g && playerThrow(g, dart)))}
+            />
+          </div>
         {game.config.tossed && view.leg === 1 && (
           <p role="status" className="rounded-full bg-accent-gold/20 px-3 py-1 text-sm font-semibold">
             Coin toss: {game.config.botStarts ? botName : playerName} throws first
           </p>
         )}
-        <div className="flex flex-wrap gap-2">
-          <PracticeBoard
-            turn={(clear) => (view.done || view.turn !== 0 ? null : clear && view.current.length ? 'incomplete' : `${view.leg}/${view.owners.length - view.current.length}`)}
-            score={(dart) => flushSync(() => setGame((g) => g && playerThrow(g, dart)))}
-          />
-          <Button size="sm" icon={Target} aria-pressed={board} onClick={() => setBoard(!board)}>{board ? 'Hide board' : 'Board'}</Button>
-          <Button size="sm" icon={RotateCcw} onClick={onRestart}>Restart</Button>
-          <Button size="sm" onClick={onBack}>Back</Button>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
         {column(0)}
         {column(1)}
+      </div>
+      {!view.done && (
+        <VisitTotalInput
+          remaining={you.remaining}
+          mode={game.config.mode}
+          disabled={botTurn || view.current.length > 0}
+          onDarts={(darts) => setGame((g) => g && darts.reduce(playerThrow, g))}
+        />
+      )}
       </div>
       {view.done ? (
         <div className="surface space-y-3 p-4">
@@ -149,8 +164,8 @@ export function BotMatch({
           </div>
         </div>
       ) : (
-        <div className="flex justify-center gap-4">
-        <div className="surface h-[26rem] max-w-3xl flex-1 p-3">
+        <div className={PLAY_KEYPAD}>
+        <div className="surface max-h-[36rem] max-w-3xl flex-1 p-2 sm:p-3 short:p-2" style={keypadHeight(keypad.layout)}>
           <DartKeypad
             layout={keypad.layout}
             stickyModifier={keypad.prefs.stickyModifier}
@@ -162,7 +177,7 @@ export function BotMatch({
           />
         </div>
         {/* Wide screens: always there (so the keypad does not jump), lit when you have a finish. */}
-        {board && <Dartboard aims={yourRoute ? [exact(yourRoute.darts[0]!)] : []} className="hidden h-[26rem] shrink-0 lg:block" />}
+        {board && <Dartboard aims={yourRoute ? [exact(yourRoute.darts[0]!)] : []} className="hidden max-h-[26rem] shrink-0 lg:block" />}
         </div>
       )}
     </div>

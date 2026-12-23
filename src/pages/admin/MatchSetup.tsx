@@ -197,9 +197,9 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
           <Toggle label="Win song" description="Plays when the match is won." checked={stage.winSong !== false} onChange={(winSong) => setStage((x) => ({ ...x, winSong }))} />
           <Toggle label="Game-on sound" description="Plays when the match starts." checked={stage.gameOn !== false} onChange={(gameOn) => setStage((x) => ({ ...x, gameOn }))} />
           <Toggle label="Leg-win sound" description="A short sound when a leg is won but the match goes on." checked={stage.legSong !== false} onChange={(legSong) => setStage((x) => ({ ...x, legSong }))} />
-          <Toggle label="Score caller" description="The stage announces every visit." checked={stage.scoreCaller === true} onChange={(scoreCaller) => setStage((x) => ({ ...x, scoreCaller }))} />
-          <Toggle label="Caller: you require..." checked={stage.callRequire !== false} disabled={stage.scoreCaller !== true} onChange={(callRequire) => setStage((x) => ({ ...x, callRequire }))} />
-          <Toggle label="Caller: next player" checked={stage.callNext !== false} disabled={stage.scoreCaller !== true} onChange={(callNext) => setStage((x) => ({ ...x, callNext }))} />
+          <Toggle label="Score caller" description="The stage announces every visit." checked={stage.scoreCaller !== false} onChange={(scoreCaller) => setStage((x) => ({ ...x, scoreCaller }))} />
+          <Toggle label="Caller: you require..." checked={stage.callRequire !== false} disabled={stage.scoreCaller === false} onChange={(callRequire) => setStage((x) => ({ ...x, callRequire }))} />
+          <Toggle label="Caller: next player" checked={stage.callNext !== false} disabled={stage.scoreCaller === false} onChange={(callNext) => setStage((x) => ({ ...x, callNext }))} />
           <Toggle label="Memes on the stage" checked={stage.memes !== false} onChange={(memes) => setStage((x) => ({ ...x, memes }))} />
           {DART_SOUND_KINDS.map((k) => (
             <Toggle

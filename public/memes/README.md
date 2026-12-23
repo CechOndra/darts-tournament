@@ -16,7 +16,8 @@ placeholders: put your own image next to them with the same name and it is used 
 | `bed-and-breakfast` | Bed and breakfast                 | Single 1, 5 and 20                                             |
 | `bust`              | This is fine (dog in fire)        | Bust                                                    |
 | `all-miss`          | Visible confusion                 | 3 darts, 0 points                                       |
-| `big-checkout`      | Galaxy brain                      | Checkout of 100+                                        |
+| `big-fish`          | Fisherman with a huge catch       | Checkout of 170                                         |
+| `big-checkout`      | Galaxy brain                      | Checkout of 100-167                                     |
 | `bull-finish`       | Mic drop                          | Finishing on the bull                                   |
 | `madhouse`          | Madhouse                          | Finishing on double 1                                   |
 

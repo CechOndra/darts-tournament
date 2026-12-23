@@ -34,7 +34,7 @@ export function ScreensSection({ state, isLive }: { state: TournamentState; isLi
       </div>
       <Toggle
         label="Small QR code on the stage between matches"
-        checked={state.settings.visibility.showJoinQr !== false}
+        checked={state.settings.visibility.showJoinQr === true}
         onChange={(showJoinQr) => void dispatch({ type: 'UPDATE_VISIBILITY', patch: { showJoinQr } }, { persist: 'immediate' })}
       />
       {!isLive && <Notice tone="info">This tournament is not live: the links open it directly (with ?t=) instead of the live one.</Notice>}

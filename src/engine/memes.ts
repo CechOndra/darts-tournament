@@ -15,6 +15,7 @@ export type MemeId =
   | 'BED_AND_BREAKFAST'
   | 'BUST'
   | 'ALL_MISS'
+  | 'BIG_FISH'
   | 'BIG_CHECKOUT'
   | 'BULL_FINISH'
   | 'MADHOUSE';
@@ -31,7 +32,8 @@ export interface MemeDef {
 }
 
 export const MEMES: MemeDef[] = [
-  { id: 'BIG_CHECKOUT', name: 'Big checkout', template: 'Galaxy brain', trigger: 'Checkout of 100 or more', caption: 'What a finish!', file: 'big-checkout' },
+  { id: 'BIG_FISH', name: 'Big fish', template: 'Fisherman with a huge catch', trigger: 'Checkout of 170', caption: 'The big fish!', file: 'big-fish' },
+  { id: 'BIG_CHECKOUT', name: 'Big checkout', template: 'Galaxy brain', trigger: 'Checkout of 100 or more (not 170)', caption: 'What a finish!', file: 'big-checkout' },
   { id: 'BULL_FINISH', name: 'Bull finish', template: 'Mic drop', trigger: 'Finishing on the bull (50)', caption: 'Bullseye finish. Mic drop.', file: 'bull-finish' },
   { id: 'MADHOUSE', name: 'Madhouse', template: 'Madhouse / exhausted', trigger: 'Finishing on double 1', caption: 'Welcome to the madhouse.', file: 'madhouse' },
   { id: 'MAXIMUM', name: 'One hundred and eighty', template: 'Leo cheers', trigger: 'A 180', caption: 'One hundred and eighty!', file: 'maximum' },
@@ -92,9 +94,11 @@ export function detectMeme(leg: { visits: MemeVisit[] }, visit: MemeVisit, setti
   if (!visit.complete) return null;
   const last = visit.darts[visit.darts.length - 1];
   if (visit.checkout && last) {
+    if (visit.scoreBefore === 170) return 'BIG_FISH';
     if (visit.scoreBefore >= 100) return 'BIG_CHECKOUT';
     if (last.segment === 50) return 'BULL_FINISH';
     if (last.segment === 1 && last.multiplier === 2) return 'MADHOUSE';
+    return null; // the win has the stage to itself
   }
   if (visit.bust) return 'BUST';
   if (visit.scored === 180) return 'MAXIMUM';

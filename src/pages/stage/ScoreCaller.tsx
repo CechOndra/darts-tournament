@@ -20,13 +20,12 @@ export function ScoreCaller({ state, view }: { state: TournamentState; view: Mat
     if (before === null || before === key || !key) return;
     const s = stateRef.current;
     const vis = s.settings.visibility;
-    if (vis.scoreCaller !== true) return;
-    // With a referee clip, "you require" only follows when the admin switched it on explicitly.
+    if (vis.scoreCaller === false) return;
     if (s.ffa) {
       const last = ffaView(s.ffa);
       const visit = last.lastCompleted?.visit;
-      if (visit) void callScore(calloutKey(visit, last.winner !== null), ffaCallerLines(s, s.ffa as FfaGame, visit), vis.callRequire === true);
-    } else if (v && view) void callScore(calloutKey(v, !!view.winner), callerLines(s, view, v), vis.callRequire === true);
+      if (visit) void callScore(calloutKey(visit, last.winner !== null), ffaCallerLines(s, s.ffa as FfaGame, visit));
+    } else if (v && view) void callScore(calloutKey(v, !!view.winner), callerLines(s, view, v));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return null;

@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { createContext, useEffect, useState, type ReactNode } from 'react';
 import { useTournamentState } from '../../hooks/TransportProvider.tsx';
 import { replayChannel } from '../../services/replay.ts';
 import { readPlayback, type Playback } from '../../services/replayPlayback.ts';
 import { ReplayScreen } from './ReplayScreen.tsx';
 
-export function StageReplay({ tournament }: { tournament: string }) {
+/** True while a replay covers the stage. */
+export const ReplayPlaying = createContext(false);
+
+export function StageReplay({ tournament, children }: { tournament: string; children: ReactNode }) {
   const board = useTournamentState()?.viewingBoard;
   const [playback, setPlayback] = useState<Playback | null>(null);
   useEffect(() => {
@@ -16,5 +19,10 @@ export function StageReplay({ tournament }: { tournament: string }) {
     };
     return () => channel.close();
   }, [tournament, board]);
-  return playback && <ReplayScreen playback={playback} change={setPlayback} />;
+  return (
+    <ReplayPlaying value={!!playback}>
+      {children}
+      {playback && <ReplayScreen playback={playback} change={setPlayback} />}
+    </ReplayPlaying>
+  );
 }

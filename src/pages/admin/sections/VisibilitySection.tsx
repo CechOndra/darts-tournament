@@ -55,7 +55,7 @@ export function VisibilitySection({ state }: { state: TournamentState }) {
       <Toggle
         label="Join QR code on the stage"
         description="Small QR in the corner between matches. Off: only the big QR you project yourself."
-        checked={v.showJoinQr !== false}
+        checked={v.showJoinQr === true}
         onChange={(showJoinQr) => set({ showJoinQr })}
       />
       <Toggle

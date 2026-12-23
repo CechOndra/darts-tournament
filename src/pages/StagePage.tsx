@@ -76,8 +76,9 @@ export function StagePage() {
       ) : (
         <TournamentScope tournamentId={id}>
           <PlayerNamesScreen screen="stage">
-            <StageLive />
-            <StageReplay tournament={id} />
+            <StageReplay tournament={id}>
+              <StageLive />
+            </StageReplay>
           </PlayerNamesScreen>
         </TournamentScope>
       )}
@@ -155,7 +156,7 @@ function StageLive() {
         <ScoreCaller state={state} view={view} />
         <DartSounds state={state} view={view} />
 
-        {phase !== 'IN_PROGRESS' && !state.stageOverlay && state.settings.visibility.showJoinQr !== false && (
+        {phase !== 'IN_PROGRESS' && !state.stageOverlay && state.settings.visibility.showJoinQr === true && (
           <div className="absolute right-0 bottom-0 z-10">
             <JoinQr size={150} />
           </div>
