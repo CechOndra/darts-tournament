@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Modal } from '../../components/ui.tsx';
-import { computeMatchView } from '../../engine/match.ts';
 import { useTournamentState, useTransportContext } from '../../hooks/TransportProvider.tsx';
 import { Composition, PlayerFocus } from './ReplaySettings.tsx';
 import type { Layout, Corner } from '../../services/replayLayout.ts';
-import { clipStore, recordReplay, replayChannel, type Clip } from '../../services/replay.ts';
+import { clipStore, exportReel, recordReplay, replayChannel, type Clip } from '../../services/replay.ts';
+import { MOMENTS, replayMoment, type MomentKind } from '../../services/replayMoment.ts';
+import { reelClips } from '../../services/replayReel.ts';
+import { ReplayScreen } from '../stage/ReplayScreen.tsx';
+import { LENGTHS, RATES, REACTION_SECONDS, readPrefs, type Playback, type ReplayPrefs } from '../../services/replayPlayback.ts';
 
 const angles = ['0', '1', '2'];
 type AnglePreferences = { preferred: string; rotated: string[] };
@@ -20,29 +23,43 @@ function readAngles(key: string, manual: boolean): AnglePreferences {
   return initial;
 }
 
+const PREFS_KEY = 'darts-go:replay-playback';
+function savedPrefs(): ReplayPrefs {
+  try { return readPrefs(JSON.parse(localStorage.getItem(PREFS_KEY) ?? 'null')); }
+  catch { return readPrefs(null); }
+}
+
 type Recorder = Awaited<ReturnType<typeof recordReplay>>;
 
-function showReplay(clip: Clip) {
-  const channel = replayChannel(clip.tournament);
-  channel.postMessage(clip);
+function showOnStage(tournament: string, clips: Clip[], { rate, overlay }: ReplayPrefs) {
+  const channel = replayChannel(tournament);
+  channel.postMessage({ tournament, clips, rate, overlay });
   channel.close();
 }
 
-function ClipRow({ clip, remove }: { clip: Clip; remove: () => void }) {
+function ClipRow({ clip, prefs, inReel, include, remove }: { clip: Clip; prefs: ReplayPrefs; inReel: boolean; include: (on: boolean) => void; remove: () => void }) {
+  const { rate } = prefs;
+  const preview = useRef<HTMLVideoElement>(null);
   const [url, setUrl] = useState('');
   useEffect(() => {
     const src = URL.createObjectURL(clip.video);
     setUrl(src);
     return () => URL.revokeObjectURL(src);
   }, [clip.video]);
+  useEffect(() => {
+    // Loading a video resets its speed to the default, so set both.
+    if (preview.current) preview.current.defaultPlaybackRate = preview.current.playbackRate = rate;
+  }, [url, rate]);
   return <article className="space-y-2 rounded-lg bg-bg-elevated p-3">
     <strong>{clip.title}</strong>
     <p className="text-xs text-text-muted">{new Date(clip.at).toLocaleString()} · {clip.match}</p>
-    {url && <video src={url} className="w-full" controls muted playsInline preload="none" />}
+    {clip.info && <p className="text-xs">{clip.info.player}: {clip.info.score} · {clip.info.opponent}: {clip.info.opponentScore} · {clip.info.leg}</p>}
+    {url && <video ref={preview} src={url} className="w-full" controls muted playsInline preload="none" />}
     <div className="flex flex-wrap items-center gap-3">
-      <Button size="sm" onClick={() => showReplay(clip)}>Play on Stage</Button>
+      <Button size="sm" onClick={() => showOnStage(clip.tournament, [clip], prefs)}>Play on Stage</Button>
       <a href={url} download={'darts-' + clip.at + '.webm'} className="text-accent-gold">Download</a>
       <Button size="sm" variant="ghost" onClick={remove}>Delete</Button>
+      <label className="flex items-center gap-2"><input type="checkbox" checked={inReel} onChange={e => include(e.target.checked)} />In reel</label>
     </div>
   </article>;
 }
@@ -65,6 +82,12 @@ export function ReplayControls({ open, close }: { open: boolean; close: () => vo
   const [message, setMessage] = useState('');
   const [clips, setClips] = useState<Clip[]>([]);
   const [auto, setAuto] = useState(true);
+  const [reelPreview, setReelPreview] = useState<Playback | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [prefs, setPrefs] = useState(savedPrefs);
+  // Read when a delayed highlight fires, so a change during the reaction time counts.
+  const options = useRef({ auto, prefs });
+  options.current = { auto, prefs };
   const [rec, setRec] = useState<Recorder | null>(null);
   const active = useRef(true);
   const preview = useRef<HTMLDivElement>(null);
@@ -78,7 +101,7 @@ export function ReplayControls({ open, close }: { open: boolean; close: () => vo
       pending.forEach(id => window.clearTimeout(id));
       pending.clear();
     };
-  }, [auto, rec]);
+  }, [rec]);
   useEffect(() => {
     active.current = true;
     return () => { active.current = false; current.current?.stop(); };
@@ -107,6 +130,13 @@ export function ReplayControls({ open, close }: { open: boolean; close: () => vo
     current.current?.setRotatedAngles(next.rotated);
     try { localStorage.setItem(angleKey, JSON.stringify(next)); }
     catch { setMessage('Camera preferences only apply to this session. Browser storage unavailable.'); }
+  }
+
+  function updatePrefs(change: Partial<ReplayPrefs>) {
+    const next = { ...prefs, ...change };
+    setPrefs(next);
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); }
+    catch { setMessage('Replay settings only apply to this session. Browser storage unavailable.'); }
   }
 
   function compose(next: Layout, position: Corner) {
@@ -172,11 +202,14 @@ export function ReplayControls({ open, close }: { open: boolean; close: () => vo
     } catch (e) { setMessage('Recording unavailable. ' + (e as Error).message); }
     finally { setBusy(false); }
   }
-  async function save(title: string, match: string, play = false) {
+  async function save(title: string, match: string, { play = false, keep = true, ...extra }: { play?: boolean; keep?: boolean } & Pick<Clip, 'info' | 'moment'>) {
     if (!current.current) return;
     try {
-      const clip = { id: crypto.randomUUID(), video: current.current.save(), title, match, tournament, at: Date.now() };
-      if (play) showReplay(clip);
+      const { prefs } = options.current;
+      const clip: Clip = { id: crypto.randomUUID(), video: current.current.save(), title, match, tournament, at: Date.now(), ...extra };
+      // Stage gets the short version. The saved clip keeps the whole buffer.
+      if (play) showOnStage(tournament, [{ ...clip, video: current.current.save(prefs.seconds) }], prefs);
+      if (!keep) return;
       setClips(await clipStore('save', tournament, clip));
       setMessage('Saved · ' + title);
     } catch (e) { setMessage('Save failed. ' + (e as Error).message); }
@@ -185,25 +218,43 @@ export function ReplayControls({ open, close }: { open: boolean; close: () => vo
   useEffect(() => {
     const old = previous.current;
     previous.current = last?.id;
-    if (!auto || !rec || !last || old === last.id || (old && !state.throws.some(d => d.id === old))) return;
-    const visit = last.dartIndex === 3 && state.live?.matchId === last.matchId
-      ? computeMatchView(state)?.legs[last.legIndex]?.visits.find(v => v.visitIndex === last.visitIndex)
-      : undefined;
-    const maximum = visit?.complete && !visit.bust && visit.scored === 180;
-    if (!last.isCheckoutDart && !maximum) return;
-    const title = (state.players[last.playerId]?.name ?? 'Player') + (last.isCheckoutDart ? ' · Checkout' : ' · 180');
+    if (!rec || !last || old === last.id || (old && !state.throws.some(d => d.id === old))) return;
+    if (!last.isCheckoutDart && last.dartIndex !== 3) return;
+    const moment = replayMoment(state, last);
+    if (!moment?.kind) return;
+    const { kind, title, info, key } = moment;
     // Keep a few seconds of reaction, and cancel a corrected winning dart.
     const timer = window.setTimeout(() => {
       timers.current.delete(timer);
-      if (current.current === rec && transport.getSnapshot()?.state.throws.some(d => d.id === last.id)) void save(title, last.matchId);
-    }, 3500);
+      const { auto, prefs } = options.current;
+      const play = prefs.instant && prefs.moments.includes(kind);
+      if ((auto || play) && current.current === rec && transport.getSnapshot()?.state.throws.some(d => d.id === last.id)) {
+        void save(title, last.matchId, { play, keep: auto, info, moment: key });
+      }
+    }, REACTION_SECONDS * 1000);
     timers.current.add(timer);
-  }, [last?.id, rec, auto, transport]);
+  }, [last?.id, rec, transport]);
 
-  const saveButton = <Button size="sm" variant="gold" onClick={() => void save('Highlight', state.live?.matchId ?? 'Practice')}>Save last 20s</Button>;
+  const manual = (title: string, play = false) =>
+    void save(title, state.live?.matchId ?? 'Practice', { play, info: last && replayMoment(state, last)?.info });
+  const reel = reelClips(clips);
+  async function exportFile() {
+    const pick = (window as { showSaveFilePicker?: (options: object) => Promise<FileSystemFileHandle> }).showSaveFilePicker;
+    if (!pick) { setMessage('Use Chrome or Edge to export the reel.'); return; }
+    setExporting(true);
+    try {
+      const file = await pick({ suggestedName: 'darts-highlights.webm', types: [{ accept: { 'video/webm': ['.webm'] } }] });
+      await exportReel(reel, await file.createWritable());
+      setMessage('Reel exported · ' + reel.length + ' clips');
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') setMessage('Export failed. ' + (e as Error).message);
+    } finally { setExporting(false); }
+  }
+
+  const saveButton = <Button size="sm" variant="gold" onClick={() => manual('Highlight')}>Save last 20s</Button>;
   return <>
     {rec && <><span className="text-accent-danger">● REC</span>{saveButton}
-      <Button size="sm" onClick={() => void save('Instant replay', state.live?.matchId ?? 'Practice', true)}>Replay now</Button></>}
+      <Button size="sm" onClick={() => manual('Instant replay', true)}>Replay now</Button></>}
     {message && !open && <span role="status">{message}</span>}
     {open && <Modal title="Local replays" wide onClose={close}>
       <div className="space-y-4">
@@ -265,11 +316,54 @@ export function ReplayControls({ open, close }: { open: boolean; close: () => vo
         {board && player && <Composition layout={layout} corner={corner} change={compose} />}
         <p className="text-xs text-text-muted">Changes apply to new frames. Single-view layouts keep both feeds open for quick cuts. Choose Off to release a feed. Clips stay in this browser.</p>
         <label className="flex items-center gap-2"><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} />Save 180s and checkouts with 3.5 seconds of reaction</label>
+        <fieldset className="space-y-2 rounded-lg border border-border-subtle p-3">
+          <legend className="px-1 font-display uppercase">Instant replays on Stage</legend>
+          <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={prefs.instant}
+            onChange={e => updatePrefs({ instant: e.target.checked })} />Play automatically after</label>
+          <div className="flex flex-wrap gap-4 pl-6">
+            {(Object.keys(MOMENTS) as MomentKind[]).map(kind => <label key={kind} className="flex items-center gap-2">
+              <input type="checkbox" disabled={!prefs.instant} checked={prefs.moments.includes(kind)} onChange={e => updatePrefs({
+                moments: e.target.checked ? [...prefs.moments, kind] : prefs.moments.filter(k => k !== kind) })} />{MOMENTS[kind]}
+            </label>)}
+          </div>
+          <div className="flex flex-wrap gap-4">
+            <label className="flex items-center gap-2 font-semibold">Length
+              <select className="rounded-md bg-bg-elevated p-2" value={prefs.seconds} onChange={e => updatePrefs({ seconds: Number(e.target.value) })}>
+                {LENGTHS.map(n => <option key={n} value={n}>{n} seconds</option>)}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 font-semibold">Playback speed
+              <select className="rounded-md bg-bg-elevated p-2" value={prefs.rate} onChange={e => updatePrefs({ rate: Number(e.target.value) })}>
+                {RATES.map(r => <option key={r} value={r}>{r}×</option>)}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={prefs.overlay}
+              onChange={e => updatePrefs({ overlay: e.target.checked })} />Show player and score</label>
+          </div>
+          <p className="text-xs text-text-muted">
+            Automatic replays start {REACTION_SECONDS} seconds after the dart is scored and show about {prefs.seconds - REACTION_SECONDS} seconds before it plus the reaction.
+            They cover Stage for about {Math.round(prefs.seconds / prefs.rate)} seconds. Click Stage or press Escape there to end one.
+            Length also applies to Replay now. Speed also applies to saved clips. Downloads stay full length at normal speed.
+          </p>
+        </fieldset>
+        <section className="space-y-2 rounded-lg border border-border-subtle p-3">
+          <h3 className="font-display uppercase">Highlight reel · {reel.length}</h3>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={!reel.length} onClick={() => setReelPreview({ clips: reel, rate: prefs.rate, overlay: prefs.overlay })}>Preview reel</Button>
+            <Button size="sm" disabled={!reel.length} onClick={() => showOnStage(tournament, reel, prefs)}>Play reel on Stage</Button>
+            <Button size="sm" variant="ghost" onClick={() => showOnStage(tournament, [], prefs)}>Stop Stage playback</Button>
+            <Button size="sm" disabled={!reel.length || !!rec} busy={exporting} onClick={() => void exportFile()}>Export as one file</Button>
+          </div>
+          <p className="text-xs text-text-muted">180s and checkouts from this tournament, oldest first. Tick In reel on a clip to add or remove it.
+            {rec ? ' Stop the buffer to export.' : ' Exports are normal speed without the player and score bar.'}</p>
+        </section>
         <h3 className="font-display uppercase">Tournament clips · {clips.length}</h3>
-        <div className="grid gap-3 sm:grid-cols-2">{clips.map(clip => <ClipRow key={clip.id} clip={clip} remove={() => {
+        <div className="grid gap-3 sm:grid-cols-2">{clips.map(clip => <ClipRow key={clip.id} clip={clip} prefs={prefs} inReel={reel.includes(clip)} include={on =>
+          void clipStore('save', tournament, { ...clip, reel: on }).then(setClips).catch(() => setMessage('Save failed.'))} remove={() => {
           if (window.confirm('Delete this local clip?')) void clipStore('remove', tournament, clip).then(setClips).catch(() => setMessage('Delete failed.'));
         }} />)}</div>
       </div>
     </Modal>}
+    {reelPreview && <ReplayScreen playback={reelPreview} change={setReelPreview} />}
   </>;
 }

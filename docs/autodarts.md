@@ -20,9 +20,26 @@ If the board stays in takeout, clear it completely, stop and restart detection, 
 
 In **Replays**, choose a board angle with detection running, a separate player webcam, or both. The board picture comes from Desktop's local MJPEG preview. Never pick one of the three scoring cameras as a player camera. On a manual board, leave the board angle off and use only a webcam.
 
-**Start buffer** records silent 720p WebM locally. **Save last 20s** saves up to about 20 seconds, starting at a keyframe. **Replay now** also plays it on the local Stage. Automatic saves for checkouts and 180s wait 3.5 seconds for reactions. Keep the scorer open and recording through that delay. Use **Play on Stage** for saved clips. Click the replay or press Escape to return early.
+**Start buffer** records silent 720p WebM locally. **Save last 20s** saves up to about 20 seconds, starting at a keyframe. **Replay now** saves the same clip and plays its last seconds on the local Stage. Automatic saves for checkouts and 180s wait 3.5 seconds for reactions. Keep the scorer open and recording through that delay. Use **Play on Stage** for saved clips. Click the replay or press Escape to return early.
 
 Saved clips are grouped by tournament in IndexedDB. Download important clips before clearing site data, changing origins or running low on disk. Delete unwanted clips locally. No video is sent to Supabase or guest phones. Inform people before recording them.
+
+### Instant replays, speed and overlay
+
+**Replays > Instant replays on Stage** controls what Stage shows. The choices are remembered in this browser.
+
+- **Play automatically after** is off until you turn it on. With the buffer running, a **180** or a **checkout** then plays on Stage 3.5 seconds after the dart is scored. Untick either one to skip it. Undo during those 3.5 seconds cancels the replay.
+- **Length** is 5, 10, 15 or 20 seconds, 10 by default, and includes the 3.5 seconds of reaction. Clips start on a keyframe, so they can run up to a second longer. It also applies to **Replay now**. The saved clip always keeps the whole buffer.
+- **Playback speed** (1×, 0.75×, 0.5×) applies to Stage and to previews. Downloads stay at normal speed.
+- **Show player and score** adds a bar below the picture with the score at the moment of the highlight. Older clips show their title instead.
+
+A replay covers the live score on Stage until it ends. Scoring continues underneath. Click Stage or press Escape there to end it early.
+
+### Highlight reel
+
+**Highlight reel** collects this tournament's 180s and checkouts, oldest first. Tick or untick **In reel** on any clip, including manual saves. A visit that was undone and entered again appears once. **Preview reel** plays on the scorer, **Play reel on Stage** on Stage, and **Stop Stage playback** ends whatever Stage is playing.
+
+**Export as one file** joins the clips into one WebM without re-encoding. Stop the buffer first. The file runs at normal speed without the score bar. Board 2 has its own reel on its own laptop.
 
 ### Change views during a match
 

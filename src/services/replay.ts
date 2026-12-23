@@ -1,6 +1,10 @@
-import { ArrayBufferTarget, Muxer } from 'webm-muxer';
+import { ArrayBufferTarget, FileSystemWritableFileStreamTarget, Muxer } from 'webm-muxer';
 import { paintReplay, type Corner, type Layout } from './replayLayout.ts';
 import { BOARD } from './autodarts.ts';
+import type { ClipInfo } from './replayMoment.ts';
+import { joinClips } from './replayReel.ts';
+
+const WIDTH = 1280, HEIGHT = 720;
 
 export interface Clip {
   id: string;
@@ -9,6 +13,23 @@ export interface Clip {
   title: string;
   at: number;
   video: Blob;
+  /** Missing on clips saved by older versions, and on clips saved before the first dart. */
+  info?: ClipInfo;
+  /** The visit an automatic highlight belongs to. */
+  moment?: string;
+  /** The host's choice for the reel. Unset follows the default. */
+  reel?: boolean;
+}
+
+/** Write clips into one WebM on disk. */
+export async function exportReel(clips: Clip[], stream: FileSystemWritableFileStream) {
+  try {
+    await joinClips(clips, new Muxer({ target: new FileSystemWritableFileStreamTarget(stream), video: { codec: 'V_VP8', width: WIDTH, height: HEIGHT } }));
+    await stream.close();
+  } catch (error) {
+    await stream.abort().catch(() => undefined);
+    throw error;
+  }
 }
 
 export async function clipStore(action: 'list' | 'save' | 'remove', tournament: string, clip?: Clip): Promise<Clip[]> {
@@ -94,8 +115,8 @@ export async function recordReplay(playerId: string, board: string, onError: (me
   onChange: (sources: ReplaySources, warning?: string) => void = () => {}) {
   if (!window.VideoEncoder) throw Error('Use Chrome or Edge on localhost or HTTPS.');
   const canvas = document.createElement('canvas');
-  const width = canvas.width = 1280;
-  const height = canvas.height = 720;
+  const width = canvas.width = WIDTH;
+  const height = canvas.height = HEIGHT;
   const ctx = canvas.getContext('2d', { alpha: false })!;
   const chunks: EncodedVideoChunk[] = [];
   let interval: number | undefined;
@@ -199,8 +220,10 @@ export async function recordReplay(playerId: string, board: string, onError: (me
       corner = position;
       lastKey = -Infinity;
     },
-    save() {
-      const first = chunks.findIndex(c => c.type === 'key');
+    /** Everything in the buffer, or roughly the last few seconds (cut at a keyframe, up to a second early). */
+    save(seconds = Infinity) {
+      const from = (chunks.at(-1)?.timestamp ?? 0) - seconds * 1_000_000;
+      const first = Math.max(chunks.findIndex(c => c.type === 'key'), chunks.findLastIndex(c => c.type === 'key' && c.timestamp <= from));
       if (first < 0 || chunks.length - first < 2) throw Error('Buffer warming up. Try again in a moment.');
       const mux = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'V_VP8', width, height }, firstTimestampBehavior: 'offset' });
       for (const chunk of chunks.slice(first)) mux.addVideoChunk(chunk);

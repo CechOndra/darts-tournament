@@ -2,6 +2,8 @@
 
 Start with **slow-motion playback** on the scorer and Stage. It's the smallest independently testable improvement and works with existing clips. The order below is a recommendation. The owner likes all five ideas and hasn't chosen a priority yet.
 
+**Update, 23 December 2026.** Slow motion, score overlays, opt-in instant replays and the highlight reel are implemented in the working tree and described in [the guide](docs/autodarts.md). Dart-impact zoom and spectator highlights remain. Logic lives in `src/services/replayPlayback.ts`, `replayMoment.ts` and `replayReel.ts`, and shared playback in `src/pages/stage/ReplayScreen.tsx`. Run Vitest from a folder path with a capital `C:`. A lowercase drive letter makes every test file fail to load.
+
 ## Before editing
 
 - The local branch is `feature/two-board-tournaments`. The last replay implementation commit at handoff was `f89addd`. The branch has not been merged or deployed.

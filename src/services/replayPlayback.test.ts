@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { RATES, readPlayback, readPrefs, replayRate, replayTimeout } from './replayPlayback.ts';
+
+const clip = { id: 'a', tournament: 't', match: 'm', title: 'Ann · 180', at: 1, video: new Blob(['x']) };
+
+describe('replay playback', () => {
+  it('accepts the offered speeds and falls back to normal speed', () => {
+    for (const rate of RATES) expect(replayRate(rate)).toBe(rate);
+    for (const bad of [undefined, null, 0, -1, 2, NaN, Infinity, '0.5', {}]) expect(replayRate(bad)).toBe(1);
+  });
+
+  it('allows a full buffer to finish at every speed, and still gives up', () => {
+    for (const rate of RATES) {
+      expect(replayTimeout(rate)).toBeGreaterThan(22_000 / rate);
+      expect(replayTimeout(rate)).toBeLessThanOrEqual(60_000);
+    }
+  });
+
+  it('plays legacy messages at normal speed', () => {
+    expect(readPlayback(clip, 't')).toEqual({ clips: [clip], rate: 1, overlay: true });
+  });
+
+  it('reads a reel, and an empty one as stop', () => {
+    expect(readPlayback({ tournament: 't', clips: [clip, clip], rate: 0.5, overlay: false }, 't')).toEqual({ clips: [clip, clip], rate: 0.5, overlay: false });
+    expect(readPlayback({ tournament: 't', clips: [] }, 't')?.clips).toEqual([]);
+  });
+
+  it('ignores other boards and malformed messages', () => {
+    expect(readPlayback(clip, 't:2')).toBeNull();
+    expect(readPlayback({ ...clip, video: 'no' }, 't')).toBeNull();
+    expect(readPlayback({ tournament: 't', clips: [clip, null] }, 't')).toBeNull();
+    expect(readPlayback(null, 't')).toBeNull();
+  });
+
+  it('keeps automatic replays off until the host opts in', () => {
+    const defaults = { rate: 1, overlay: true, instant: false, moments: ['max', 'checkout'], seconds: 10 };
+    for (const saved of [null, {}, 'x', { rate: 9, instant: 'yes', moments: 'max', seconds: 999 }]) expect(readPrefs(saved)).toEqual(defaults);
+    const chosen = { rate: 0.5, overlay: false, instant: true, moments: ['checkout'], seconds: 5 };
+    expect(readPrefs(chosen)).toEqual(chosen);
+    expect(readPrefs({ moments: [] }).moments).toEqual([]);
+  });
+});
