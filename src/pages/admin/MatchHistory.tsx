@@ -30,6 +30,32 @@ const readExcluded = (): string[] => {
 
 const date = (ms: number) => new Date(ms).toLocaleDateString([], { dateStyle: 'medium' });
 
+/** One finished match, a column per player. */
+function MatchStats({ record }: { record: MatchRecord }) {
+  const totals = playerTotals([record]);
+  const players = record.players.map((p) => ({ ...p, total: totals.find((t) => t.id === p.id)! }));
+  return (
+    <div className="overflow-x-auto border-t border-border-subtle p-3">
+      <table className="w-full">
+        <thead>
+          <tr>
+            <th />
+            {players.map((p) => <th key={p.id} className="p-1.5 text-center">{p.name}{p.side === record.winner && ' 🏆'}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {[...STATS.filter((s) => !['Played', 'Won'].includes(s.label)), { label: 'Darts', value: null }, { label: 'Points scored', value: null }].map((s) => (
+            <tr key={s.label} className="border-t border-border-subtle">
+              <th className="p-1.5 text-left font-normal text-text-muted">{s.label}</th>
+              {players.map((p) => <td key={p.id} className="p-1.5 text-center font-mono tabular-nums">{s.value ? s.value(p.total) : s.label === 'Darts' ? p.darts : p.points}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /** Statistics over finished tournament games and one-off matches that are not in the trash. */
 export function MatchHistory() {
   const { api } = useControl();
@@ -148,10 +174,16 @@ export function MatchHistory() {
             <h3 className="font-display text-sm tracking-widest text-text-muted uppercase">Matches ({shown.length})</h3>
             <ul className="space-y-2">
               {shown.map((r) => (
-                <li key={r.id} className="surface flex flex-wrap items-center gap-x-3 p-3 text-sm">
-                  <span className="min-w-0 flex-1 truncate">{r.name}</span>
-                  <span className="font-mono font-bold">{r.legs[0]} - {r.legs[1]}</span>
-                  <span className="text-xs text-text-muted">{r.tournament ? `${r.tournament.name} · ` : ''}{date(r.at)} · {r.startingScore} · {r.ranked ? 'Ranked' : 'Fun'}</span>
+                <li key={r.id} className="surface text-sm">
+                  <details>
+                    <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 p-3">
+                      <span className="min-w-0 flex-1 truncate">{r.name}</span>
+                      <span className="font-mono font-bold">{r.legs[0]} - {r.legs[1]}</span>
+                      <span className="text-xs text-text-muted">{r.tournament ? `${r.tournament.name} · ` : ''}{date(r.at)} · {r.startingScore} · {r.ranked ? 'Ranked' : 'Fun'}</span>
+                      <span className="text-xs font-semibold underline">Stats</span>
+                    </summary>
+                    <MatchStats record={r} />
+                  </details>
                 </li>
               ))}
             </ul>

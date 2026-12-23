@@ -35,6 +35,28 @@ export function HistoryView() {
   );
 }
 
+/** One finished game, a column per player in finishing order. */
+function GameStats({ record }: { record: FfaRecord }) {
+  // Totals leave guests out; one game shows everybody.
+  const totals = ffaTotals([{ ...record, players: record.players.map((p) => ({ ...p, guest: false })) }]);
+  const players = [...record.players].sort((a, b) => a.place - b.place).map((p) => totals.find((t) => t.id === p.id)!);
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full">
+        <thead><tr><th />{players.map((p) => <th key={p.id} className="p-1.5 text-center">{p.name}</th>)}</tr></thead>
+        <tbody>
+          {STATS.filter((s) => !['Games', 'Won', 'Win %', 'Avg place'].includes(s.label)).map((s) => (
+            <tr key={s.label} className="border-t border-border-subtle">
+              <th className="p-1.5 text-left font-normal text-text-muted">{s.label}</th>
+              {players.map((p) => <td key={p.id} className="p-1.5 text-center font-mono tabular-nums">{s.value(p)}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /** Statistics per player over finished free-for-all games (not in the trash), with filters. */
 function FfaHistory() {
   const { api } = useControl();
@@ -118,6 +140,10 @@ function FfaHistory() {
                       <span key={p.id}>{i > 0 && ' · '}<strong className={p.place === 1 ? 'text-accent-gold' : ''}>{p.place}. {p.name}</strong> <span className="text-text-muted">({p.legs})</span></span>
                     ))}
                   </p>
+                  <details>
+                    <summary className="cursor-pointer text-xs font-semibold underline">Stats</summary>
+                    <GameStats record={r} />
+                  </details>
                 </li>
               ))}
             </ul>
