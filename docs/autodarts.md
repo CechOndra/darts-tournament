@@ -24,6 +24,16 @@ In **Replays**, choose a board angle with detection running, a separate player w
 
 Saved clips are grouped by tournament in IndexedDB. Download important clips before clearing site data, changing origins or running low on disk. Delete unwanted clips locally. No video is sent to Supabase or guest phones. Inform people before recording them.
 
+### Change views during a match
+
+Open **Replays** while recording. Change **AutoDarts angle** or **Player camera**. Use **Refresh cameras** after connecting a new webcam. The previous feed stays on while the next opens. If it cannot open, the previous selection remains. Keep at least one camera on. Camera selection does not change scoring or the AutoDarts setup.
+
+Use **Name this angle** after checking the preview. For example, type **A20** for a camera mounted above 20. Names are reminders for the current scorer session, not permanent hardware identities. They reset when the page reloads, the scorer is locked, or the browser reports a camera device change. Verify the angles after moving a camera or reconfiguring AutoDarts.
+
+With both feeds open, use **Player + inset**, **Board + inset**, **Side by side**, **Player only** or **Board only**. The first two support all four inset corners. Side by side centers and crops the player while keeping the whole board picture. Single-view layouts leave the other camera active for quick switches. Select **Off** to release that feed. A saved replay contains the layout changes as they happened. Earlier footage cannot be reframed.
+
+If the webcam and browser expose focus controls, **Player focus** lets you switch between automatic and manual focus. Use a volunteer at the throwing line to set manual focus with the distance slider if available. Watch for blur when the player walks toward the board. Focus affects the player picture only.
+
 ## One-board highlight rehearsal
 
 Run `npm run rehearsal` and open [the rehearsal page](http://127.0.0.1:5186/scripts/rehearsal.html). Choose **Start one-board test**. Open **Scorer** and **Stage** in separate windows of the same browser profile. Enter **2468** on the scorer. The match starts at 301 with double out. No Supabase tournament is involved.

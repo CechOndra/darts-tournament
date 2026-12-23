@@ -1,4 +1,5 @@
 import { ArrayBufferTarget, Muxer } from 'webm-muxer';
+import { paintReplay, type Corner, type Layout } from './replayLayout.ts';
 import { BOARD } from './autodarts.ts';
 
 export interface Clip {
@@ -29,16 +30,69 @@ export async function clipStore(action: 'list' | 'save' | 'remove', tournament: 
   });
 }
 
-// Encode once. Keep only the last 20s plus the preceding keyframe, so every
-// export is independently playable without restarting capture or transcoding.
-export async function recordReplay(playerId: string, board: string, onError: (message: string) => void) {
-  if (!window.VideoEncoder) throw Error('Use Chrome or Edge on localhost or HTTPS.');
-  if (!playerId && !board) throw Error('Choose a camera first.');
-  const player = document.createElement('video');
-  player.muted = true;
-  player.playsInline = true;
+type Player = { id: string; video: HTMLVideoElement; track: MediaStreamTrack };
+type Angle = { id: string; image: HTMLImageElement };
+
+export interface ReplaySources {
+  player: string;
+  board: string;
+  track?: MediaStreamTrack;
+}
+
+function releasePlayer(player?: Player) {
+  if (!player) return;
+  player.track.onended = null;
+  player.track.stop();
+  player.video.srcObject = null;
+}
+
+function releaseAngle(angle?: Angle) {
+  if (!angle) return;
+  angle.image.onerror = null;
+  angle.image.removeAttribute('src');
+}
+
+async function openPlayer(id: string): Promise<Player> {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: {
+    deviceId: { exact: id }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 },
+  } });
+  const video = document.createElement('video');
+  const track = stream.getVideoTracks()[0]!;
+  video.muted = true;
+  video.playsInline = true;
+  video.srcObject = stream;
+  try {
+    await video.play();
+    if (track.readyState !== 'live') throw Error('Player camera disconnected.');
+    return { id, video, track };
+  } catch (error) {
+    releasePlayer({ id, video, track });
+    throw error;
+  }
+}
+
+async function openAngle(id: string): Promise<Angle> {
   const image = new Image();
   image.crossOrigin = 'anonymous';
+  let failed = false;
+  image.onerror = () => { failed = true; };
+  image.src = BOARD + '/api/streams/cams/' + id;
+  // A continuous MJPEG response need not finish loading. Wait for its first frame.
+  const deadline = performance.now() + 6000;
+  while (!image.naturalWidth && !failed && performance.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  if (failed || !image.naturalWidth) {
+    releaseAngle({ id, image });
+    throw Error('No board picture. Check AutoDarts detection and local network access.');
+  }
+  return { id, image };
+}
+
+// The encoder and keyframe history survive camera and composition changes.
+export async function recordReplay(playerId: string, board: string, onError: (message: string) => void,
+  onChange: (sources: ReplaySources, warning?: string) => void = () => {}) {
+  if (!window.VideoEncoder) throw Error('Use Chrome or Edge on localhost or HTTPS.');
   const canvas = document.createElement('canvas');
   const width = canvas.width = 1280;
   const height = canvas.height = 720;
@@ -46,8 +100,12 @@ export async function recordReplay(playerId: string, board: string, onError: (me
   const chunks: EncodedVideoChunk[] = [];
   let interval: number | undefined;
   let closed = false;
+  let switching = false;
   let lastKey = -Infinity;
-  let stream: MediaStream | undefined;
+  let player: Player | undefined;
+  let angle: Angle | undefined;
+  let layout: Layout = 'playerMain';
+  let corner: Corner = 'BR';
   const encoder = new VideoEncoder({
     output(chunk) {
       chunks.push(chunk);
@@ -58,9 +116,8 @@ export async function recordReplay(playerId: string, board: string, onError: (me
   function stop() {
     closed = true;
     clearInterval(interval);
-    image.removeAttribute('src');
-    stream?.getTracks().forEach(t => t.stop());
-    player.srcObject = null;
+    releaseAngle(angle);
+    releasePlayer(player);
     if (encoder.state !== 'closed') encoder.close();
     chunks.length = 0;
   }
@@ -69,35 +126,57 @@ export async function recordReplay(playerId: string, board: string, onError: (me
     stop();
     onError(message);
   }
+  function changed(warning?: string) {
+    lastKey = -Infinity;
+    onChange({ player: player?.id ?? '', board: angle?.id ?? '', track: player?.track }, warning);
+  }
+  function lost(source: 'player' | 'board') {
+    if (closed) return;
+    if (source === 'player') { releasePlayer(player); player = undefined; }
+    else { releaseAngle(angle); angle = undefined; }
+    const message = source === 'player' ? 'Player camera disconnected.' : 'Board preview disconnected.';
+    if (!player && !angle) fail(message);
+    else changed(message + ' Recording continues on the remaining camera.');
+  }
+  async function switchSources(nextPlayer: string, nextBoard: string) {
+    if (!nextPlayer && !nextBoard) throw Error('Keep one camera on or stop the buffer.');
+    if (closed || switching) throw Error('Camera switch unavailable.');
+    switching = true;
+    let incomingPlayer: Player | undefined;
+    let incomingAngle: Angle | undefined;
+    try {
+      // Open replacements first. A failed request must leave the live feeds alone.
+      if (nextPlayer && nextPlayer !== player?.id) incomingPlayer = await openPlayer(nextPlayer);
+      if (nextBoard && nextBoard !== angle?.id) incomingAngle = await openAngle(nextBoard);
+      if (closed) throw Error('Recording stopped.');
+      if ((nextPlayer && !(incomingPlayer ?? player)) || (nextBoard && !(incomingAngle ?? angle))) {
+        throw Error('Camera disconnected during switch.');
+      }
+      if (nextPlayer !== player?.id) {
+        releasePlayer(player);
+        player = incomingPlayer;
+        if (player) player.track.onended = () => lost('player');
+      }
+      if (nextBoard !== angle?.id) {
+        releaseAngle(angle);
+        angle = incomingAngle;
+        if (angle) angle.image.onerror = () => lost('board');
+      }
+      changed();
+    } catch (error) {
+      releasePlayer(incomingPlayer);
+      releaseAngle(incomingAngle);
+      throw error;
+    } finally { switching = false; }
+  }
   try {
+    await switchSources(playerId, board);
     encoder.configure({ codec: 'vp8', width, height, bitrate: 3_000_000, framerate: 25, latencyMode: 'realtime' });
-    if (playerId) {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: {
-        deviceId: { exact: playerId }, width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: 30, max: 30 },
-      } });
-      player.srcObject = stream;
-      await player.play();
-      stream.getVideoTracks()[0]!.onended = () => fail('Player camera disconnected.');
-    }
-    if (board) {
-      image.onerror = () => fail('Board preview unavailable. Start detection or choose player only.');
-      image.src = BOARD + '/api/streams/cams/' + board;
-    }
-    const start = performance.now();
     interval = window.setInterval(() => {
       if (encoder.encodeQueueSize > 2) return;
       const now = performance.now();
-      if (board && !image.naturalWidth) {
-        if (now - start > 6000) fail('No board picture. Check detection and local network access.');
-        return;
-      }
       try {
-        ctx.drawImage(playerId ? player : image, 0, 0, width, height);
-        if (board && playerId) {
-          ctx.fillStyle = '#fff';
-          ctx.fillRect(828, 460, 436, 246);
-          ctx.drawImage(image, 830, 462, 432, 242);
-        }
+        paintReplay(ctx, layout, corner, player?.video, angle?.image);
         const frame = new VideoFrame(canvas, { timestamp: Math.round(now * 1000) });
         const keyFrame = now - lastKey >= 1000;
         try { encoder.encode(frame, { keyFrame }); } finally { frame.close(); }
@@ -109,7 +188,12 @@ export async function recordReplay(playerId: string, board: string, onError: (me
     throw error;
   }
   return {
-    stop, canvas,
+    stop, canvas, switchSources,
+    compose(next: Layout, position: Corner) {
+      layout = next;
+      corner = position;
+      lastKey = -Infinity;
+    },
     save() {
       const first = chunks.findIndex(c => c.type === 'key');
       if (first < 0 || chunks.length - first < 2) throw Error('Buffer warming up. Try again in a moment.');

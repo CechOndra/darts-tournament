@@ -1,0 +1,84 @@
+import { useState } from 'react';
+import { layouts, replayTiles, type Layout, type Corner } from '../../services/replayLayout.ts';
+
+type CompositionProps = {
+  layout: Layout;
+  corner: Corner;
+  change: (layout: Layout, corner: Corner) => void;
+};
+
+export function Composition({ layout, corner, change }: CompositionProps) {
+  return <div className="space-y-2">
+    <div role="group" aria-label="Recording layout" className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+      {(Object.keys(layouts) as Layout[]).map(item =>
+        <button key={item} type="button" aria-pressed={layout === item} onClick={() => change(item, corner)}
+          className={'flex flex-col items-center gap-1 rounded-lg border-2 px-1 py-2 text-xs font-bold ' +
+            (layout === item ? 'border-border-strong bg-accent-primary text-on-primary' : 'border-border-subtle bg-bg-surface')}>
+          <svg width="64" height="36" viewBox="0 0 1280 720" className="rounded" aria-hidden>
+            <rect width="1280" height="720" fill="#19222f" />
+            {replayTiles(item, corner, true, true).map(({ source, x, y, w, h }) =>
+              <g key={source}>
+                <rect x={x} y={y} width={w} height={h} fill={source === 'board' ? '#ffd465' : '#98d6f8'} stroke="#141414" strokeWidth="30" />
+                <text x={x+w/2} y={y+h/2} dy=".35em" textAnchor="middle" fill="#141414" fontSize={Math.min(h * .74, 320)}>
+                  {source === 'board' ? 'B' : 'P'}
+                </text>
+              </g>)}
+          </svg>
+          {layouts[item]}
+        </button>)}
+    </div>
+    {(layout === 'boardMain' || layout === 'playerMain') &&
+      <label className="flex items-center gap-2 font-semibold">Inset position
+        <select className="min-w-0 rounded-md bg-bg-elevated p-2" value={corner} onChange={e => change(layout, e.target.value as Corner)}>
+          <option value="BR">Bottom right</option><option value="BL">Bottom left</option>
+          <option value="TR">Top right</option><option value="TL">Top left</option>
+        </select>
+      </label>}
+  </div>;
+}
+
+interface FocusSettings { focusMode?: string; focusDistance?: number }
+interface FocusCapabilities { focusMode?: string[]; focusDistance?: { min: number; max: number; step: number } }
+
+export function PlayerFocus({ track }: { track: MediaStreamTrack }) {
+  const caps = (track.getCapabilities?.() ?? {}) as FocusCapabilities;
+  const [settings, setSettings] = useState<FocusSettings>(() => track.getSettings() as FocusSettings);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const range = caps.focusDistance;
+  const modes = caps.focusMode ?? [];
+  if (!modes.includes('manual') || !modes.includes('continuous')) {
+    return <p className="text-xs text-text-muted">This camera and browser do not expose an autofocus switch.</p>;
+  }
+  async function apply(request: FocusSettings) {
+    setBusy(true);
+    setError('');
+    try {
+      await track.applyConstraints({ ...track.getConstraints(), advanced: [request as MediaTrackConstraintSet] });
+      const actual = track.getSettings() as FocusSettings;
+      setSettings(actual);
+      if (actual.focusMode !== request.focusMode || (request.focusDistance !== undefined &&
+        (actual.focusDistance === undefined || Math.abs(actual.focusDistance - request.focusDistance) > (range?.step || 0.01)))) {
+        setError('The camera did not confirm the requested focus.');
+      }
+    } catch { setError('Focus change unavailable. Check your webcam controls.'); }
+    finally { setBusy(false); }
+  }
+  return <div className="space-y-1">
+    <label className="flex items-center gap-2 font-semibold">Player focus
+      <select className="rounded-md bg-bg-elevated p-2" disabled={busy} value={settings.focusMode ?? ''}
+        onChange={e => void apply({ focusMode: e.target.value })}>
+        {!['manual', 'continuous'].includes(settings.focusMode ?? '') && <option value={settings.focusMode ?? ''} disabled>Camera default</option>}
+        <option value="continuous">Autofocus</option>
+        <option value="manual">Manual</option>
+      </select>
+    </label>
+    {settings.focusMode === 'manual' && range && range.max > range.min &&
+      <label className="flex items-center gap-3">Focus distance
+        <input type="range" min={range.min} max={range.max} step={range.step || 'any'} disabled={busy}
+          value={settings.focusDistance ?? range.min}
+          onChange={e => void apply({ focusMode: 'manual', focusDistance: e.target.valueAsNumber })} />
+      </label>}
+    {error && <p role="status">{error}</p>}
+  </div>;
+}
