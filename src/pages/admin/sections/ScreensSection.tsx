@@ -7,7 +7,7 @@ import { useControl } from '../../../hooks/ControlProvider.tsx';
 import { useDispatch } from '../../../hooks/TransportProvider.tsx';
 import { useAsyncAction } from '../../../hooks/useTransport.ts';
 import { describeControlError } from '../../../services/control/index.ts';
-import { appUrl, openAppWindow, type AppRoute } from '../../../services/links.ts';
+import { openAppWindow, shareUrl, type AppRoute } from '../../../services/links.ts';
 
 /** One-click windows for every screen, plus the guest link / QR. */
 export function ScreensSection({ state, isLive }: { state: TournamentState; isLive: boolean }) {
@@ -15,7 +15,7 @@ export function ScreensSection({ state, isLive }: { state: TournamentState; isLi
   const [copied, setCopied] = useState(false);
   // Not live: pin the links to this tournament so the preview shows it.
   const pin = isLive ? null : (state.meta?.id ?? null);
-  const guest = appUrl('', pin);
+  const guest = shareUrl('', pin);
   const qrOnStage = state.stageOverlay?.kind === 'QR';
   const screens: { route: AppRoute; label: string; icon: typeof Monitor }[] = [
     { route: 'stage', label: 'Stage (projector)', icon: Monitor },

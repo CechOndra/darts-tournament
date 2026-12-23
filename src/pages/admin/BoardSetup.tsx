@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { matchNumber, teamName } from '../../engine/selectors.ts';
 import type { TournamentState } from '../../engine/state.ts';
 import { useDispatch } from '../../hooks/TransportProvider.tsx';
-import { appUrl } from '../../services/links.ts';
+import { appUrl, shareUrl } from '../../services/links.ts';
 import { Button, Notice, Select } from '../../components/ui.tsx';
 
 export function BoardSetup({ state }: { state: TournamentState }) {
   const dispatch = useDispatch();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [copied, setCopied] = useState(0);
   if (!state.meta || state.meta.kind || state.ffa) return null;
   const id = state.meta.id;
   const playing = !!(state.live || state.secondLive);
@@ -58,6 +59,8 @@ export function BoardSetup({ state }: { state: TournamentState }) {
         <div className="mt-1 flex gap-4 text-sm">
           {(['scorer', 'stage'] as const).map(route => <a key={route} className="py-2 text-accent-gold underline" target="_blank" rel="noopener"
             href={appUrl(route, id) + '&board=' + (i + 1)}>Board {i + 1} {route}</a>)}
+          <Button size="sm" variant="ghost" onClick={() => void navigator.clipboard?.writeText(shareUrl('scorer', id) + '&board=' + (i + 1)).then(() => setCopied(i + 1))}>
+            {copied === i + 1 ? 'Copied' : 'Copy scorer link for another device'}</Button>
         </div>
       </div>)}
     </>}

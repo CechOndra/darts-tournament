@@ -8,7 +8,7 @@ import { useAsyncAction } from '../../../hooks/useTransport.ts';
 import { describeControlError } from '../../../services/control/index.ts';
 import { countActiveScorers, countByRole, scorerConflict } from '../../../services/presence.ts';
 import { recallPin } from '../../../services/pinMemory.ts';
-import { appUrl } from '../../../services/links.ts';
+import { shareUrl } from '../../../services/links.ts';
 import { isRemote } from '../../../engine/oneOff.ts';
 import { useTournamentState } from '../../../hooks/TransportProvider.tsx';
 import { backupFileName, createBackup, parseBackup, rotatePinAndKick } from '../../../services/tournamentOps.ts';
@@ -240,7 +240,7 @@ export function LiveOpsSection({ state }: { state: TournamentState }) {
 /** Remote play: what to send the other players. The scorer link follows the live match, so a rematch needs no new link. */
 function RemoteInvite({ pin }: { pin: string | null }) {
   const [copied, setCopied] = useState(false);
-  const link = appUrl('scorer');
+  const link = shareUrl('scorer');
   const text = `Darts: open ${link}${pin ? ` and type the PIN ${pin}` : ''}, then pick who you are.`;
   const share = async () => {
     try {

@@ -17,7 +17,7 @@ import { MatchSetup } from './admin/MatchSetup.tsx';
 import { FfaPage } from './admin/FfaPage.tsx';
 import { PracticePage } from './admin/PracticePage.tsx';
 import { BOT_MATCH_PREFIX } from '../engine/botMatch.ts';
-import { appUrl, openAppWindow } from '../services/links.ts';
+import { openAppWindow, shareUrl } from '../services/links.ts';
 import { createId, getClientId } from '../services/transport/ids.ts';
 import { createLiveMatch, randomPin } from '../services/tournamentOps.ts';
 import { LibrarySection } from './admin/LibrarySection.tsx';
@@ -119,7 +119,7 @@ function AdminConsole() {
               <p>
                 Scorer PIN: <strong className="font-mono text-3xl tracking-[0.3em] text-accent-gold">{started}</strong>
               </p>
-              <QrCode url={appUrl('scorer')} size={180} label="QR code of the scorer screen" />
+              <QrCode url={shareUrl('scorer')} size={180} label="QR code of the scorer screen" />
               <p className="text-sm text-text-muted">Scan on the tablet or phone that will keep score, then enter the PIN.</p>
               <div className="flex flex-wrap justify-center gap-2">
                 <Button onClick={() => openAppWindow('scorer')}>Open scorer here</Button>
@@ -128,7 +128,7 @@ function AdminConsole() {
               {/* Pinned to this match, so a link sent to someone keeps showing it after you switch screens. */}
               <div className="flex flex-wrap justify-center gap-2">
                 <ScorerLink id={selectedId} />
-                <CopyLink label="Copy watch link" url={appUrl('', selectedId)} />
+                <CopyLink label="Copy watch link" url={shareUrl('', selectedId)} />
               </div>
               <p className="text-sm text-text-muted">To send online: the scorer link needs the PIN and lets them enter darts. The watch link only shows the match.</p>
             </div>
@@ -238,5 +238,5 @@ function AdminConsole() {
 /** Remote players' phones must follow the live match (a rematch is a new match), so their link is not pinned. */
 function ScorerLink({ id }: { id: string }) {
   const remote = isRemote(useTournamentState());
-  return <CopyLink label={remote ? 'Copy invite link' : 'Copy scorer link'} url={appUrl('scorer', remote ? null : id)} />;
+  return <CopyLink label={remote ? 'Copy invite link' : 'Copy scorer link'} url={shareUrl('scorer', remote ? null : id)} />;
 }

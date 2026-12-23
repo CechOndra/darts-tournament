@@ -10,6 +10,10 @@ Use Chrome or Edge on the laptop connected to the cameras. Open the scorer and S
 4. Choose **Auto** on one scorer only. Scoring begins during active match play. Leave the other laptop in **Manual**. Remote games keep their own controls. Without the Admin setting below, a scorer starts on Manual.
 5. The local feed uses the Board Manager state socket and periodic HTTP reconciliation. It counts new positions in the physical visit. Always clear the board before changing modes or after a reconnect. Never run two scoring tabs for one board.
 
+### This laptop on localhost, everyone else on the live site
+
+Scorer, cameras, replays and Stage run on this laptop. Scores go through Supabase, so phones, tablets and a second scorer can use the live site. Use **Stage** and **Scorer** buttons in this laptop's Admin to open them here. QR codes and copied links point to the live site, because other devices cannot open this laptop's localhost. All devices must run the same version: publish this one before the event. Scoring needs internet access.
+
 ### Set it once in Admin
 
 Open the event on the laptop with AutoDarts and go to **Admin > Live > Screens & Guest Link** (for a free-for-all, **Screens** on its admin page).

@@ -154,7 +154,8 @@ Passed the unit tests and browser tests (Playwright) with a simulated board and 
 - [ ] 10.7 Player and score bar, highlight reel, a downloaded clip and the reel exported as one file (both with the close-ups)
 - [ ] 10.8 Free-for-all: a bust returns to the score before the visit, averages look right, the light-blue thrower is readable
 - [ ] 10.9 Stats of a finished match open from the history page
-- [ ] 10.10 A long evening with recording on: the laptop keeps up and detection is as good as without recording
+- [ ] 10.10 Laptop on localhost with a phone on the live site (after publishing): the QR code on Stage opens the live site, and scores from AutoDarts show up on the phone
+- [ ] 10.11 A long evening with recording on: the laptop keeps up and detection is as good as without recording
 
 ## Done
 

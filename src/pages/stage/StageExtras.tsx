@@ -10,7 +10,7 @@ import type { TournamentState } from '../../engine/state.ts';
 import { useTransportContext } from '../../hooks/TransportProvider.tsx';
 import { useTournamentStats } from '../../hooks/useStats.ts';
 import { playCrowdSound } from '../../services/audio/sound.ts';
-import { appUrl } from '../../services/links.ts';
+import { shareUrl } from '../../services/links.ts';
 import { CROWD_EVENT, type CrowdSoundEvent } from '../../services/soundboardOps.ts';
 import { FutCardFor, UltimateTeamView } from '../../components/fut/FutViews.tsx';
 import { ultimateTeam } from '../../engine/stats.ts';
@@ -19,7 +19,7 @@ import { ultimateTeam } from '../../engine/stats.ts';
 export function JoinQr({ size = 200 }: { size?: number }) {
   return (
     <div className="flex items-center gap-4 rounded-xl border border-border-subtle bg-bg-surface p-4">
-      <QrImage url={appUrl('')} size={size} label="QR code to join on your phone" />
+      <QrImage url={shareUrl('')} size={size} label="QR code to join on your phone" />
       <div className="max-w-56 space-y-1">
         <p className="flex items-center gap-2 font-display text-2xl tracking-wide uppercase">
           <QrCode size={24} aria-hidden /> Join on your phone
@@ -39,7 +39,7 @@ export function StageOverlayView({ state }: { state: TournamentState }) {
     return (
       <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-10 rounded-lg bg-bg-primary/95">
         <p className="font-display text-7xl tracking-wide uppercase">Join on your phone</p>
-        <QrImage url={appUrl('')} size={560} label="QR code to join on your phone" />
+        <QrImage url={shareUrl('')} size={560} label="QR code to join on your phone" />
         <p className="text-3xl text-text-muted">Open your camera and point it at the code</p>
       </div>
     );
