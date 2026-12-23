@@ -1,3 +1,4 @@
+import type { BullDart } from '../engine/bullOff.ts';
 import { isValidDart, type DartInput, type Multiplier } from '../engine/scoring.ts';
 
 export const BOARD = 'http://127.0.0.1:3180';
@@ -25,6 +26,17 @@ export function parseDart(value: unknown): DartInput | null {
   return isValidDart({ segment, multiplier }) ? { segment, multiplier } : null;
 }
 
+/** Where a dart landed, in bullOff.ts units (AutoDarts uses the same scale, but its y grows upwards). Null when it did not stay in or was not located. */
+export function dartPosition(value: unknown): BullDart | null {
+  const dart = parseDart(value);
+  const { coordsX: x, coordsY: y, bouncer } = (value ?? {}) as { coordsX: number; coordsY: number; bouncer?: boolean };
+  if (!dart || bouncer || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  const r = Math.hypot(x, y);
+  if (dart.segment === 0 && r < 1) return null; // a miss "inside" the board has no real position
+  const k = r > 2 ? 2 / r : 1;
+  return { x: x * k, y: -y * k };
+}
+
 // A state is the entire physical visit. Never deduplicate by score (three T20s
 // are three different darts), or use the match log as a cursor after Undo.
 export class BoardVisit {
@@ -40,7 +52,7 @@ export class BoardVisit {
     this.blocked = false;
   }
 
-  accept(state: BoardState, visit: string | null, submit: (dart: DartInput) => void): string {
+  accept(state: BoardState, visit: string | null, submit: (dart: DartInput, raw: unknown) => unknown): string {
     if (!state.running || !['throw', 'takeout', 'takeoutInProgress'].includes(state.status) || !Array.isArray(state.throws)) {
       this.reset();
       return 'Board ' + state.status;
@@ -64,13 +76,14 @@ export class BoardVisit {
       this.blocked = true;
       return 'Check keypad · clear board';
     }
-    for (const dart of parsed.slice(this.seen.length)) {
-      if (!dart) {
+    for (const [i, dart] of parsed.entries()) {
+      if (i < this.seen.length) continue;
+      // `submit` answers false for a dart it cannot use.
+      if (!dart || submit(dart, darts[i]) === false) {
         this.blocked = true;
         return 'Unknown dart · enter manually';
       }
       this.seen.push(dart);
-      submit(dart);
     }
     return state.status === 'throw' ? 'Ready' : 'Clear board';
   }

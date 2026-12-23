@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { dartLabel, type DartInput } from '../../engine/scoring.ts';
-import { BoardVisit, listenBoard, setDetection } from '../../services/autodarts.ts';
+import type { BullDart } from '../../engine/bullOff.ts';
+import { BoardVisit, dartPosition, listenBoard, setDetection } from '../../services/autodarts.ts';
 import type { BoardTurn } from '../../services/boardTurn.ts';
 
 export type BoardMode = 'Manual' | 'Test' | 'Auto';
@@ -8,7 +9,7 @@ export type BoardMode = 'Manual' | 'Test' | 'Auto';
 interface Handlers {
   /** The visit a dart would count for right now. Must already include darts scored a moment ago. */
   turn: (clear: boolean) => BoardTurn;
-  score: (dart: DartInput) => unknown;
+  score: (dart: DartInput, at: BullDart | null) => unknown;
   /** A dart could not be saved: stop scoring automatically. */
   failed: () => void;
   /** Switch AutoDarts detection on if it is off (once per connection). */
@@ -50,13 +51,16 @@ export function useAutoDarts(mode: BoardMode, handlers: Handlers) {
           setStatus('Finish visit on keypad');
           return;
         }
-        const message = tracker.accept(board, key, dart => {
+        const message = tracker.accept(board, key, (dart, raw) => {
           if (!key || key !== turnKey()) return;
+          const at = dartPosition(raw);
+          // A bull-off dart is only worth its position: without one it has to be tapped.
+          if (key.startsWith('bull/') && !at) return false;
           setRecent(old => [...old.slice(-11), dartLabel(dart)]);
           // A frame can include multiple darts. Wait for each committed dart
           // so a bust or checkout cannot spill into another player's turn.
           if (mode === 'Auto') pending = pending.then(async () => {
-            if (active && key === turnKey()) await latest.current.score(dart);
+            if (active && key === turnKey()) await latest.current.score(dart, at);
           }).catch(() => {
             if (!active) return;
             active = false;

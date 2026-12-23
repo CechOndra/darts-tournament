@@ -1,3 +1,4 @@
+import { bullOrder, type BullDart } from './bullOff.ts';
 import { evaluateDart, type DartInput } from './scoring.ts';
 import type { CheckoutMode } from './types.ts';
 
@@ -23,6 +24,10 @@ export interface FfaConfig {
   avatars?: (string | null)[];
   /** Show the pictures on the screens (admin switch). */
   photos?: boolean;
+  /** A bull-off decides the throwing order (again on "Play again"). */
+  bullStart?: boolean;
+  /** Bull-off in progress: the darts so far, in throwing order. Nobody can score until it is done. */
+  bullOff?: BullDart[];
   /** The fortune wheel decides the throwing order, one place per spin; nobody can score until it is done. */
   wheel?: boolean;
   /** Seconds one spin takes (default 5). */
@@ -89,13 +94,13 @@ export interface FfaView {
   legs: FfaVisit[][];
   /** The visit the latest dart belongs to, and that dart. */
   latest: { dart: DartInput; visit: FfaVisit; leg: FfaVisit[] } | null;
-  /** The wheel is on but has not been spun yet. */
+  /** The wheel or the bull-off has not decided the order yet. */
   pendingStart: boolean;
   /** The most recent finished visit with its leg (what memes and the caller react to). */
   lastCompleted: { visit: FfaVisit; leg: FfaVisit[] } | null;
 }
 
-export const newFfa = (config: FfaConfig): FfaGame => ({ config: { ...config, bustResets: true }, darts: [] });
+export const newFfa = (config: FfaConfig): FfaGame => ({ config: { ...config, bustResets: true, bullOff: config.bullStart ? [] : undefined }, darts: [] });
 
 export function ffaView({ config, darts }: FfaGame): FfaView {
   const n = config.names.length;
@@ -161,7 +166,7 @@ export function ffaView({ config, darts }: FfaGame): FfaView {
     const v = [...legs[l]!].reverse().find((x) => x.complete);
     if (v) lastCompleted = { visit: v, leg: legs[l]! };
   }
-  return { leg, remaining, legsWon, current: winner ?? current, visit: open?.darts ?? [], lastVisit, legWinners, winner, stats, legs, latest, lastCompleted, pendingStart: !!config.wheel && !config.wheelDone };
+  return { leg, remaining, legsWon, current: winner ?? current, visit: open?.darts ?? [], lastVisit, legWinners, winner, stats, legs, latest, lastCompleted, pendingStart: (!!config.wheel && !config.wheelDone) || !!config.bullOff };
 }
 
 export const ffaThrow = (g: FfaGame, d: DartInput): FfaGame => {
@@ -172,11 +177,23 @@ export const ffaThrow = (g: FfaGame, d: DartInput): FfaGame => {
 /** Players the wheel has not placed yet (indexes in `names`). */
 export const wheelRemaining = (c: FfaConfig): number[] => c.names.map((_, i) => i).filter((i) => !c.picked?.includes(i));
 
+/** The players in a new order (`order[i]` = the old index of the player now in seat i). */
+function seated(c: FfaConfig, order: number[]): FfaConfig {
+  const by = <T,>(list: T[] | undefined) => list && order.map((i) => list[i]!);
+  return { ...c, names: by(c.names)!, ids: by(c.ids), nicknames: by(c.nicknames), avatars: by(c.avatars) };
+}
+
+/** One bull-off dart of the player whose turn it is. The last one puts everybody in order. */
+export function ffaBull(g: FfaGame, { x, y }: BullDart): FfaGame {
+  if (!g.config.bullOff || !Number.isFinite(x) || !Number.isFinite(y) || Math.hypot(x, y) > 2) return g;
+  const bullOff = [...g.config.bullOff, { x, y }];
+  const { next, order } = bullOrder(g.config.names.length, bullOff);
+  return { ...g, config: next === null ? { ...seated(g.config, order), bullOff: undefined } : { ...g.config, bullOff } };
+}
+
 /** Everyone placed: the players take their picked seats and the game can start. */
 function finishWheel(g: FfaGame, picked: number[], spin: FfaConfig['spin']): FfaGame {
-  const by = <T,>(list: T[] | undefined) => list && picked.map((i) => list[i]!);
-  const { names, ids, avatars, nicknames } = g.config;
-  return { ...g, config: { ...g.config, names: by(names)!, ids: by(ids), nicknames: by(nicknames), avatars: by(avatars), picked: undefined, wheelDone: true, spin } };
+  return { ...g, config: { ...seated(g.config, picked), picked: undefined, wheelDone: true, spin } };
 }
 
 /** One spin: `pick` (index in `names`) gets the next place. The last player left is placed without a spin. */
@@ -199,12 +216,11 @@ export function ffaSkipWheel(g: FfaGame, rest: number[]): FfaGame {
   return finishWheel(g, [...g.config.picked, ...rest], undefined);
 }
 
-/** Players in a new order (`order[i]` = the old index of the player now in seat i). Only before the first dart, never while the wheel runs. */
+/** Players in a new order (`order[i]` = the old index of the player now in seat i). Only before the first dart, never while the wheel runs. Ends a bull-off. */
 export function ffaReorder(g: FfaGame, order: number[]): FfaGame {
   const n = g.config.names.length;
   if (g.darts.length || (g.config.wheel && !g.config.wheelDone) || order.length !== n || new Set(order).size !== n || order.some((i) => !Number.isInteger(i) || i < 0 || i >= n)) return g;
-  const by = <T,>(list: T[] | undefined) => list && order.map((i) => list[i]!);
-  return { ...g, config: { ...g.config, names: by(g.config.names)!, ids: by(g.config.ids), nicknames: by(g.config.nicknames), avatars: by(g.config.avatars) } };
+  return { ...g, config: { ...seated(g.config, order), bullOff: undefined } };
 }
 
 /** A fresh game with the same players; a wheel game spins again. */
@@ -219,4 +235,5 @@ export function shuffled(n: number, rng: () => number = Math.random): number[] {
   }
   return order;
 }
-export const ffaUndo = (g: FfaGame): FfaGame => ({ ...g, darts: g.darts.slice(0, -1) });
+export const ffaUndo = (g: FfaGame): FfaGame =>
+  g.config.bullOff ? { ...g, config: { ...g.config, bullOff: g.config.bullOff.slice(0, -1) } } : { ...g, darts: g.darts.slice(0, -1) };

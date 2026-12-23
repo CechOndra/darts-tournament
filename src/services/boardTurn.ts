@@ -1,4 +1,6 @@
+import type { EngineAction } from '../engine/actions.ts';
 import { botTeamId } from '../engine/botMatch.ts';
+import { bullDartsNeeded, isBullDecision, type BullDart } from '../engine/bullOff.ts';
 import { ffaView } from '../engine/ffa.ts';
 import { computeMatchView } from '../engine/match.ts';
 import { upNextMatch } from '../engine/selectors.ts';
@@ -7,8 +9,24 @@ import type { TournamentState } from '../engine/state.ts';
 /** Which visit a detected dart belongs to; null while nobody may score. */
 export type BoardTurn = string | 'incomplete' | null;
 
+/** The bull-off dart to come: its visit key and how to save it. Null when there is no bull-off. */
+export function bullTurn(state: TournamentState | undefined): { key: string; action: (at: BullDart) => EngineAction } | null {
+  if (state?.ffa) return state.ffa.config.bullOff ? { key: 'bull/ffa', action: ({ x, y }) => ({ type: 'FFA_BULL', x, y }) } : null;
+  if (!state?.live || state.live.phase === 'POST_MATCH' || state.live.awaitingNextLeg != null) return null;
+  const view = computeMatchView(state);
+  const setup = view?.setup;
+  if (!view || !setup || view.winner || setup.firstTeam || view.dartsThrownInLeg > 0 || !isBullDecision(setup.decision)) return null;
+  const side = (['home', 'away'] as const).find((s) =>
+    (setup.bullOff?.[s]?.length ?? 0) < bullDartsNeeded(setup.decision, state.teams.find((t) => t.id === view.teamIds[s])?.playerIds.length ?? 1));
+  const legIndex = view.currentLegIndex;
+  // A tie is a new round: the darts still in the board must not count again.
+  return side ? { key: ['bull', view.match.id, legIndex, setup.bullOffTies ?? 0].join('/'), action: ({ x, y }) => ({ type: 'BULL_OFF_DART', legIndex, side, x, y }) } : null;
+}
+
 /** `clear`: the board is empty, so a visit still open must be finished by hand before the next player throws. */
 export function boardTurn(state: TournamentState | undefined, clear: boolean): BoardTurn {
+  const bull = bullTurn(state);
+  if (bull) return bull.key;
   if (state?.ffa) {
     const view = ffaView(state.ffa);
     if (view.pendingStart || view.winner !== null) return null;

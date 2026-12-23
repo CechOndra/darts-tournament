@@ -2,7 +2,7 @@ import type { EngineAction, RulesPatch } from './actions.ts';
 import { allowedOnSecond, eligible, swapBoards } from './boards.ts';
 import { cardsReducer, isCardAction } from './cards.ts';
 import { isMatchAction, matchReducer } from './matchReducer.ts';
-import { ffaReorder, ffaRestart, ffaSkipWheel, ffaSpin, ffaThrow, ffaUndo } from './ffa.ts';
+import { ffaReorder, ffaBull, ffaRestart, ffaSkipWheel, ffaSpin, ffaThrow, ffaUndo } from './ffa.ts';
 import { isValidDart } from './scoring.ts';
 import { hasStarted } from './selectors.ts';
 import { createEmptyState, migrateState, type TournamentState } from './state.ts';
@@ -75,6 +75,8 @@ export function tournamentReducer(input: TournamentState, action: EngineAction):
     }
     case 'FFA_UNDO':
       return state.ffa ? { ...state, ffa: ffaUndo(state.ffa) } : state;
+    case 'FFA_BULL':
+      return state.ffa ? { ...state, ffa: ffaBull(state.ffa, action) } : state;
     case 'FFA_SET_PHOTOS':
       return state.ffa ? { ...state, ffa: { ...state.ffa, config: { ...state.ffa.config, photos: action.value } } } : state;
     case 'FFA_RESTART':

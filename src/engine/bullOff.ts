@@ -37,3 +37,25 @@ export function bullOffWinner(darts: Record<Side, BullDart[]>): Side | 'TIE' {
   if ((home <= BOARD_RADII.innerBull && away <= BOARD_RADII.innerBull) || home === away) return 'TIE';
   return home < away ? 'home' : 'away';
 }
+
+/**
+ * Free-for-all bull-off: everyone throws one dart, the closest throws first, the next closest second, and so on.
+ * Players level with each other (or all in the inner bull) throw again for their places. `darts` are in throwing order.
+ */
+export function bullOrder(players: number, darts: BullDart[]) {
+  const groups = [Array.from({ length: players }, (_, i) => i)];
+  let used = 0;
+  for (;;) {
+    const at = groups.findIndex((g) => g.length > 1);
+    // `group`: who throws in this round, for the places from `place` on. `next` is null once everyone has a place.
+    const group = groups[at] ?? [];
+    const thrown = darts.slice(used, used + group.length);
+    if (at === -1 || thrown.length < group.length) {
+      return { order: groups.flat(), group, thrown, next: group[thrown.length] ?? null, place: groups.slice(0, Math.max(at, 0)).length + 1, again: used > 0 };
+    }
+    used += group.length;
+    const distance = thrown.map((d) => Math.max(bullDistance(d), BOARD_RADII.innerBull));
+    const places = [...new Set(distance)].sort((a, b) => a - b);
+    groups.splice(at, 1, ...places.map((d) => group.filter((_, i) => distance[i] === d)));
+  }
+}

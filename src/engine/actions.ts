@@ -58,6 +58,8 @@ type Action =
   | { type: 'RESET_STATE' }
   | { type: 'FFA_THROW'; segment: number; multiplier: Multiplier }
   | { type: 'FFA_UNDO' }
+  /** Bull-off: where the next player's dart landed (board units, see bullOff.ts). */
+  | { type: 'FFA_BULL'; x: number; y: number }
   | { type: 'FFA_RESTART' }
   | { type: 'SET_READY'; side: string; ready: boolean }
   | { type: 'FFA_SPIN'; pick: number; at: number }

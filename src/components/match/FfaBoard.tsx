@@ -4,6 +4,8 @@ import { checkoutLines } from '../../engine/checkout.ts';
 import { DEFAULT_RULES } from '../../engine/defaults.ts';
 import type { FinishType } from '../../engine/types.ts';
 import { Avatar } from '../ui.tsx';
+import { FfaBullPanel } from './FfaBull.tsx';
+import type { BullDart } from '../../engine/bullOff.ts';
 import { FfaWheelPanel, useRecent } from './FfaWheel.tsx';
 import { Route, TITLE } from './CheckoutRoutes.tsx';
 import type { ReactNode } from 'react';
@@ -114,7 +116,7 @@ export function FfaResults({ game, size = 'md', children }: { game: FfaGame; siz
 export type FfaLook = 'normal' | 'compact' | 'focus';
 
 /** `waiting`: remote play, not this phone's turn (the keypad is locked and says who is up). `canUndo` overrides the default. */
-export function FfaPlay({ game, routes, look = 'normal', onSpin, onSkip, onDart, onUndo, resultActions, waiting, canUndo, undoLabel, notice }: { game: FfaGame; routes?: readonly FinishType[]; look?: FfaLook; onSpin?: () => void; onSkip?: () => void; onDart: (segment: number, multiplier: Multiplier) => void; onUndo: () => void; resultActions: ReactNode; waiting?: string; canUndo?: boolean; undoLabel?: string; notice?: ReactNode }) {
+export function FfaPlay({ game, routes, look = 'normal', onSpin, onSkip, onBull, onDart, onUndo, resultActions, waiting, canUndo, undoLabel, notice }: { game: FfaGame; routes?: readonly FinishType[]; look?: FfaLook; onSpin?: () => void; onSkip?: () => void; onBull?: (d: BullDart) => void; onDart: (segment: number, multiplier: Multiplier) => void; onUndo: () => void; resultActions: ReactNode; waiting?: string; canUndo?: boolean; undoLabel?: string; notice?: ReactNode }) {
   const compact = look !== 'normal';
   const phone = useIsPhone();
   const keypad = useKeypadPrefs(compact && !phone ? 'STACKED_ROWS' : 'MODIFIER', phone ? 'numbers' : undefined);
@@ -130,6 +132,7 @@ export function FfaPlay({ game, routes, look = 'normal', onSpin, onSkip, onDart,
   ) : (
     keys
   );
+  if (game.config.bullOff) return <FfaBullPanel game={game} onBull={onBull} onUndo={onUndo} onSkip={onSkip} waiting={waiting} />;
   // The wheel stays up while it turns and for a moment after, then the keypad takes over.
   if (view.pendingStart || turning) return <FfaWheelPanel game={game} size={compact ? 280 : 360} onSpin={onSpin} onSkip={onSkip} />;
   if (compact && view.winner === null) return look === 'focus' ? <FfaFocus game={game} routes={routes} onDart={onDart} pad={pad} /> : <FfaCompact game={game} routes={routes} onDart={onDart} pad={pad} />;
@@ -299,6 +302,7 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
 /** Read-only screen (guest phones): the wheel while it runs, then the board. */
 export function FfaScreen({ game, routes }: { game: FfaGame; routes?: readonly FinishType[] }) {
   const turning = useRecent(game.config.spin?.at, wheelSeconds(game.config) * 1000 + 2500);
+  if (game.config.bullOff) return <FfaBullPanel game={game} />;
   if (ffaView(game).pendingStart || turning) return <FfaWheelPanel game={game} size={260} />;
   return (
     <>

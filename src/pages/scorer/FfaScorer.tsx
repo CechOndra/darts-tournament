@@ -4,6 +4,7 @@ import { FfaPlay, type FfaLook } from '../../components/match/FfaBoard.tsx';
 import { useRecent } from '../../components/match/FfaWheel.tsx';
 import { FullscreenButton } from '../../components/StatusIndicators.tsx';
 import { Button } from '../../components/ui.tsx';
+import { bullOrder } from '../../engine/bullOff.ts';
 import { ffaLabels, ffaView, shuffled, wheelRemaining, wheelSeconds } from '../../engine/ffa.ts';
 import { ALL, allReady, ReadyPanel, SeatBadge, useMayScore, useSeat } from './RemoteSeat.tsx';
 import { UndoResponder, useUndoAsk } from './RemoteUndo.tsx';
@@ -21,7 +22,7 @@ export function FfaControl({ look = 'normal' }: { look?: FfaLook }) {
   const game = state?.ffa;
   const dispatch = useDispatch();
   const turning = useRecent(game?.config.spin?.at, (game ? wheelSeconds(game.config) : 5) * 1000 + 2500);
-  const wheelBusy = turning || !!(game?.config.wheel && !game.config.wheelDone);
+  const orderBusy = turning || !!game?.config.bullOff || !!(game?.config.wheel && !game.config.wheelDone);
   const mayScore = useMayScore();
   const seat = useSeat();
   const undoAsk = useUndoAsk();
@@ -31,7 +32,8 @@ export function FfaControl({ look = 'normal' }: { look?: FfaLook }) {
   // Remote play: players are keyed by name, which survives reordering.
   const view = ffaView(game);
   const { names } = game.config;
-  const myTurn = view.winner !== null || mayScore(names[view.current]);
+  const up = game.config.bullOff ? bullOrder(names.length, game.config.bullOff).next! : view.current;
+  const myTurn = view.winner !== null || mayScore(names[up]);
   const lastName = view.latest ? names[view.latest.visit.player] : undefined;
   const mineLast = !view.latest || mayScore(lastName);
   const labels = ffaLabels(game.config);
@@ -57,14 +59,16 @@ export function FfaControl({ look = 'normal' }: { look?: FfaLook }) {
   }
   return (
     <>
-    {game.darts.length === 0 && !wheelBusy && <FfaOrder names={ffaLabels(game.config)} onOrder={(order) => send({ type: 'FFA_ORDER', order })} />}
+    {game.darts.length === 0 && !orderBusy && <FfaOrder names={ffaLabels(game.config)} onOrder={(order) => send({ type: 'FFA_ORDER', order })} />}
     <FfaPlay
       game={game}
       onSpin={() => {
         const left = wheelRemaining(game.config);
         send({ type: 'FFA_SPIN', pick: left[Math.floor(Math.random() * left.length)]!, at: Date.now() });
       }}
+      onBull={({ x, y }) => myTurn && send({ type: 'FFA_BULL', x, y })}
       onSkip={() => {
+        if (game.config.bullOff) return send({ type: 'FFA_ORDER', order: names.map((_, i) => i) });
         const left = wheelRemaining(game.config);
         send({ type: 'FFA_SKIP_WHEEL', rest: shuffled(left.length).map((i) => left[i]!) });
       }}
@@ -72,7 +76,7 @@ export function FfaControl({ look = 'normal' }: { look?: FfaLook }) {
       routes={state?.settings.visibility.checkoutRoutes}
       onDart={(segment, multiplier) => myTurn && send({ type: 'FFA_THROW', segment, multiplier })}
       onUndo={() => (mineLast ? send({ type: 'FFA_UNDO' }) : mySide && lastName && undoAsk.ask(mySide, labelOf(mySide), lastName))}
-      waiting={myTurn ? undefined : labels[view.current]}
+      waiting={myTurn ? undefined : labels[up]}
       canUndo={game.darts.length > 0 && (mineLast || (canAsk && !undoAsk.pending))}
       undoLabel={!mineLast && canAsk ? 'Ask to undo' : undefined}
       notice={

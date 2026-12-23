@@ -4,6 +4,7 @@ import { ActiveEffects } from '../components/cards/ActiveEffects.tsx';
 import { CheckoutRoutes } from '../components/match/CheckoutRoutes.tsx';
 import { DutyBanner } from '../components/match/DutyBanner.tsx';
 import { FfaBoard, FfaResults } from '../components/match/FfaBoard.tsx';
+import { FfaBullPanel } from '../components/match/FfaBull.tsx';
 import { FfaWheelPanel, useRecent } from '../components/match/FfaWheel.tsx';
 import { ffaView, wheelSeconds } from '../engine/ffa.ts';
 import { MatchSummary } from '../components/match/MatchSummary.tsx';
@@ -183,7 +184,9 @@ function FfaStage({ state, status }: { state: TournamentState; status: string })
         <Clock />
       </header>
       <main className="relative flex min-h-0 flex-1 flex-col justify-center gap-8">
-        {wheel ? (
+        {game.config.bullOff ? (
+          <FfaBullPanel game={game} size="60vh" />
+        ) : wheel ? (
           <FfaWheelPanel game={game} size={560} />
         ) : (
           <>

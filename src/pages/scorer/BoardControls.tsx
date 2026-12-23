@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Modal } from '../../components/ui.tsx';
 import { useTournamentState, useTransportContext } from '../../hooks/TransportProvider.tsx';
 import { setDetection } from '../../services/autodarts.ts';
-import { boardGame, boardTurn, isAutoBoard } from '../../services/boardTurn.ts';
+import { boardGame, boardTurn, bullTurn, isAutoBoard } from '../../services/boardTurn.ts';
 import { throwDart } from '../../services/matchOps.ts';
 import { ReplayControls } from './ReplayControls.tsx';
 import { useAutoDarts, type BoardMode } from './useAutoDarts.ts';
@@ -35,9 +35,14 @@ export function BoardControls() {
   }
   const { status, recent } = useAutoDarts(mode, {
     turn: clear => boardTurn(transport.getSnapshot()?.state, clear),
-    score: ({ segment, multiplier }) => transport.getSnapshot()?.state.ffa
-      ? transport.dispatch({ type: 'FFA_THROW', segment, multiplier }, { persist: 'immediate' })
-      : throwDart(transport, segment, multiplier),
+    score: ({ segment, multiplier }, at) => {
+      const now = transport.getSnapshot()?.state;
+      const bull = bullTurn(now);
+      if (bull) return at && transport.dispatch(bull.action(at), { persist: 'immediate' });
+      return now?.ffa
+        ? transport.dispatch({ type: 'FFA_THROW', segment, multiplier }, { persist: 'immediate' })
+        : throwDart(transport, segment, multiplier);
+    },
     failed: () => {
       setMode('Manual');
       setProblem('Sync failed. Check the score before continuing.');
@@ -88,7 +93,7 @@ export function BoardControls() {
           <div className="flex flex-wrap gap-2">{(['Manual', 'Test', 'Auto'] as const).map(m => (
             <Button key={m} aria-pressed={mode === m} variant={mode === m ? 'gold' : 'secondary'} onClick={() => select(m)}>{m}</Button>
           ))}</div>
-          <p>Run AutoDarts Desktop here. Clear the board and wait for Ready. Test shows detections without scoring. Auto enters darts during live play.</p>
+          <p>Run AutoDarts Desktop here. Clear the board and wait for Ready. Test shows detections without scoring. Auto enters darts during live play and the bull-off.</p>
           {assigned && <p>The admin set this board to automatic, so every game starts on Auto. Manual lasts for this game only.</p>}
           {mode !== 'Manual' && <>
             <div className="rounded-lg bg-bg-elevated p-3">

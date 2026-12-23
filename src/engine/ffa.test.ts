@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TournamentState } from './state.ts';
-import { ffaThrow, ffaUndo, ffaView, newFfa, type FfaConfig, type FfaGame } from './ffa.ts';
+import { ffaBull, ffaReorder, ffaRestart, ffaThrow, ffaUndo, ffaView, newFfa, type FfaConfig, type FfaGame } from './ffa.ts';
 import type { DartInput } from './scoring.ts';
 import { detectMeme } from './memes.ts';
 
@@ -246,5 +246,22 @@ describe('caller names the next player', () => {
     expect(ffaCallerLines(off, g, visit)).toEqual(['62']);
     const finish = play(newFfa({ ...config, startingScore: 100 }), T20, S1, S1);
     expect(ffaCallerLines(base, finish, ffaView(finish).lastCompleted!.visit)[1]).toBe('B, you require 100');
+  });
+});
+
+describe('free-for-all bull-off', () => {
+  it('holds the scoring, seats everyone by distance, can be undone or skipped, and comes back on Play again', () => {
+    const start = newFfa({ ...config, bullStart: true, ids: ['a', 'b', 'c'] });
+    expect(ffaView(start).pendingStart).toBe(true);
+    expect(ffaThrow(start, T20)).toBe(start);
+    const two = ffaBull(ffaBull(start, { x: 0.3, y: 0 }), { x: 0.2, y: 0 });
+    expect(ffaUndo(two).config.bullOff).toHaveLength(1);
+    expect(ffaBull(two, { x: NaN, y: 0 })).toBe(two);
+    const done = ffaBull(two, { x: 0, y: 0.1 });
+    expect(done.config).toMatchObject({ names: ['C', 'B', 'A'], ids: ['c', 'b', 'a'] });
+    expect(ffaView(done).pendingStart).toBe(false);
+    expect(ffaBull(done, { x: 0, y: 0 })).toBe(done);
+    expect(ffaView(ffaReorder(two, [0, 1, 2]))).toMatchObject({ pendingStart: false, current: 0 });
+    expect(ffaRestart(ffaThrow(done, T20)).config).toMatchObject({ names: ['C', 'B', 'A'], bullOff: [] });
   });
 });

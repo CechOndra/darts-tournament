@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EngineAction } from './actions.ts';
-import { BOARD_RADII, bullOffWinner } from './bullOff.ts';
+import { BOARD_RADII, bullOffWinner, bullOrder } from './bullOff.ts';
 import { DEFAULT_RULES, DEFAULT_STRUCTURE } from './defaults.ts';
 import { tournamentReducer } from './reducer.ts';
 import { upNextMatch } from './selectors.ts';
@@ -46,5 +46,18 @@ describe('bull-off on the drawn board', () => {
     expect(setup(s)).toMatchObject({ firstTeam: null, bullOff: {}, bullOffTies: 1 });
     s = run(s, { type: 'BULL_OFF_DART', legIndex: 0, side: 'home', x: 0.2, y: 0.2 }, { type: 'BULL_OFF_UNDO', legIndex: 0, side: 'home' });
     expect(setup(s).bullOff?.home).toEqual([]);
+  });
+});
+
+describe('free-for-all bull-off', () => {
+  const at = (x: number) => ({ x, y: 0 });
+  it('orders by distance; level players throw again for their own places only', () => {
+    expect(bullOrder(3, []).next).toBe(0);
+    expect(bullOrder(3, [at(0.3), at(0.1), at(-0.2)])).toMatchObject({ order: [1, 2, 0], next: null });
+    // A and C share the inner bull, B and D are equally far: two rounds more.
+    const first = [at(0.01), at(0.2), at(0), at(-0.2)];
+    expect(bullOrder(4, first)).toMatchObject({ group: [0, 2], next: 0, place: 1, again: true });
+    expect(bullOrder(4, [...first, at(0.5), at(0.4)])).toMatchObject({ order: [2, 0, 1, 3], group: [1, 3], next: 1, place: 3 });
+    expect(bullOrder(4, [...first, at(0.5), at(0.4), at(0.6), at(0.1)])).toMatchObject({ order: [2, 0, 3, 1], next: null });
   });
 });

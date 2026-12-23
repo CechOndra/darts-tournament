@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dartLabel, type DartInput } from '../engine/scoring.ts';
-import { BoardVisit, parseDart } from './autodarts.ts';
+import { BoardVisit, dartPosition, parseDart } from './autodarts.ts';
 
 const single = (segmentNumber: number) => ({ segmentNumber, multiplier: 1 });
 const triple = { segmentNumber: 20, multiplier: 3 };
@@ -64,5 +64,26 @@ describe('AutoDarts local feed', () => {
     send([]);
     send([single(2)]);
     expect(scores).toEqual(['S1', 'S2']);
+  });
+});
+
+describe('bull-off positions', () => {
+  // A real frame from AutoDarts Desktop: S5 is up and to the left, so its y grows upwards.
+  const real = { bed: 'singleOuter', bouncer: false, coordsX: -0.2004, coordsY: 0.6758, multiplier: 1, segmentName: 'S5', segmentNumber: 5 };
+  it('flips y, keeps far misses in range and refuses darts without a real position', () => {
+    expect(dartPosition(real)).toEqual({ x: -0.2004, y: -0.6758 });
+    expect(Math.hypot(...Object.values(dartPosition({ ...real, bed: 'outside', multiplier: 0, coordsX: 3 })!))).toBeCloseTo(2);
+    for (const bad of [null, single(5), { ...real, bouncer: true }, { ...real, bed: 'Miss', coordsX: 0, coordsY: 0 }]) expect(dartPosition(bad)).toBeNull();
+  });
+  it('stops until the board is cleared when a dart cannot be used', () => {
+    const visit = new BoardVisit();
+    const taken: unknown[] = [];
+    const send = (...throws: unknown[]) => visit.accept({ running: true, status: 'throw', throws }, 'bull/ffa', (_, raw) => dartPosition(raw) ? taken.push(raw) : false);
+    send();
+    send(single(20));
+    expect(send(single(20), real)).toContain('Check keypad');
+    send();
+    send(real);
+    expect(taken).toEqual([real]);
   });
 });

@@ -33,7 +33,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
   const [mode, setMode] = useState<CheckoutMode>('DOUBLE_OUT');
   const [legs, setLegs] = useState(1);
   const [spinSeconds, setSpinSeconds] = useState('5');
-  const [starts, setStarts] = useState<'LIST' | 'WHEEL'>('LIST');
+  const [starts, setStarts] = useState<'LIST' | 'WHEEL' | 'BULL'>('LIST');
   const [ranked, setRanked] = useState(true);
   // The fun extras: all on unless switched off here (or later, live, in the game's admin page).
   const [photos, setPhotos] = useState(true);
@@ -70,7 +70,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
       const id = `match-${createId().slice(0, 8).toLowerCase()}`;
       const pin = randomPin();
       const base = createEmptyState();
-      const game = newFfa({ names, startingScore, mode, legsToWin: legs, ids: chosen.map((p) => p?.id ?? ''), nicknames: chosen.map((p) => p?.nickname ?? ''), avatars: chosen.map((p) => p?.avatarDataUrl ?? null), photos, wheel: starts === 'WHEEL' || undefined, wheelSeconds: starts === 'WHEEL' ? Math.min(30, Math.max(2, Number(spinSeconds) || 5)) : undefined });
+      const game = newFfa({ names, startingScore, mode, legsToWin: legs, ids: chosen.map((p) => p?.id ?? ''), nicknames: chosen.map((p) => p?.nickname ?? ''), avatars: chosen.map((p) => p?.avatarDataUrl ?? null), photos, bullStart: starts === 'BULL' || undefined, wheel: starts === 'WHEEL' || undefined, wheelSeconds: starts === 'WHEEL' ? Math.min(30, Math.max(2, Number(spinSeconds) || 5)) : undefined });
       const state = {
         ...base,
         meta: { id, name: names.join(', '), createdAt: Date.now(), kind: 'FFA' as const, ranked, remote: remote || undefined },
@@ -111,13 +111,14 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
         {clash && <Notice tone="danger">Two players have the same name. Pick different players or type different names.</Notice>}
         {seats.some((s) => s.id === GUEST) && <p className="text-xs text-text-muted">Guests have no pictures and are not tracked in the statistics. Pick library players for that.</p>}
       </div>
-      <Field label="Throwing order">{() => <SegmentedControl ariaLabel="Throwing order" value={starts} options={[{ value: 'LIST', label: 'As listed' }, { value: 'WHEEL', label: 'Fortune wheel' }]} onChange={setStarts} />}</Field>
+      <Field label="Throwing order">{() => <SegmentedControl ariaLabel="Throwing order" value={starts} options={[{ value: 'LIST', label: 'As listed' }, { value: 'WHEEL', label: 'Fortune wheel' }, { value: 'BULL', label: 'Bull-off' }]} onChange={setStarts} />}</Field>
       {starts === 'WHEEL' && (
         <div className="space-y-2">
           <Field label="Seconds per spin (2-30)">{() => <TextInput aria-label="Seconds per spin" inputMode="numeric" className="w-24!" value={spinSeconds} onChange={(e) => setSpinSeconds(e.target.value.replace(/\D/g, ''))} />}</Field>
           <p className="text-sm text-text-muted">Each spin gives the next place in the order. At any point, after the first spin, you can skip the rest and the remaining places are dealt randomly.</p>
         </div>
       )}
+      {starts === 'BULL' && <p className="text-sm text-text-muted">Everyone throws one dart at the bull, in the listed order. The closest throws first, the next closest second, and so on. Level darts throw again. AutoDarts places the darts by itself, or tap them on the scorer.</p>}
       <Field label="Start from">{() => <SegmentedControl ariaLabel="Start from" value={startingScore} options={([301, 501, 701] as const).map((n) => ({ value: n, label: String(n) }))} onChange={setStartingScore} />}</Field>
       <Field label="Finish with">{() => <SegmentedControl ariaLabel="Finish with" value={mode} options={OUTS} onChange={setMode} />}</Field>
       <Field label="First to">{() => <SegmentedControl ariaLabel="Legs to win" value={legs} options={[1, 2, 3, 4].map((n) => ({ value: n, label: `${n} leg${n > 1 ? 's' : ''}` }))} onChange={setLegs} />}</Field>
