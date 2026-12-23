@@ -13,6 +13,8 @@ export interface FfaConfig {
   startingScore: number;
   mode: CheckoutMode;
   legsToWin: number;
+  /** A bust returns to the score before the visit. Missing on games from before this was fixed: they replay as they were played. */
+  bustResets?: true;
   /** Library id per player ('' = guest): statistics follow the person, not the typed name. */
   ids?: string[];
   /** Library nicknames per player ('' = none). The screens show the nickname when there is one. */
@@ -93,7 +95,7 @@ export interface FfaView {
   lastCompleted: { visit: FfaVisit; leg: FfaVisit[] } | null;
 }
 
-export const newFfa = (config: FfaConfig): FfaGame => ({ config, darts: [] });
+export const newFfa = (config: FfaConfig): FfaGame => ({ config: { ...config, bustResets: true }, darts: [] });
 
 export function ffaView({ config, darts }: FfaGame): FfaView {
   const n = config.names.length;
@@ -121,6 +123,7 @@ export function ffaView({ config, darts }: FfaGame): FfaView {
     open.darts.push(d);
     stats[p]!.darts++;
     if (r.outcome !== 'BUST') remaining[p] = r.remaining;
+    else if (config.bustResets) remaining[p] = open.scoreBefore;
     latest = { dart: d, visit: open, leg: visits };
     if (r.outcome === 'SCORE' && open.darts.length < 3) continue;
     open.complete = true;
@@ -147,6 +150,8 @@ export function ffaView({ config, darts }: FfaGame): FfaView {
       current = (p + 1) % n;
     }
   }
+  // Darts count as soon as they are thrown, so their points must too: the average would dip during every visit.
+  if (open) stats[open.player]!.points += open.scoreBefore - remaining[open.player]!;
   for (const [i, s] of stats.entries()) {
     s.legs = legsWon[i]!;
     s.average = s.darts ? Math.round((s.points / s.darts) * 300) / 100 : 0;

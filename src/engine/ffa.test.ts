@@ -87,6 +87,34 @@ describe('free-for-all in the shared state', () => {
   });
 });
 
+describe('free-for-all bust and average', () => {
+  const S = (segment: number) => ({ segment, multiplier: 1 as const });
+  const two = { ...config, names: ['A', 'B'], startingScore: 100 };
+
+  it('a bust puts the score back to the start of the visit', () => {
+    const g = play(newFfa(two), T20, S(20), S(20));
+    const v = ffaView(g);
+    expect(v.remaining).toEqual([100, 100]);
+    expect(v.lastVisit[0]).toEqual({ scored: 0, bust: true });
+    expect(v.current).toBe(1);
+    // The next visit starts from the restored score.
+    const next = ffaView(play(g, S(1), S(1), S(1), S(20)));
+    expect(next.remaining).toEqual([80, 97]);
+    expect(next.stats[0]!.average).toBe(15); // 20 points, 4 darts
+  });
+
+  it('games stored before the fix keep their result', () => {
+    const g = { config: two, darts: [T20, S(20), S(20), S1, S1, S1, S(20), D20] };
+    expect(ffaView({ ...g, config: { ...two, startingScore: 100 } }).remaining[0]).toBe(20);
+  });
+
+  it('the average counts the darts of an open visit with their points', () => {
+    const g = play(newFfa({ ...two, startingScore: 501 }), T20, T20, S(20), S(1), S(1), S(1));
+    expect(ffaView(g).stats[0]!.average).toBe(140);
+    expect(ffaView(play(g, S(20))).stats[0]!.average).toBe(120); // 160 points, 4 darts
+  });
+});
+
 describe('free-for-all history, memes and caller', () => {
   const small: FfaConfig = { names: ['Ann', 'Bob'], startingScore: 100, mode: 'DOUBLE_OUT', legsToWin: 1, ids: ['lib-a', ''] };
   const T = (n: number) => ({ segment: n, multiplier: 3 }) as const;
