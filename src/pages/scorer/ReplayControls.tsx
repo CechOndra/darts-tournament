@@ -3,7 +3,7 @@ import { Button, Modal } from '../../components/ui.tsx';
 import { useTournamentState, useTransportContext } from '../../hooks/TransportProvider.tsx';
 import { Composition, PlayerFocus } from './ReplaySettings.tsx';
 import { layouts, type Layout, type Corner } from '../../services/replayLayout.ts';
-import { clipStore, exportReel, recordReplay, replayChannel, type Clip } from '../../services/replay.ts';
+import { clipFile, clipStore, exportReel, recordReplay, replayChannel, type Clip } from '../../services/replay.ts';
 import { dartStands, lastDartId, MOMENTS, replayMoment, type MomentKind } from '../../services/replayMoment.ts';
 import type { BullDart } from '../../engine/bullOff.ts';
 import { validMarks, type Point } from '../../services/replayZoom.ts';
@@ -61,6 +61,18 @@ function ClipRow({ clip, prefs, inReel, include, remove }: { clip: Clip; prefs: 
   const { rate } = prefs;
   const preview = useRef<HTMLVideoElement>(null);
   const [url, setUrl] = useState('');
+  const [making, setMaking] = useState(false);
+  async function download() {
+    setMaking(true);
+    // Whatever goes wrong with the close-up, the clip itself can always be kept.
+    const file = await clipFile(clip, prefs.zoom).catch(() => clip.video);
+    setMaking(false);
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(file);
+    link.download = 'darts-' + clip.at + '.webm';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  }
   useEffect(() => {
     const src = URL.createObjectURL(clip.video);
     setUrl(src);
@@ -77,7 +89,7 @@ function ClipRow({ clip, prefs, inReel, include, remove }: { clip: Clip; prefs: 
     {url && <video ref={preview} src={url} className="w-full" controls muted playsInline preload="none" />}
     <div className="flex flex-wrap items-center gap-3">
       <Button size="sm" onClick={() => showOnStage(clip.tournament, [clip], prefs)}>Play on Stage</Button>
-      <a href={url} download={'darts-' + clip.at + '.webm'} className="text-accent-gold">Download</a>
+      <Button size="sm" busy={making} onClick={() => void download()}>Download</Button>
       <Button size="sm" variant="ghost" onClick={remove}>Delete</Button>
       <label className="flex items-center gap-2"><input type="checkbox" checked={inReel} onChange={e => include(e.target.checked)} />In reel</label>
     </div>
@@ -305,7 +317,7 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
     setExporting(true);
     try {
       const file = await pick({ suggestedName: 'darts-highlights.webm', types: [{ accept: { 'video/webm': ['.webm'] } }] });
-      await exportReel(reel, await file.createWritable());
+      await exportReel(reel, await file.createWritable(), prefs.zoom);
       setMessage('Reel exported · ' + reel.length + ' clips');
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setMessage('Export failed. ' + (e as Error).message);
@@ -429,7 +441,7 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
             <Button size="sm" disabled={!reel.length || !!rec} busy={exporting} onClick={() => void exportFile()}>Export as one file</Button>
           </div>
           <p className="text-xs text-text-muted">180s and checkouts from this tournament, oldest first. Tick In reel on a clip to add or remove it.
-            {rec ? ' Stop the buffer to export.' : ' Exports are normal speed without the player and score bar.'}</p>
+            {rec ? ' Stop the buffer to export.' : ' The file has the close-ups, but not the player and score bar.'}</p>
         </section>
         <h3 className="font-display uppercase">Tournament clips · {clips.length}</h3>
         <div className="grid gap-3 sm:grid-cols-2">{clips.map(clip => <ClipRow key={clip.id} clip={clip} prefs={prefs} inReel={reel.includes(clip)} include={on =>

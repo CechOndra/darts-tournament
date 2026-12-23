@@ -50,9 +50,26 @@ export function boardBox(marks: Point[]) {
   return { x: place((left + right) / 2), y: place((top + bottom) / 2), size };
 }
 
-/** CSS that brings a point of the picture to the middle without showing past its edges. */
-export function zoomTransform({ x, y }: Point) {
+/** How long moving in takes (ms). */
+export const ZOOM_MS = 900;
+
+/** How far to move the picture, as a part of its size, to bring a point to the middle without showing past its edges. */
+function shift({ x, y }: Point): Point {
   const reach = 0.5 - 0.5 / ZOOM;
-  const shift = (n: number) => (100 * Math.min(reach, Math.max(-reach, 0.5 - n))).toFixed(2) + '%';
-  return `scale(${ZOOM}) translate(${shift(x)}, ${shift(y)})`;
+  const by = (n: number) => Math.min(reach, Math.max(-reach, 0.5 - n));
+  return { x: by(x), y: by(y) };
+}
+
+/** The zoom on a screen, as CSS. */
+export function zoomTransform(point: Point) {
+  const { x, y } = shift(point);
+  return `scale(${ZOOM}) translate(${(100 * x).toFixed(2)}%, ${(100 * y).toFixed(2)}%)`;
+}
+
+/** The same zoom in a video file: where to draw the picture on a w by h frame, `ms` after the start. */
+export function zoomRect(point: Point, ms: number, w: number, h: number) {
+  const p = Math.min(1, ms / ZOOM_MS), eased = p * p * (3 - 2 * p);
+  const scale = 1 + (ZOOM - 1) * eased;
+  const by = shift(point);
+  return { x: w / 2 + scale * w * (by.x * eased - 0.5), y: h / 2 + scale * h * (by.y * eased - 0.5), w: w * scale, h: h * scale };
 }

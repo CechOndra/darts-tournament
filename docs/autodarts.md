@@ -48,8 +48,8 @@ Saved clips are grouped by tournament in IndexedDB. Download important clips bef
 - **Play automatically after** is off until you turn it on. With the buffer running, a **180** or a **checkout** then plays on Stage 3.5 seconds after the dart is scored. Untick any of them to skip it. Undo during those 3.5 seconds cancels the replay.
 - **Last-dart trebles** are a quick extra: when AutoDarts scores a T17, T18, T19 or T20 as the last dart of a visit and no meme shows, Stage plays that dart in slow motion and then the reaction, about 8 seconds in all. It starts 2 seconds before AutoDarts reported the dart. Typed scores never trigger it, because the app cannot know when that dart landed. These are not saved.
 - **Length** is 5, 10, 15 or 20 seconds, 10 by default, and includes the 3.5 seconds of reaction. Clips start on a keyframe, so they can run up to a second longer. It also applies to **Replay now**. The saved clip always keeps the whole buffer.
-- **Playback speed** (1×, 0.75×, 0.5×) applies to Stage and to previews. Downloads stay at normal speed.
-- **Zoom in on the last dart** shows the dart landing close up in slow motion. It follows a 180 or checkout replay, and opens a last-dart treble. It needs AutoDarts on Auto and the setup below. Saved clips and the reel on Stage include it. Downloads, the exported reel and **Replay now** do not.
+- **Playback speed** (1×, 0.75×, 0.5×) applies to Stage and to previews. Downloads stay at normal speed, with the close-up in slow motion.
+- **Zoom in on the last dart** shows the dart landing close up in slow motion. It follows a 180 or checkout replay, and opens a last-dart treble. It needs AutoDarts on Auto and the setup below. Saved clips and the reel include it, on Stage and as files. **Download** and **Export as one file** draw it into the video, which takes a few seconds. **Replay now** does not have it.
 - **Show player and score** adds a bar below the picture with the score at the moment of the highlight. Older clips show their title instead.
 
 A replay covers the live score on Stage until it ends. Scoring continues underneath. Click Stage or press Escape there to end it early.
@@ -64,7 +64,7 @@ The board is recorded a second time for this, cropped and at the camera's own re
 
 **Highlight reel** collects this tournament's 180s and checkouts, oldest first. Tick or untick **In reel** on any clip, including manual saves. A visit that was undone and entered again appears once. **Preview reel** plays on the scorer, **Play reel on Stage** on Stage, and **Stop Stage playback** ends whatever Stage is playing.
 
-**Export as one file** joins the clips into one WebM without re-encoding. Stop the buffer first. The file runs at normal speed without the score bar. Board 2 has its own reel on its own laptop.
+**Export as one file** joins the clips into one WebM video, to keep or share. Stop the buffer first. The file runs at normal speed without the score bar, with each close-up in slow motion after its clip. Board 2 has its own reel on its own laptop.
 
 ### Change views during a match
 

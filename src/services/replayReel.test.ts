@@ -43,6 +43,20 @@ describe('highlight reel', () => {
     expect(joined.map(f => f.data)).toEqual(originals.flat().map(f => f.data));
   });
 
+  it('adds the close-up after its clip, and leaves it out when it cannot be made', async () => {
+    const closeUp = { video: new Blob([]), x: 0.5, y: 0.5 };
+    const clips = [clip('a', 1, 'x', { video: video(30, 7), closeUp }), clip('b', 2, 'x', { video: video(25, 9) })];
+    const join = async (make?: () => Promise<Blob>) => {
+      const mux = muxer();
+      await joinClips(clips, mux, make);
+      return [...readFrames(new Uint8Array(mux.target.buffer))].map(f => f.data[1]);
+    };
+    const runs = (seeds: (number | undefined)[]) => seeds.filter((s, i) => s !== seeds[i - 1]);
+    expect(runs(await join(async () => video(20, 5)))).toEqual([7, 5, 9]);
+    expect(runs(await join(() => Promise.reject(Error('no decoder'))))).toEqual([7, 9]);
+    expect(runs(await join())).toEqual([7, 9]);
+  });
+
   it('refuses a damaged clip', async () => {
     const bytes = new Uint8Array(await video(30, 1).arrayBuffer());
     expect(() => [...readFrames(bytes.subarray(0, 5000))]).toThrow('Unreadable');

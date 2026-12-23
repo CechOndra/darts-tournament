@@ -42,16 +42,22 @@ export function* readFrames(file: Uint8Array): Generator<{ ms: number; key: bool
   }
 }
 
-/** Append clips one after another without re-encoding, holding one clip in memory at a time. */
-export async function joinClips(clips: Clip[], mux: Pick<Muxer<any>, 'addVideoChunkRaw' | 'finalize'>) {
+/** Append clips one after another without re-encoding, holding one clip in memory at a time. `closeUp` makes the video to add after a clip that has one. */
+export async function joinClips(clips: Clip[], mux: Pick<Muxer<any>, 'addVideoChunkRaw' | 'finalize'>, closeUp?: (of: NonNullable<Clip['closeUp']>) => Promise<Blob>) {
   let start = 0;
-  for (const clip of clips) {
+  const add = async (video: Blob) => {
     let last = 0;
-    for (const { ms, key, data } of readFrames(new Uint8Array(await clip.video.arrayBuffer()))) {
+    for (const { ms, key, data } of readFrames(new Uint8Array(await video.arrayBuffer()))) {
       mux.addVideoChunkRaw(data, key ? 'key' : 'delta', (start + ms) * 1000);
       last = ms;
     }
     start += last + 40;
+  };
+  for (const clip of clips) {
+    await add(clip.video);
+    // A close-up that cannot be made must not cost the highlight itself.
+    const extra = clip.closeUp && await closeUp?.(clip.closeUp).catch(() => null);
+    if (extra) await add(extra);
   }
   mux.finalize();
 }

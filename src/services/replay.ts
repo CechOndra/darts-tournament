@@ -2,8 +2,9 @@ import { ArrayBufferTarget, FileSystemWritableFileStreamTarget, Muxer } from 'we
 import { paintReplay, type Corner, type Layout } from './replayLayout.ts';
 import { BOARD } from './autodarts.ts';
 import type { ClipInfo } from './replayMoment.ts';
-import { joinClips } from './replayReel.ts';
-import { boardBox, boardToPicture, type Point } from './replayZoom.ts';
+import { joinClips, readFrames } from './replayReel.ts';
+import { DART_RATE } from './replayPlayback.ts';
+import { boardBox, boardToPicture, zoomRect, type Point } from './replayZoom.ts';
 import type { BullDart } from '../engine/bullOff.ts';
 
 const WIDTH = 1280, HEIGHT = 720;
@@ -27,10 +28,65 @@ export interface Clip {
   reel?: boolean;
 }
 
-/** Write clips into one WebM on disk. */
-export async function exportReel(clips: Clip[], stream: FileSystemWritableFileStream) {
+const format = { video: { codec: 'V_VP8' as const, width: WIDTH, height: HEIGHT } };
+
+/** Draw a close-up as Stage shows it, slow and zooming in, into a video the size of the main recording. */
+async function closeUpVideo({ video, ...point }: NonNullable<Clip['closeUp']>): Promise<Blob> {
+  const canvas = document.createElement('canvas');
+  canvas.width = WIDTH;
+  canvas.height = HEIGHT;
+  const ctx = canvas.getContext('2d', { alpha: false })!;
+  let failed = false;
+  const onError = () => { failed = true; };
+  const out = videoBuffer(canvas, { bitrate: 3_000_000, seconds: 60, keyMs: 1000, onError });
+  let shown: VideoFrame | undefined;
+  let time = 0;
+  /** Repeat the current frame up to a moment of the slowed video, so that the zoom itself stays smooth. */
+  const drawUntil = (end: number) => {
+    for (; shown && time < end; time += 40) {
+      const { x, y, w, h } = zoomRect(point, time, WIDTH, HEIGHT);
+      ctx.drawImage(shown, x, y, w, h);
+      out.add(time);
+    }
+  };
+  const decoder = new VideoDecoder({
+    output(frame) {
+      drawUntil(frame.timestamp / 1000 / DART_RATE);
+      shown?.close();
+      shown = frame;
+    },
+    error: onError,
+  });
   try {
-    await joinClips(clips, new Muxer({ target: new FileSystemWritableFileStreamTarget(stream), video: { codec: 'V_VP8', width: WIDTH, height: HEIGHT } }));
+    out.start();
+    decoder.configure({ codec: 'vp8' });
+    for (const { ms, key, data } of readFrames(new Uint8Array(await video.arrayBuffer()))) {
+      decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: ms * 1000, data }));
+    }
+    await decoder.flush();
+    drawUntil(time + 40 / DART_RATE);
+    await out.flush();
+    if (failed) throw Error('Close-up failed.');
+    return out.save(Infinity);
+  } finally {
+    shown?.close();
+    if (decoder.state !== 'closed') decoder.close();
+    out.close();
+  }
+}
+
+/** One clip as a file to keep, with its close-up at the end. */
+export async function clipFile(clip: Clip, zoom: boolean): Promise<Blob> {
+  if (!zoom || !clip.closeUp) return clip.video;
+  const mux = new Muxer({ target: new ArrayBufferTarget(), ...format });
+  await joinClips([clip], mux, closeUpVideo);
+  return new Blob([mux.target.buffer], { type: 'video/webm' });
+}
+
+/** Write clips into one WebM on disk. */
+export async function exportReel(clips: Clip[], stream: FileSystemWritableFileStream, zoom: boolean) {
+  try {
+    await joinClips(clips, new Muxer({ target: new FileSystemWritableFileStreamTarget(stream), ...format }), zoom ? closeUpVideo : undefined);
     await stream.close();
   } catch (error) {
     await stream.abort().catch(() => undefined);
@@ -131,6 +187,7 @@ function videoBuffer(canvas: HTMLCanvasElement, { bitrate, seconds, keyMs, onErr
   return {
     start: () => encoder.configure({ codec: 'vp8', width, height, bitrate, framerate: 25, latencyMode: 'realtime' }),
     busy: () => encoder.encodeQueueSize > 2,
+    flush: () => encoder.flush(),
     /** Start the next frame afresh, after the picture changed. */
     cut() { lastKey = -Infinity; },
     add(now: number) {

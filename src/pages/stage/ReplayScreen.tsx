@@ -1,5 +1,5 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
-import { zoomTransform } from '../../services/replayZoom.ts';
+import { ZOOM_MS, zoomTransform } from '../../services/replayZoom.ts';
 import { DART_RATE, replayTimeout, type Playback } from '../../services/replayPlayback.ts';
 
 /** Full-screen playback of one clip or a reel. Click or Escape ends all of it. */
@@ -37,7 +37,7 @@ export function ReplayScreen({ playback, change }: { playback: Playback; change:
     <video key={src} src={src} className="aspect-video object-contain" style={{ width: 'min(100cqw, 177.78cqh)' }} autoPlay muted playsInline
       onLoadedMetadata={e => {
         e.currentTarget.playbackRate = opening;
-        if (zoom) e.currentTarget.animate([{ transform: 'none' }, { transform: zoomTransform(zoom) }], { duration: 900, easing: 'ease-in-out', fill: 'forwards' });
+        if (zoom) e.currentTarget.animate([{ transform: 'none' }, { transform: zoomTransform(zoom) }], { duration: ZOOM_MS, easing: 'ease-in-out', fill: 'forwards' });
       }}
       onTimeUpdate={slowUntil && !zoom ? e => { if (e.currentTarget.duration - e.currentTarget.currentTime <= slowUntil) e.currentTarget.playbackRate = rate; } : undefined} onEnded={next} onError={next} />
     </span>
