@@ -30,6 +30,10 @@ export function matchMovie(clips: Clip[]): Clip[] {
   return reel.filter(clip => clip.reel || best.has(clip));
 }
 
+/** The clips of one event, on either board, or of one of its matches. */
+export const clipsOf = (clips: Clip[], event: string, match?: string): Clip[] =>
+  clips.filter(c => (c.tournament === event || c.tournament === event + ':2') && (match === undefined || c.match === match));
+
 /** Read the VP8 frames out of a WebM written by our own recorder. Not a general WebM parser. */
 export function* readFrames(file: Uint8Array): Generator<{ ms: number; key: boolean; data: Uint8Array }> {
   const view = new DataView(file.buffer, file.byteOffset, file.byteLength);

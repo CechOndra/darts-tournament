@@ -55,9 +55,13 @@ In **Replays**, choose a board angle with detection running, a separate player w
 
 Saved clips are grouped by tournament in IndexedDB. Download important clips before clearing site data, changing origins or running low on disk. Delete unwanted clips locally. No video is sent to Supabase or guest phones. Inform people before recording them.
 
-**Also save visits of** adds visits of 140, 120, 100 or 80 points and more, for matches where 180s are rare. It is off until you choose a score, and is remembered in this browser. These clips are saved but not played on Stage by themselves. A clip takes about 8 MB on the laptop.
+**Also save visits of** adds visits of 140, 120, 100 or 80 points and more, for matches where 180s are rare. It is off until you choose a score, and is remembered in this browser. These clips are saved but not played on Stage by themselves. **Also save last-dart trebles** (on by default) keeps visits that end on T17 to T20, whatever they scored. They are not part of the highlights unless you tick **In reel**. A clip takes about 8 MB on the laptop.
 
 When a match or free-for-all ends, the scorer offers **Match highlights** under the board bar: **Watch**, **Play on Stage** or **Save as one video**. It holds up to 10 clips, checkouts first and then the highest visits, in the order they were thrown. Clips ticked **In reel** by hand are always in. The offer stays until the next match starts. Nothing is written to disk unless you save it, because the clips are already stored.
+
+### Clips of finished matches
+
+In Admin's match history, a match with clips has a **Clips** line. Open it to watch, download or delete them, choose what is in the highlights, and watch or save the highlights as one video. Free-for-all games have it too. Clips only show in the browser and at the address (localhost or the live site) that recorded them.
 
 ### Clip folder
 

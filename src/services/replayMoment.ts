@@ -30,12 +30,17 @@ export const lastDartId = (state: TournamentState): string | undefined =>
 export const dartStands = (state: TournamentState | undefined, id: string): boolean =>
   !!state && (state.ffa ? ffaDartId(state.ffa, Number(id.split('/')[1])) === id : state.throws.some(d => d.id === id));
 
+/** A finished visit that ended on a treble 17 to 20. */
+function lastTreble(visit: MemeVisit): boolean {
+  const dart = visit.darts.at(-1);
+  return visit.complete && !visit.bust && !visit.checkout && dart?.multiplier === 3 && dart.segment >= 17;
+}
+
 function highlight(state: TournamentState, visits: MemeVisit[], visit: MemeVisit): MomentKind | null {
   if (visit.checkout) return 'checkout';
   if (!visit.complete || visit.bust) return null;
   if (visit.scored === 180) return 'max';
-  const dart = visit.darts.at(-1)!;
-  if (dart.multiplier !== 3 || dart.segment < 17) return null;
+  if (!lastTreble(visit)) return null;
   // The meme has the stage to itself.
   const memes = memeSettings(state);
   const meme = memes.enabled ? detectMeme({ visits }, visit, memes) : null;
@@ -69,7 +74,7 @@ export function replayMoment(state: TournamentState) {
     };
     const kind = highlight(state, leg, visit);
     // No key: "Play again" repeats the same leg and visit numbers.
-    return { kind, info, scored: visitPoints(visit), title: title(player, kind, dartLabel(dart)), key: undefined };
+    return { kind, info, scored: visitPoints(visit), treble: lastTreble(visit), title: title(player, kind, dartLabel(dart)), key: undefined };
   }
   const dart = matchDarts(state).at(-1);
   const view = dart && computeMatchView(state);
@@ -86,7 +91,7 @@ export function replayMoment(state: TournamentState) {
     leg: 'Leg ' + (dart.legIndex + 1) + ' · ' + view.legsWon[visit.side] + '–' + view.legsWon[other],
   };
   const kind = highlight(state, leg.visits, visit);
-  return { kind, info, scored: visitPoints(visit), title: title(player, kind, dartLabel(dart)), key: [dart.matchId, dart.legIndex, dart.visitIndex].join('/') as string | undefined };
+  return { kind, info, scored: visitPoints(visit), treble: lastTreble(visit), title: title(player, kind, dartLabel(dart)), key: [dart.matchId, dart.legIndex, dart.visitIndex].join('/') as string | undefined };
 }
 
 const title = (player: string, kind: MomentKind | null, dart: string) =>

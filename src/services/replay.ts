@@ -134,7 +134,8 @@ export async function exportReel(clips: Clip[], stream: FileSystemWritableFileSt
   }
 }
 
-export async function clipStore(action: 'list' | 'save' | 'remove' | 'filed', tournament: string, clip?: Clip): Promise<Clip[]> {
+/** Every action returns the clips of that tournament, newest first; `list` without one returns all of them. */
+export async function clipStore(action: 'list' | 'save' | 'remove' | 'filed', tournament?: string, clip?: Clip): Promise<Clip[]> {
   const request = indexedDB.open('darts-go-replays', 1);
   request.onupgradeneeded = () => request.result.createObjectStore('clips', { keyPath: 'id' }).createIndex('tournament', 'tournament');
   return new Promise((resolve, reject) => {

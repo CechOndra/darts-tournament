@@ -5,6 +5,7 @@ import { useControl } from '../../hooks/ControlProvider.tsx';
 import { useAsyncAction } from '../../hooks/useTransport.ts';
 import { describeControlError } from '../../services/control/index.ts';
 import { loadFfaHistory } from '../../services/ffaHistory.ts';
+import { ClipsHint, MatchClips, useSavedClips } from './MatchClips.tsx';
 import { MatchHistory } from './MatchHistory.tsx';
 
 const STATS: { label: string; value: (t: FfaTotals) => string | number }[] = [
@@ -63,6 +64,7 @@ function FfaHistory() {
   const [records, setRecords] = useState<FfaRecord[] | null>(null);
   const [filter, setFilter] = useState<FfaFilter>({ days: 0, type: 'RANKED', size: 0, startingScore: 0, mode: 'ANY', playerId: '' });
   const { error, run } = useAsyncAction();
+  const saved = useSavedClips();
 
   useEffect(() => {
     void run(async () => setRecords(await loadFfaHistory(api)), describeControlError);
@@ -131,6 +133,7 @@ function FfaHistory() {
           </section>
           <section className="space-y-2">
             <h3 className="font-display text-sm tracking-widest text-text-muted uppercase">Games ({shown.length})</h3>
+            <ClipsHint saved={saved} />
             <ul className="space-y-2">
               {shown.map((r) => (
                 <li key={r.id} className="surface space-y-1 p-3 text-sm">
@@ -144,6 +147,7 @@ function FfaHistory() {
                     <summary className="cursor-pointer text-xs font-semibold underline">Stats</summary>
                     <GameStats record={r} />
                   </details>
+                  <MatchClips saved={saved} event={r.id} />
                 </li>
               ))}
             </ul>

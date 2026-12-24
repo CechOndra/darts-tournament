@@ -62,7 +62,8 @@ describe('replay moments', () => {
     expect(last([19, 3], [5, 1], [1, 1])?.kind).toBeNull(); // not the last dart
     expect(last([5, 1], [19, 3])?.kind).toBeNull(); // visit still open
     const ton = visit([10, 2], [20, 1], t20); // 100: a meme
-    expect(at(run(start(), ton))?.kind).toBeNull();
+    expect(at(run(start(), ton))).toMatchObject({ kind: null, treble: true, title: 'Ann · T20' }); // still worth saving
+    expect(last([5, 1], [1, 1], [16, 3])?.treble).toBe(false);
     expect(at(run(start(), [{ type: 'UPDATE_MEME_SETTINGS', patch: { enabled: false } }, ...ton]))?.kind).toBe('treble');
     expect(at(run(start(), [{ type: 'UPDATE_MEME_SETTINGS', patch: { off: ['TON_PLUS'] } }, ...ton]))?.kind).toBe('treble');
   });

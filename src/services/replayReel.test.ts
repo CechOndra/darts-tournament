@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ArrayBufferTarget, Muxer } from 'webm-muxer';
 import type { Clip } from './replay.ts';
-import { joinClips, matchMovie, readFrames, reelClips } from './replayReel.ts';
+import { clipsOf, joinClips, matchMovie, readFrames, reelClips } from './replayReel.ts';
 
 const clip = (id: string, at: number, title: string, extra: Partial<Clip> = {}): Clip =>
   ({ id, at, title, tournament: 't', match: 'm', video: new Blob([]), ...extra });
@@ -37,6 +37,12 @@ describe('highlight reel', () => {
     expect(matchMovie(all).map(c => c.id)).toEqual(['hand', 'v95', 'v100', 'v180', 'v140', 'v82', 'v120', 'v83', 'v84', 'v85', 'out']);
     expect(matchMovie(visits.slice(0, 1)).map(c => c.id)).toEqual(['v80']);
     expect(matchMovie([])).toEqual([]);
+  });
+
+  it('finds the clips of an event on both boards, or of one match', () => {
+    const all = [clip('a', 1, 'x', { match: 'm1' }), clip('b', 2, 'x', { match: 'm2', tournament: 't:2' }), clip('c', 3, 'x', { tournament: 't2' })];
+    expect(clipsOf(all, 't').map(c => c.id)).toEqual(['a', 'b']);
+    expect(clipsOf(all, 't', 'm2').map(c => c.id)).toEqual(['b']);
   });
 
   it('joins clips back to back with every frame intact', async () => {

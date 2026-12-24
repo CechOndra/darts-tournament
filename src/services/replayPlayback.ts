@@ -32,6 +32,8 @@ export interface ReplayPrefs {
   seconds: number;
   /** Also save visits of at least this many points. 0 = only 180s and checkouts. */
   visits: number;
+  /** Also save a visit whose last dart is a treble 17 to 20. */
+  trebles: boolean;
 }
 
 export const replayRate = (value: unknown) => RATES.find(rate => rate === value) ?? 1;
@@ -65,5 +67,12 @@ export function readPrefs(saved: any): ReplayPrefs {
     off: Array.isArray(saved?.off) ? all.filter(kind => saved.off.includes(kind)) : [],
     seconds: LENGTHS.find(seconds => seconds === saved?.seconds) ?? 10,
     visits: VISITS.find(points => points === saved?.visits) ?? 0,
+    trebles: saved?.trebles !== false,
   };
+}
+
+export const PREFS_KEY = 'darts-go:replay-playback';
+export function savedPrefs(): ReplayPrefs {
+  try { return readPrefs(JSON.parse(localStorage.getItem(PREFS_KEY) ?? 'null')); }
+  catch { return readPrefs(null); }
 }

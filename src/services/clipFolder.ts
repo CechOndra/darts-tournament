@@ -107,5 +107,15 @@ export const fileClips = (tournament: string, state: TournamentState, zoom: bool
 });
 
 /** Write a highlight video into the event's folder, or into the match's. */
-export const fileReel = (clips: Clip[], state: TournamentState, zoom: boolean, name: string, matchId?: string) => inTurn(async () =>
+const fileReel = (clips: Clip[], state: TournamentState, zoom: boolean, name: string, matchId?: string) => inTurn(async () =>
   write(await folderFor(state, clips[0]!.at, matchId), name, stream => exportReel(clips, stream, zoom)));
+
+/** Save clips as one video: into the clip folder, or where the host picks. Returns what to tell the host. */
+export async function saveReel(clips: Clip[], state: TournamentState, zoom: boolean, name: string, matchId?: string): Promise<string> {
+  if ((await savedFolder())?.ready) return fileReel(clips, state, zoom, name, matchId);
+  const pick = (window as { showSaveFilePicker?: (options: object) => Promise<FileSystemFileHandle> }).showSaveFilePicker;
+  if (!pick) throw Error('Use Chrome or Edge to save the video.');
+  const file = await pick({ suggestedName: eventFolder(state, clips[0]!.at) + ' - ' + name + '.webm', types: [{ accept: { 'video/webm': ['.webm'] } }] });
+  await exportReel(clips, await file.createWritable(), zoom);
+  return clips.length + (clips.length === 1 ? ' clip' : ' clips');
+}
