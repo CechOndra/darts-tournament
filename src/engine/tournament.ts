@@ -44,7 +44,7 @@ export function validateStructure(s: StructureSettings, minTeams: number = LIMIT
 
 /** Build teams + players from a roster, filling blanks with placeholder names. */
 export function buildRoster(
-  structure: Pick<StructureSettings, 'teamCount' | 'playersPerTeam' | 'groupCount' | 'mode'>,
+  structure: Pick<StructureSettings, 'teamCount' | 'playersPerTeam' | 'sideSizes' | 'groupCount' | 'mode'>,
   roster: RosterRow[],
   previous?: { teams: Team[]; players: Record<string, Player> },
 ): { teams: Team[]; players: Record<string, Player> } {
@@ -57,7 +57,7 @@ export function buildRoster(
     const importedName = roster[i]?.teamName.trim() ?? '';
     const name = importedName || (prevTeam && !prevTeam.isPlaceholderName ? prevTeam.name : '');
     const playerIds: string[] = [];
-    for (let p = 0; p < structure.playersPerTeam; p++) {
+    for (let p = 0; p < (structure.sideSizes?.[i] ?? structure.playersPerTeam); p++) {
       const pid = playerId(i, p);
       const prevPlayer = previous?.players[pid];
       const importedPlayer = roster[i]?.playerNames[p]?.trim() ?? '';

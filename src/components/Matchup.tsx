@@ -26,7 +26,7 @@ function SideXl({ state, slot, align }: { state: TournamentState; slot: TeamSlot
             {p.futPhotoDataUrl ? (
               <img src={p.futPhotoDataUrl} alt={p.name} className={`${tall} w-auto max-w-full rounded-xl object-contain object-bottom`} />
             ) : (
-              <Avatar name={p.name} src={p.avatarDataUrl} size={players.length > 2 ? 190 : 230} />
+              <Avatar name={p.name} src={p.avatarDataUrl} size={players.length > 3 ? 150 : players.length > 2 ? 190 : 230} />
             )}
             <figcaption className="-my-1 max-w-60 truncate py-1 font-display text-2xl tracking-wide text-text-muted uppercase">{label(p)}</figcaption>
           </figure>

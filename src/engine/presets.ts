@@ -18,7 +18,9 @@ export interface StageExtras {
 
 /** Everything on the one-off match form except the players and team names. */
 export interface MatchPreset {
-  perSide: 1 | 2 | 3;
+  perSide: number;
+  /** Players on side 2 when the sides are uneven. */
+  perSide2?: number;
   format: MatchFormat;
   rules: GameRules;
   ranked: boolean;

@@ -69,7 +69,7 @@ export function summarize(state: TournamentState): MatchRecord[] {
           highestCheckout: mine.reduce((n, v) => (v.checkout ? Math.max(n, v.scoreBefore) : n), 0),
           doubleDarts: (match.rules ?? state.settings.rules).checkoutMode === 'STRAIGHT_OUT' ? 0 : mine.reduce((n, v) => n + v.darts.filter((d) => doubleAvailable(d.before) || d.legWinning).length, 0),
           checkouts: mine.filter((v) => v.checkout).length,
-          bestLeg: (team?.playerIds.length ?? 0) === 1 ? legs.filter((l) => l.matchId === match.id && l.winnerTeamId === team?.id).reduce<number | null>((m, l) => Math.min(m ?? Infinity, l.dartsByTeam[team!.id] ?? Infinity), null) : null,
+          bestLeg: sides.every((t) => t?.playerIds.length === 1) ? legs.filter((l) => l.matchId === match.id && l.winnerTeamId === team?.id).reduce<number | null>((m, l) => Math.min(m ?? Infinity, l.dartsByTeam[team!.id] ?? Infinity), null) : null,
         };
       }),
     );

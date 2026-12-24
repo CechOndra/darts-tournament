@@ -7,7 +7,7 @@ import { Avatar, Button, Field, Modal, Notice, SegmentedControl, TextInput, Togg
 import { emptySlots, seatPlayer, type LibraryItem, type TeamSlot } from '../../engine/library.ts';
 import { DART_SOUND_LABEL } from '../../engine/dartSounds.ts';
 import { applyStageExtras, MAX_PRESETS, presetSlot, presetsOf, type MatchPreset, type StageExtras } from '../../engine/presets.ts';
-import { MATCH_RULES, oneOffSetup, TEAM_NAME_MAX } from '../../engine/oneOff.ts';
+import { MATCH_RULES, MAX_SIDE, oneOffSetup, TEAM_NAME_MAX } from '../../engine/oneOff.ts';
 import { mergeRules } from '../../engine/reducer.ts';
 import { buildTournament } from '../../engine/tournament.ts';
 import { DART_SOUND_KINDS, MATCH_FORMATS, type FinishType, type GameRules, type HandSetup, type MatchFormat } from '../../engine/types.ts';
@@ -20,6 +20,7 @@ import { createLiveMatch, randomPin } from '../../services/tournamentOps.ts';
 import { HandSetupForm } from './HandSetupForm.tsx';
 import { describeLibraryError } from './LibrarySection.tsx';
 
+const SIDE_SIZES = Array.from({ length: MAX_SIDE }, (_, i) => i + 1);
 const SELECT = 'min-h-11 w-full rounded-md border border-border-subtle bg-bg-primary px-2 text-sm';
 
 /** Quick set-up of a one-off match from saved (or brand new) players. */
@@ -27,7 +28,7 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
   const { api, hostToken, activeTournamentId } = useControl();
   const [library, setLibrary] = useState<LibraryItem[]>([]);
   const [libraryError, setLibraryError] = useState<string | null>(null);
-  const [perSide, setPerSide] = useState<1 | 2 | 3>(1);
+  const [sizes, setSizes] = useState<[number, number]>([1, 1]);
   const [picks, setPicks] = useState<TeamSlot[]>([]);
   const [format, setFormat] = useState<MatchFormat>('BO3');
   const [rules, setRules] = useState<GameRules>(() => structuredClone(MATCH_RULES));
@@ -40,7 +41,8 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
   const [teamNames, setTeamNames] = useState<[string, string]>(['', '']);
   const [confirmTakeover, setConfirmTakeover] = useState(false);
   const { busy, error, run } = useAsyncAction();
-  const sides = emptySlots(picks, 2, perSide);
+  const uneven = sizes[0] !== sizes[1];
+  const sides = emptySlots(picks, 2, MAX_SIDE).map((s, t) => ({ ...s, playerIds: s.playerIds.slice(0, sizes[t]) }));
   const players = library.filter((i) => i.kind === 'PLAYER').sort((a, b) => a.name.localeCompare(b.name));
   const ready = sides.every((s) => s.playerIds.every(Boolean));
 
@@ -72,7 +74,7 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
 
   const presets = presetsOf(library);
   const apply = (p: MatchPreset) => {
-    setPerSide(p.perSide);
+    setSizes([p.perSide, p.perSide2 ?? p.perSide]);
     setFormat(p.format);
     setRules(structuredClone(p.rules));
     setRanked(p.ranked);
@@ -84,7 +86,7 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
     const name = presetName.trim();
     const slot = presetSlot(presets, name);
     if (!hostToken || !name || slot.full) return;
-    const preset: MatchPreset = structuredClone({ perSide, format, rules, ranked, hand, checkoutRoutes, stage });
+    const preset: MatchPreset = structuredClone({ perSide: sizes[0], ...(uneven && { perSide2: sizes[1] }), format, rules, ranked, hand, checkoutRoutes, stage });
     const item: LibraryItem = { id: slot.id ?? createId('lib'), kind: 'PRESET', name, preset };
     void run(async () => {
       await api.saveLibrary(hostToken, [item]);
@@ -147,17 +149,28 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
         {() => (
           <SegmentedControl
             ariaLabel="Players per side"
-            value={perSide}
-            options={([1, 2, 3] as const).map((n) => ({ value: n, label: `${n}v${n}` }))}
-            onChange={setPerSide}
+            value={uneven ? 0 : sizes[0]}
+            options={SIDE_SIZES.map((n) => ({ value: n, label: `${n}v${n}` }))}
+            onChange={(n) => setSizes([n, n])}
           />
         )}
       </Field>
 
+      {uneven && (
+        <Notice tone="info">
+          Uneven match, {sizes[0]}v{sizes[1]}: the sides still take turns, so players on the smaller side throw more often. It always counts as a fun match.
+        </Notice>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         {sides.map((side, t) => (
           <div key={t} className="surface-elevated space-y-2 p-3">
             <p className="font-display text-sm tracking-widest text-text-muted uppercase">Side {t + 1}</p>
+            <SegmentedControl
+              ariaLabel={`Players on side ${t + 1}`}
+              value={sizes[t]!}
+              options={SIDE_SIZES.map((n) => ({ value: n, label: n === 1 ? '1 player' : String(n) }))}
+              onChange={(n) => setSizes((all) => (t === 0 ? [n, all[1]] : [all[0], n]))}
+            />
             <TextInput
               aria-label={`Side ${t + 1} team name`}
               placeholder="Team name (default: nicknames)"
@@ -210,7 +223,7 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
             />
           ))}
         </fieldset>
-        <Toggle label="Ranked match" description="Ranked matches will count in player history and head-to-head. Off = just for fun." checked={ranked} onChange={setRanked} />
+        <Toggle label="Ranked match" description="Ranked matches will count in player history and head-to-head. Off = just for fun." checked={ranked && !uneven} disabled={uneven} onChange={setRanked} />
         <Toggle label="Remote play" description="Players at different boards: each phone opens the scorer link, types the scorer PIN and scores only its own turns." checked={remote} onChange={setRemote} />
         {error && <Notice tone="danger">{error}</Notice>}
         <div className="flex flex-wrap justify-end gap-2">

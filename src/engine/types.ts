@@ -285,6 +285,8 @@ export type StageOverlay = { kind: 'AWARD'; awardId: string } | { kind: 'FUT'; p
 export interface StructureSettings {
   teamCount: number; // 4–16
   playersPerTeam: 1 | 2 | 3;
+  /** One-off matches only: players on each side, when they differ from playersPerTeam (2v3, 4v4). */
+  sideSizes?: number[];
   mode: TournamentMode;
   groupCount: number; // 1–4
   groupFormat: MatchFormat;

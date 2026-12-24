@@ -36,6 +36,9 @@ export interface OneOffInput {
   hand?: HandSetup;
 }
 
+/** Most players on one side. The sides may differ (2v3): they still take turns, so the smaller side's players throw more often. */
+export const MAX_SIDE = 4;
+
 /** Longest team name: keeps it on one line on the stage and in the headers. */
 export const TEAM_NAME_MAX = 30;
 /** Typed name, else the nicknames (or names) joined with "&"; always capped. */
@@ -48,6 +51,8 @@ export function oneOffSetup({ id, createdAt, sides, library, format, rules, rank
   const seats = sides.flatMap((s) => s.playerIds);
   const known = new Set(library.filter((i) => i.kind === 'PLAYER').map((i) => i.id));
   if (sides.length !== 2 || !seats.every((p) => known.has(p))) throw new Error('Pick a player for every seat.');
+  const sizes = sides.map((s) => s.playerIds.length);
+  if (sizes.some((n) => n < 1 || n > MAX_SIDE)) throw new Error(`A side has 1 to ${MAX_SIDE} players.`);
   if (new Set(seats).size !== seats.length) throw new Error('A player can only sit in one seat.');
   // The large card photo is left out: every match keeps its own copy of the pictures.
   const roster = slotsToRoster(sides, library, []).map(({ futPhotoDataUrls: _large, ...row }, i) => ({ ...row, teamName: sideName(teamNames?.[i], row.playerNames, row.nicknames) }));
@@ -55,12 +60,13 @@ export function oneOffSetup({ id, createdAt, sides, library, format, rules, rank
     id,
     name: roster.map((r) => r.teamName).join(' vs '),
     createdAt,
-    structure: { ...structuredClone(DEFAULT_STRUCTURE), teamCount: 2, playersPerTeam: sides[0]!.playerIds.length as 1 | 2 | 3, mode: 'GROUPS_ONLY', groupCount: 1, groupFormat: format },
+    structure: { ...structuredClone(DEFAULT_STRUCTURE), teamCount: 2, playersPerTeam: Math.min(3, ...sizes) as 1 | 2 | 3, sideSizes: sizes, mode: 'GROUPS_ONLY', groupCount: 1, groupFormat: format },
     rules,
     table: { dutyRule: 'ADMIN_ALWAYS' },
-    cards: matchCardSettings(hand, sides[0]!.playerIds.length),
+    cards: matchCardSettings(hand, Math.min(...sizes)),
     roster,
-    match: { ranked },
+    // Uneven sides are for fun: they would skew the player statistics.
+    match: { ranked: ranked && sizes[0] === sizes[1] },
   };
 }
 

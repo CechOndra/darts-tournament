@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { LibraryItem } from './library.ts';
+import { computeMatchView } from './match.ts';
 import { MATCH_RULES, oneOffSetup, rematchState, sideName } from './oneOff.ts';
 import { tournamentReducer } from './reducer.ts';
 import { buildTournament } from './tournament.ts';
 
-const library: LibraryItem[] = ['a', 'b', 'c', 'd'].map((id) => ({ id, kind: 'PLAYER', name: id.toUpperCase(), futPhotoDataUrl: 'data:big' }));
+const library: LibraryItem[] = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => ({ id, kind: 'PLAYER', name: id.toUpperCase(), futPhotoDataUrl: 'data:big' }));
 const setup = (sides: string[][], ranked = true) =>
   oneOffSetup({ id: 'm-1', createdAt: 1, sides: sides.map((playerIds) => ({ teamId: '', playerIds })), library, format: 'BO3', rules: MATCH_RULES, ranked });
 
@@ -26,6 +27,24 @@ describe('one-off match', () => {
     expect(named.teams.map((t) => t.name)).toEqual(['The Bulls', 'C & D']);
     expect(sideName(undefined, ['Anna', 'Ben'], ['', 'Benny'])).toBe('Anna & Benny');
     expect(sideName(undefined, ['Alexandra Novotná', 'Bartoloměj Hůlek'])).toHaveLength(30);
+  });
+
+  it('uneven sides take turns, each with its own rotation, and never count as ranked', () => {
+    let state = buildTournament(setup([['a', 'b', 'c'], ['d', 'e', 'f', 'g']]));
+    expect(state.teams.map((t) => t.playerIds.length)).toEqual([3, 4]);
+    expect(state.meta!.ranked).toBe(false);
+    const matchId = state.matches[0]!.id;
+    state = tournamentReducer(state, { type: 'START_MATCH', matchId, at: 2 });
+    state = tournamentReducer(state, { type: 'SET_LEG_START', legIndex: 0, firstTeam: 'home', resolvedBy: 'MANUAL' });
+    state = tournamentReducer(state, { type: 'BEGIN_PLAY' });
+    const order = Array.from({ length: 10 }, () => {
+      const { playerId } = computeMatchView(state)!.turn!;
+      for (let i = 0; i < 3; i++) state = tournamentReducer(state, { type: 'THROW_DART', id: `d${state.throws.length}`, segment: 1, multiplier: 1, at: 4 });
+      return state.players[playerId]!.name;
+    });
+    expect(order.join('')).toBe('ADBECFAGBD');
+    expect(rematchState(state, 'm-9', 5).teams.map((t) => t.playerIds.length)).toEqual([3, 4]);
+    expect(buildTournament(setup([['a', 'b', 'c', 'd'], ['e']])).teams.map((t) => t.playerIds.length)).toEqual([4, 1]);
   });
 
   it('rejects empty or doubled seats', () => {
