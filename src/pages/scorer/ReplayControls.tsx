@@ -18,7 +18,7 @@ import { validMarks, type Point } from '../../services/replayZoom.ts';
 import { ZoomSetup } from './ZoomSetup.tsx';
 import { matchMovie, MOVIE_CLIPS, reelClips } from '../../services/replayReel.ts';
 import { ReplayScreen } from '../stage/ReplayScreen.tsx';
-import { closeUpOf, withCloseUps, DART_SECONDS, LENGTHS, RATES, PREFS_KEY, REACTION_SECONDS, savedPrefs, VISITS, type Playback, type ReplayPrefs } from '../../services/replayPlayback.ts';
+import { closeUpOf, instantReplay, withCloseUps, DART_SECONDS, LENGTHS, RATES, PREFS_KEY, REACTION_SECONDS, savedPrefs, VISITS, type Playback, type ReplayPrefs } from '../../services/replayPlayback.ts';
 
 const angles = ['0', '1', '2'];
 /** `marks`: the board's four points per angle, for zooming in on a dart. */
@@ -284,9 +284,7 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
     const timer = window.setTimeout(() => {
       timers.current.delete(last);
       const { auto, prefs, automatic } = options.current;
-      const dart = kind === 'treble';
-      // Typed scores arrive whenever the scorer taps, so only AutoDarts can point at a single dart.
-      const play = prefs.instant && !!kind && !prefs.off.includes(kind) && (!dart || automatic);
+      const play = instantReplay(moment, prefs, automatic);
       const main = kind === 'max' || kind === 'checkout';
       // One clip per visit: a 140 that ends on T20 is a 140, not a treble.
       const big = scored >= (prefs.visits || 100);
@@ -295,8 +293,9 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
         const spot = spotOf(last, seen);
         const closeUp = spot && rec.closeUp(spot.at, spot.time);
         const extra = { info, moment: key, closeUp };
-        if (play && dart) void save(title, game, { dart, ...extra });
-        if (keep || (play && !dart)) void save(big && !main ? info.player + ' · ' + scored : title, game, { play: play && !dart, keep, ...extra });
+        const visit = play === 'visit';
+        if (play === 'dart') void save(title, game, { dart: true, ...extra });
+        if (keep || visit) void save(!main && (big || (visit && !keep)) ? info.player + ' · ' + scored : title, game, { play: visit, keep, ...extra });
       }
     }, REACTION_SECONDS * 1000);
     timers.current.set(last, timer);
@@ -463,6 +462,12 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
               <input type="checkbox" disabled={!prefs.instant} checked={!prefs.off.includes(kind)} onChange={e => updatePrefs({
                 off: e.target.checked ? prefs.off.filter(k => k !== kind) : [...prefs.off, kind] })} />{MOMENTS[kind]}
             </label>)}
+            <label className="flex items-center gap-2">Visits of
+              <select className="rounded-md bg-bg-elevated p-2" disabled={!prefs.instant} value={prefs.playVisits} onChange={e => updatePrefs({ playVisits: Number(e.target.value) })}>
+                <option value={0}>Off</option>
+                {VISITS.map(n => <option key={n} value={n}>{n} or more</option>)}
+              </select>
+            </label>
           </div>
           <div className="flex flex-wrap gap-4">
             <label className="flex items-center gap-2 font-semibold">Length

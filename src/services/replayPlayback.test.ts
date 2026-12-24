@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closeUpOf, withCloseUps, RATES, readPlayback, readPrefs, replayRate, replayTimeout } from './replayPlayback.ts';
+import { closeUpOf, instantReplay, withCloseUps, RATES, readPlayback, readPrefs, replayRate, replayTimeout } from './replayPlayback.ts';
 
 const clip = { id: 'a', tournament: 't', match: 'm', title: 'Ann · 180', at: 1, video: new Blob(['x']) };
 
@@ -35,11 +35,25 @@ describe('replay playback', () => {
   });
 
   it('keeps automatic replays off until the host opts in', () => {
-    const defaults = { rate: 1, overlay: true, zoom: true, instant: false, off: [], seconds: 10, visits: 0, trebles: true };
-    for (const saved of [null, {}, 'x', { rate: 9, instant: 'yes', off: 'max', seconds: 999, visits: 5 }]) expect(readPrefs(saved)).toEqual(defaults);
-    const chosen = { rate: 0.5, overlay: false, zoom: false, instant: true, off: ['treble'], seconds: 5, visits: 80, trebles: false };
+    const defaults = { rate: 1, overlay: true, zoom: true, instant: false, off: [], playVisits: 0, seconds: 10, visits: 0, trebles: true };
+    for (const saved of [null, {}, 'x', { rate: 9, instant: 'yes', off: 'max', playVisits: 60, seconds: 999, visits: 5 }]) expect(readPrefs(saved)).toEqual(defaults);
+    const chosen = { rate: 0.5, overlay: false, zoom: false, instant: true, off: ['treble'], playVisits: 100, seconds: 5, visits: 80, trebles: false };
     expect(readPrefs(chosen)).toEqual(chosen);
     expect(readPrefs({ instant: true, moments: ['max', 'checkout'] }).off).toEqual([]); // saved before trebles existed
+  });
+  it('plays big visits on Stage by themselves when chosen', () => {
+    const prefs = readPrefs({ instant: true, playVisits: 80 });
+    const visit = (scored: number, kind: 'max' | 'checkout' | 'treble' | null = null) => ({ scored, kind });
+    expect(instantReplay(visit(100), prefs, false)).toBe('visit');
+    expect(instantReplay(visit(80), prefs, false)).toBe('visit');
+    expect(instantReplay(visit(79), prefs, true)).toBeNull();
+    expect(instantReplay(visit(100, 'treble'), prefs, true)).toBe('visit'); // once, not the dart as well
+    expect(instantReplay(visit(62, 'treble'), prefs, true)).toBe('dart');
+    expect(instantReplay(visit(62, 'treble'), prefs, false)).toBeNull();
+    expect(instantReplay(visit(0, 'checkout'), prefs, false)).toBe('visit');
+    expect(instantReplay(visit(180, 'max'), { ...prefs, off: ['max'] }, true)).toBeNull(); // switched off stays off
+    expect(instantReplay(visit(100), { ...prefs, playVisits: 0 }, true)).toBeNull();
+    expect(instantReplay(visit(180, 'max'), { ...prefs, instant: false }, true)).toBeNull();
   });
   it('plays a close-up right after its clip, unless zoom is off', () => {
     const clip = { id: '1', tournament: 't', match: 'm', title: 'x', at: 1, video: new Blob(['main']) };

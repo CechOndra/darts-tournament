@@ -164,6 +164,7 @@ Passed the unit tests and browser tests (Playwright) with a simulated board and 
 - [ ] 10.17 Free-for-all Stage on the projector: **Board in the middle** and **Spotlight** are readable from the oche, Admin switches them during a game, and with AutoDarts the numbered markers sit where the darts really landed
 - [ ] 10.18 Clip folder: choose a folder in Replays, save clips in a match, find them under the event and match with readable names; restart the browser, allow the folder again, and the clips saved meanwhile appear
 - [ ] 10.19 A last dart in T17 to T20 is saved as a clip, and the clips of a finished match open from Admin's match history on the same laptop
+- [ ] 10.20 Replays > Instant replays on Stage: tick **Play automatically after**, set **Visits of** to 80 or more; a visit of 80+ replays on Stage about 4 seconds after its last dart
 
 ## Done
 

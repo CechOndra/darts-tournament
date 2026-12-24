@@ -29,6 +29,8 @@ export interface ReplayPrefs {
   instant: boolean;
   /** Moments switched off, so ones added in later versions start on. */
   off: MomentKind[];
+  /** Also play visits of at least this many points. 0 = only the moments above. */
+  playVisits: number;
   seconds: number;
   /** Also save visits of at least this many points. 0 = only 180s and checkouts. */
   visits: number;
@@ -65,10 +67,20 @@ export function readPrefs(saved: any): ReplayPrefs {
     zoom: saved?.zoom !== false,
     instant: saved?.instant === true,
     off: Array.isArray(saved?.off) ? all.filter(kind => saved.off.includes(kind)) : [],
+    playVisits: VISITS.find(points => points === saved?.playVisits) ?? 0,
     seconds: LENGTHS.find(seconds => seconds === saved?.seconds) ?? 10,
     visits: VISITS.find(points => points === saved?.visits) ?? 0,
     trebles: saved?.trebles !== false,
   };
+}
+
+/** What Stage plays by itself: the whole visit, only its last dart, or nothing. */
+export function instantReplay({ kind, scored }: { kind: MomentKind | null; scored: number }, prefs: ReplayPrefs, automatic: boolean): 'visit' | 'dart' | null {
+  if (!prefs.instant) return null;
+  if (kind === 'max' || kind === 'checkout') return prefs.off.includes(kind) ? null : 'visit';
+  if (prefs.playVisits > 0 && scored >= prefs.playVisits) return 'visit';
+  // Typed scores arrive whenever the scorer taps, so only AutoDarts can point at a single dart.
+  return kind === 'treble' && automatic && !prefs.off.includes(kind) ? 'dart' : null;
 }
 
 export const PREFS_KEY = 'darts-go:replay-playback';
