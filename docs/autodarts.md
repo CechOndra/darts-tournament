@@ -59,6 +59,24 @@ Saved clips are grouped by tournament in IndexedDB. Download important clips bef
 
 When a match or free-for-all ends, the scorer offers **Match highlights** under the board bar: **Watch**, **Play on Stage** or **Save as one video**. It holds up to 10 clips, checkouts first and then the highest visits, in the order they were thrown. Clips ticked **In reel** by hand are always in. The offer stays until the next match starts. Nothing is written to disk unless you save it, because the clips are already stored.
 
+### Clip folder
+
+Clips live in the browser's own storage. In **Replays > Clip folder**, press **Choose folder** once (Chrome or Edge) and every saved clip is also copied there as a file, with its close-up. Clips already saved in the open event are copied at once.
+
+```
+Darts/
+  2026-12-24 Christmas Cup/
+    Semifinal - Tom vs Eva/
+      20-41-07 Tom - 140.webm
+      20-46-52 Eva - Checkout 76.webm
+      Match highlights.webm
+    Tournament highlights.webm
+  2026-12-24 Marek vs Lucie/
+    21-15-30 Marek - 180.webm
+```
+
+A single match or a free-for-all has one folder. A name that is taken gets a number, so nothing is overwritten. Highlight videos go to the same place without asking where. After a restart the browser can want permission again: press **Allow clip folder** in the bar, and the clips saved meanwhile are copied. Deleting a clip in the app leaves its file.
+
 ### Instant replays, speed and overlay
 
 **Replays > Instant replays on Stage** controls what Stage shows. The choices are remembered in this browser.

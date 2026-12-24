@@ -8,6 +8,8 @@ import { useTournamentState, useTransportContext } from '../../hooks/TransportPr
 import { Composition, PlayerFocus } from './ReplaySettings.tsx';
 import { layouts, type Layout, type Corner } from '../../services/replayLayout.ts';
 import { clipFile, clipStore, exportReel, phoneVideo, recordReplay, replayChannel, type Clip } from '../../services/replay.ts';
+import { canUseFolder, chooseFolder, fileClips, fileReel, forgetFolder, savedFolder, type ClipFolder } from '../../services/clipFolder.ts';
+import { clipName, dayOf, eventFolder } from '../../services/clipNames.ts';
 import { dartStands, lastDartId, MOMENTS, replayMoment, type MomentKind } from '../../services/replayMoment.ts';
 import { ffaView } from '../../engine/ffa.ts';
 import type { BullDart } from '../../engine/bullOff.ts';
@@ -75,7 +77,7 @@ function ClipRow({ clip, prefs, inReel, include, remove, share, shared }: { clip
     setMaking(false);
     const link = document.createElement('a');
     link.href = URL.createObjectURL(file);
-    link.download = 'darts-' + clip.at + '.webm';
+    link.download = dayOf(clip.at) + ' ' + clipName(clip) + '.webm';
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
   }
@@ -133,6 +135,8 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [clips, setClips] = useState<Clip[]>([]);
+  const [folder, setFolder] = useState<ClipFolder | null>(null);
+  useEffect(() => { void savedFolder().then(setFolder).catch(() => undefined); }, [open]);
   const [auto, setAuto] = useState(true);
   const [marking, setMarking] = useState<HTMLCanvasElement | null>(null);
   const [reelPreview, setReelPreview] = useState<Playback | null>(null);
@@ -310,6 +314,7 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
       if (!keep) return;
       setClips(await clipStore('save', tournament, clip));
       setMessage('Saved · ' + title);
+      await toFolder();
     } catch (e) { setMessage('Save failed. ' + (e as Error).message); }
   }
 
@@ -346,12 +351,41 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
   const manual = (title: string, play = false) =>
     void save(title, game, { play, info: replayMoment(state)?.info });
   const reel = reelClips(clips);
-  async function exportFile(list: Clip[], name: string) {
+  /** Copy new clips to the folder. The clips in the app are safe whatever happens here. */
+  async function toFolder() {
+    try {
+      // Read again: it may have been chosen in another tab, or access taken back.
+      const now = await savedFolder();
+      setFolder(now);
+      const latest = transport.getSnapshot()?.state;
+      if (now?.ready && latest) await fileClips(tournament, latest, options.current.prefs.zoom);
+    } catch (e) { setMessage('Clip saved in the app, but not in the folder. ' + (e as Error).message); }
+  }
+  async function pickFolder(get: () => Promise<ClipFolder | null>) {
+    try {
+      const now = await get();
+      setFolder(now);
+      if (now && !now.ready) setMessage('The browser did not allow writing to ' + now.name + '.');
+      if (!now?.ready) return;
+      setMessage('Clips are copied to ' + now.name);
+      await toFolder();
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') setMessage('Folder not available. ' + (e as Error).message);
+    }
+  }
+  async function exportFile(list: Clip[], name: string, matchId?: string) {
+    if (folder?.ready) {
+      setExporting(true);
+      try { setMessage('Video saved · ' + await fileReel(list, state, prefs.zoom, name, matchId)); }
+      catch (e) { setMessage('Export failed. ' + (e as Error).message); }
+      finally { setExporting(false); }
+      return;
+    }
     const pick = (window as { showSaveFilePicker?: (options: object) => Promise<FileSystemFileHandle> }).showSaveFilePicker;
     if (!pick) { setMessage('Use Chrome or Edge to export the reel.'); return; }
     setExporting(true);
     try {
-      const file = await pick({ suggestedName: name + '.webm', types: [{ accept: { 'video/webm': ['.webm'] } }] });
+      const file = await pick({ suggestedName: eventFolder(state, list[0]!.at) + ' - ' + name + '.webm', types: [{ accept: { 'video/webm': ['.webm'] } }] });
       await exportReel(list, await file.createWritable(), prefs.zoom);
       setMessage('Video saved · ' + list.length + (list.length === 1 ? ' clip' : ' clips'));
     } catch (e) {
@@ -373,11 +407,12 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
     {rec && <><span className="text-accent-danger">● REC</span>{saveButton}
       <Button size="sm" onClick={() => manual('Instant replay', true)}>Replay now</Button></>}
     {message && !open && <span role="status">{message}</span>}
+    {!setup && !open && folder && !folder.ready && <Button size="sm" variant="gold" onClick={() => void pickFolder(() => savedFolder(true))}>Allow clip folder</Button>}
     {!!movie.length && !open && <section aria-label="Match highlights" className="flex basis-full flex-wrap items-center gap-2 rounded-lg bg-bg-elevated p-2">
       <strong className="font-display text-sm text-accent-gold uppercase">Match highlights · {movie.length} {movie.length === 1 ? 'clip' : 'clips'}</strong>
       <Button size="sm" variant="gold" onClick={() => setReelPreview({ clips: withCloseUps(movie, prefs.zoom), rate: prefs.rate, overlay: prefs.overlay })}>Watch</Button>
       <Button size="sm" onClick={() => showOnStage(tournament, movie, prefs)}>Play on Stage</Button>
-      <Button size="sm" busy={exporting} onClick={() => void exportFile(movie, 'darts-match-highlights')}>Save as one video</Button>
+      <Button size="sm" busy={exporting} onClick={() => void exportFile(movie, 'Match highlights', ended)}>Save as one video</Button>
       <Button size="sm" variant="ghost" onClick={() => setEnded('')}>Not now</Button>
     </section>}
     {open && <Modal title="Local replays" wide onClose={close}>
@@ -446,7 +481,7 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
         {busy && <p role="status">Connecting to camera…</p>}
         {message && <p role="status" className="font-semibold">{message}</p>}
         {board && player && <Composition layout={layout} corner={corner} change={compose} />}
-        <p className="text-xs text-text-muted">Changes apply to new frames. Single-view layouts keep both feeds open for quick cuts. Choose Off to release a feed. Clips stay in this browser until you share one with guests.</p>
+        <p className="text-xs text-text-muted">Changes apply to new frames. Single-view layouts keep both feeds open for quick cuts. Choose Off to release a feed. Clips stay on this laptop until you share one with guests.</p>
         <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={autoStart} onChange={e => setAutoStart(e.target.checked)} />Start these cameras by themselves whenever the scorer opens on this laptop</label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} />Save 180s and checkouts with 3.5 seconds of reaction</label>
         <label className="flex flex-wrap items-center gap-2 pl-6">Also save visits of
@@ -457,6 +492,17 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
           <span className="text-xs text-text-muted">Pick a lower score for beginners. Each clip takes about 8 MB on this laptop.</span>
         </label>
         <p className="text-xs text-text-muted">When a match ends, the scorer offers its highlights as one video: checkouts first, then the highest visits, up to {MOVIE_CLIPS} clips in the order they were thrown.</p>
+        <section className="space-y-2 rounded-lg border border-border-subtle p-3">
+          <h3 className="font-display uppercase">Clip folder{folder && ' · ' + folder.name}</h3>
+          {canUseFolder() ? <div className="flex flex-wrap gap-2">
+            {folder && !folder.ready && <Button size="sm" variant="gold" onClick={() => void pickFolder(() => savedFolder(true))}>Allow clip folder</Button>}
+            <Button size="sm" onClick={() => void pickFolder(chooseFolder)}>{folder ? 'Choose another folder' : 'Choose folder'}</Button>
+            {folder && <Button size="sm" variant="ghost" onClick={() => void forgetFolder().then(() => setFolder(null)).catch(() => setMessage('Local storage unavailable.'))}>Stop using it</Button>}
+          </div> : <p>Needs Chrome or Edge on this laptop.</p>}
+          <p className="text-xs text-text-muted">{folder
+            ? folder.ready ? 'Every saved clip is also copied here, in a folder per event and match. Deleting a clip in the app leaves the file.' : 'The browser wants your permission again. Clips saved until then are copied when you allow it.'
+            : 'Choose a folder once, such as a new folder Darts in Videos, and every saved clip is also copied there as a file.'}</p>
+        </section>
         <fieldset className="space-y-2 rounded-lg border border-border-subtle p-3">
           <legend className="px-1 font-display uppercase">Instant replays on Stage</legend>
           <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={prefs.instant}
@@ -497,7 +543,7 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
             <Button size="sm" disabled={!reel.length} onClick={() => setReelPreview({ clips: withCloseUps(reel, prefs.zoom), rate: prefs.rate, overlay: prefs.overlay })}>Preview reel</Button>
             <Button size="sm" disabled={!reel.length} onClick={() => showOnStage(tournament, reel, prefs)}>Play reel on Stage</Button>
             <Button size="sm" variant="ghost" onClick={() => showOnStage(tournament, [], prefs)}>Stop Stage playback</Button>
-            <Button size="sm" disabled={!reel.length || !!rec} busy={exporting} onClick={() => void exportFile(reel, 'darts-highlights')}>Export as one file</Button>
+            <Button size="sm" disabled={!reel.length || !!rec} busy={exporting} onClick={() => void exportFile(reel, state.meta?.kind ? 'Match highlights' : 'Tournament highlights')}>Export as one file</Button>
           </div>
           <p className="text-xs text-text-muted">Automatically saved highlights from this tournament, oldest first. Tick In reel on a clip to add or remove it.
             {rec ? ' Stop the buffer to export.' : ' The file has the close-ups, but not the player and score bar.'}</p>
@@ -506,7 +552,7 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
         <h3 className="font-display uppercase">Tournament clips · {clips.length}</h3>
         <div className="grid gap-3 sm:grid-cols-2">{clips.map(clip => <ClipRow key={clip.id} clip={clip} prefs={prefs} inReel={reel.includes(clip)} share={api.highlights && (() => shareClip(clip))} shared={!!shared.clips?.some(c => c.path === clip.id + '.mp4')} include={on =>
           void clipStore('save', tournament, { ...clip, reel: on }).then(setClips).catch(() => setMessage('Save failed.'))} remove={() => {
-          if (window.confirm('Delete this clip from this laptop? A copy shared with guests stays online.')) void clipStore('remove', tournament, clip).then(setClips).catch(() => setMessage('Delete failed.'));
+          if (window.confirm('Delete this clip from the app? A file in your clip folder and a copy shared with guests stay.')) void clipStore('remove', tournament, clip).then(setClips).catch(() => setMessage('Delete failed.'));
         }} />)}</div>
       </div>
     </Modal>}

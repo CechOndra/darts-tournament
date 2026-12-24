@@ -1,0 +1,111 @@
+import type { TournamentState } from '../engine/state.ts';
+import { clipName, eventFolder, matchFolder } from './clipNames.ts';
+import { clipFile, clipStore, exportReel, type Clip } from './replay.ts';
+
+/** Chrome and Edge only; TypeScript does not know these yet. */
+type Folder = FileSystemDirectoryHandle & Record<'queryPermission' | 'requestPermission', (o: { mode: 'readwrite' }) => Promise<PermissionState>>;
+type Picker = (o: object) => Promise<Folder>;
+const picker = () => (window as { showDirectoryPicker?: Picker }).showDirectoryPicker;
+export const canUseFolder = () => !!picker();
+
+/** Remembers the chosen folder, and which folder belongs to which event. */
+async function store<T>(key: string, value?: T | null): Promise<T | undefined> {
+  const request = indexedDB.open('darts-go-folder', 1);
+  request.onupgradeneeded = () => request.result.createObjectStore('kv');
+  return new Promise((resolve, reject) => {
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction('kv', value === undefined ? 'readonly' : 'readwrite');
+      const kv = tx.objectStore('kv');
+      const old = kv.get(key);
+      if (value === null) kv.delete(key);
+      else if (value !== undefined) kv.put(value, key);
+      tx.oncomplete = () => resolve(old.result as T | undefined);
+      tx.onabort = () => reject(tx.error);
+      db.close();
+    };
+  });
+}
+
+/** `ready`: the browser lets us write. After a restart it wants to be asked again, from a click. */
+export interface ClipFolder { name: string; ready: boolean }
+const RW = { mode: 'readwrite' } as const;
+export async function savedFolder(ask = false): Promise<ClipFolder | null> {
+  const root = await store<Folder>('root');
+  if (!root) return null;
+  const allowed = ask ? await root.requestPermission(RW) : await root.queryPermission(RW);
+  return { name: root.name, ready: allowed === 'granted' };
+}
+export async function chooseFolder(): Promise<ClipFolder> {
+  const root = await picker()!({ id: 'darts-clips', startIn: 'videos', ...RW });
+  await store('root', root);
+  return { name: root.name, ready: true };
+}
+export const forgetFolder = () => store('root', null);
+
+const missing = (e: unknown) => (e as Error).name === 'NotFoundError';
+/** The name, or with a number added when something is already called that. */
+export async function freeName(dir: FileSystemDirectoryHandle, name: string, ending = ''): Promise<string> {
+  for (let n = 1; ; n++) {
+    const full = name + (n > 1 ? ` (${n})` : '') + ending;
+    try { await (ending ? dir.getFileHandle(full) : dir.getDirectoryHandle(full)); }
+    catch (e) {
+      if (missing(e)) return full;
+      // A folder has a file's name, or the other way round: taken too.
+      if ((e as Error).name !== 'TypeMismatchError') throw e;
+    }
+  }
+}
+
+/** The folder of one event or match keeps its name once made, even if the event is renamed or runs past midnight. */
+async function ownFolder(parent: FileSystemDirectoryHandle, key: string, wanted: string) {
+  const name = await store<string>(key) ?? await freeName(parent, wanted);
+  const dir = await parent.getDirectoryHandle(name, { create: true });
+  await store(key, name);
+  return dir;
+}
+
+async function folderFor(state: TournamentState, at: number, matchId?: string): Promise<FileSystemDirectoryHandle> {
+  const root = await store<Folder>('root');
+  if (!root || await root.queryPermission(RW) !== 'granted') throw Error('The clip folder is not available.');
+  const id = 'event/' + state.meta?.id;
+  const event = await ownFolder(root, id, eventFolder(state, at));
+  const inner = matchId && matchFolder(state, matchId);
+  return inner ? ownFolder(event, id + '/' + matchId, inner) : event;
+}
+
+/** Make a new file. One that fails is taken away again. Returns its name. */
+async function write(dir: FileSystemDirectoryHandle, name: string, fill: (stream: FileSystemWritableFileStream) => Promise<void>) {
+  const full = await freeName(dir, name, '.webm');
+  const file = await dir.getFileHandle(full, { create: true });
+  try { await fill(await file.createWritable()); }
+  catch (e) {
+    await dir.removeEntry(full).catch(() => undefined);
+    throw e;
+  }
+  return dir.name + '/' + full;
+}
+
+// One at a time, also between scorer tabs: names are checked before they are used.
+const inTurn = <T>(work: () => Promise<T>): Promise<T> => navigator.locks.request('darts-go-files', work) as Promise<T>;
+
+/** Copy every clip of this event that is not in the folder yet. Ones that failed earlier get another try. */
+export const fileClips = (tournament: string, state: TournamentState, zoom: boolean) => inTurn(async () => {
+  const waiting = (await clipStore('list', tournament)).filter(c => !c.filed).reverse();
+  for (const clip of waiting) {
+    const dir = await folderFor(state, clip.at, clip.match);
+    // Whatever goes wrong with the close-up, the clip itself can always be kept.
+    const video = await clipFile(clip, zoom).catch(() => clip.video);
+    await write(dir, clipName(clip), async stream => {
+      try { await stream.write(video); await stream.close(); }
+      catch (e) { await stream.abort().catch(() => undefined); throw e; }
+    });
+    await clipStore('filed', tournament, clip);
+  }
+  return waiting.length;
+});
+
+/** Write a highlight video into the event's folder, or into the match's. */
+export const fileReel = (clips: Clip[], state: TournamentState, zoom: boolean, name: string, matchId?: string) => inTurn(async () =>
+  write(await folderFor(state, clips[0]!.at, matchId), name, stream => exportReel(clips, stream, zoom)));

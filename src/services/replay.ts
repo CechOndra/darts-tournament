@@ -27,6 +27,8 @@ export interface Clip {
   zoom?: Point;
   /** The host's choice for the reel. Unset follows the default. */
   reel?: boolean;
+  /** Already copied to the folder on this laptop. */
+  filed?: boolean;
 }
 
 const format = { video: { codec: 'V_VP8' as const, width: WIDTH, height: HEIGHT } };
@@ -132,7 +134,7 @@ export async function exportReel(clips: Clip[], stream: FileSystemWritableFileSt
   }
 }
 
-export async function clipStore(action: 'list' | 'save' | 'remove', tournament: string, clip?: Clip): Promise<Clip[]> {
+export async function clipStore(action: 'list' | 'save' | 'remove' | 'filed', tournament: string, clip?: Clip): Promise<Clip[]> {
   const request = indexedDB.open('darts-go-replays', 1);
   request.onupgradeneeded = () => request.result.createObjectStore('clips', { keyPath: 'id' }).createIndex('tournament', 'tournament');
   return new Promise((resolve, reject) => {
@@ -141,10 +143,20 @@ export async function clipStore(action: 'list' | 'save' | 'remove', tournament: 
       const db = request.result;
       const tx = db.transaction('clips', action === 'list' ? 'readonly' : 'readwrite');
       const store = tx.objectStore('clips');
-      if (action === 'save' && clip) store.put(clip);
+      // The caller's copy can be older than the note that the clip is in the folder.
+      if (action === 'save' && clip) store.get(clip.id).onsuccess = e =>
+        store.put({ ...clip, filed: clip.filed || (e.target as IDBRequest<Clip | undefined>).result?.filed });
       if (action === 'remove' && clip) store.delete(clip.id);
-      const all = store.index('tournament').getAll(tournament);
-      tx.oncomplete = () => resolve((all.result as Clip[]).sort((a, b) => b.at - a.at));
+      // Only if it is still there: copying takes a while and the clip may be deleted meanwhile.
+      if (action === 'filed' && clip) store.get(clip.id).onsuccess = e => {
+        const now = (e.target as IDBRequest<Clip | undefined>).result;
+        if (now) store.put({ ...now, filed: true });
+      };
+      // Asked for only after the change above has gone in.
+      let all: IDBRequest<Clip[]>;
+      const list = () => { all = store.index('tournament').getAll(tournament); };
+      if (clip) store.get(clip.id).onsuccess = list; else list();
+      tx.oncomplete = () => resolve(all.result.sort((a, b) => b.at - a.at));
       tx.onabort = () => reject(tx.error);
       db.close();
     };

@@ -162,6 +162,7 @@ Passed the unit tests and browser tests (Playwright) with a simulated board and 
 - [ ] 10.15 Highlights on phones (after running `supabase/schema.sql`): share a clip on the laptop, play it on an iPhone and an Android phone on mobile data, change how long it stays, remove it
 - [ ] 10.16 Set **Also save visits of** to 80 or more in Replays, play a match with the buffer running: big visits are saved, and at the end the scorer offers the match highlights (Watch, Play on Stage, Save as one video)
 - [ ] 10.17 Free-for-all Stage on the projector: **Board in the middle** and **Spotlight** are readable from the oche, Admin switches them during a game, and with AutoDarts the numbered markers sit where the darts really landed
+- [ ] 10.18 Clip folder: choose a folder in Replays, save clips in a match, find them under the event and match with readable names; restart the browser, allow the folder again, and the clips saved meanwhile appear
 
 ## Done
 
