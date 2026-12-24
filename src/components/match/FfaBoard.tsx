@@ -9,7 +9,7 @@ import type { BullDart } from '../../engine/bullOff.ts';
 import { FfaWheelPanel, useRecent } from './FfaWheel.tsx';
 import { Route, TITLE } from './CheckoutRoutes.tsx';
 import type { ReactNode } from 'react';
-import { ffaLabels, ffaView, wheelSeconds, type FfaGame } from '../../engine/ffa.ts';
+import { ffaHandicaps, ffaLabels, ffaOut, ffaView, wheelSeconds, type FfaGame } from '../../engine/ffa.ts';
 import { dartLabel, type Multiplier } from '../../engine/scoring.ts';
 import { useKeypadPrefs } from '../../hooks/useKeypadPrefs.ts';
 import { DartKeypad } from './DartKeypad.tsx';
@@ -25,6 +25,12 @@ function LegDots({ game, won, vertical = false, active = false }: { game: FfaGam
       ))}
     </span>
   );
+}
+
+/** Players with their own start or finish. Nothing without handicaps. */
+export function FfaHandicaps({ game }: { game: FfaGame }) {
+  const text = ffaHandicaps(game.config);
+  return text ? <p className="line-clamp-2 text-sm text-text-muted">Handicap: {text}</p> : null;
 }
 
 /** Free-for-all scoreboard: one card per player. `xl` is the stage size. */
@@ -67,7 +73,7 @@ export function FfaBoard({ game, size = 'md', routes }: { game: FfaGame; size?: 
               </div>
               {routes?.length !== 0 && view.remaining[i]! <= 170 && (
                 <div className="flex flex-col items-center gap-1 pt-1">
-                  {checkoutLines(view.remaining[i]!, 3 - view.visit.length, game.config.mode, DEFAULT_RULES.specialRules, routes).map((l) => (
+                  {checkoutLines(view.remaining[i]!, 3 - view.visit.length, ffaOut(game.config, i), DEFAULT_RULES.specialRules, routes).map((l) => (
                     <Route key={l.type} labels={l.route.labels} title={TITLE[l.type]} tone="white" xl={xl && !many} />
                   ))}
                 </div>
@@ -161,7 +167,7 @@ export function FfaPlay({ game, routes, look = 'normal', onSpin, onSkip, onBull,
 const checkoutFor = (game: FfaGame, routes: readonly FinishType[] | undefined) => {
   const view = ffaView(game);
   const left = view.remaining[view.current]!;
-  return routes?.length !== 0 && left <= 170 ? checkoutLines(left, 3 - view.visit.length, game.config.mode, DEFAULT_RULES.specialRules, routes) : [];
+  return routes?.length !== 0 && left <= 170 ? checkoutLines(left, 3 - view.visit.length, ffaOut(game.config, view.current), DEFAULT_RULES.specialRules, routes) : [];
 };
 
 /** The finishing routes of the player on the oche, in one row under the board. */
@@ -306,6 +312,7 @@ export function FfaScreen({ game, routes }: { game: FfaGame; routes?: readonly F
   if (ffaView(game).pendingStart || turning) return <FfaWheelPanel game={game} size={260} />;
   return (
     <>
+      <FfaHandicaps game={game} />
       <FfaBoard game={game} routes={routes} />
       <FfaResults game={game} />
     </>

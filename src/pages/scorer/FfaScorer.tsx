@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Focus, LayoutPanelTop, LockKeyhole, RotateCcw, Rows3, Shuffle } from 'lucide-react';
 import { useState } from 'react';
-import { FfaPlay, type FfaLook } from '../../components/match/FfaBoard.tsx';
+import { FfaHandicaps, FfaPlay, type FfaLook } from '../../components/match/FfaBoard.tsx';
 import { useRecent } from '../../components/match/FfaWheel.tsx';
 import { FullscreenButton } from '../../components/StatusIndicators.tsx';
 import { Button } from '../../components/ui.tsx';
@@ -59,6 +59,7 @@ export function FfaControl({ look = 'normal' }: { look?: FfaLook }) {
   }
   return (
     <>
+    <FfaHandicaps game={game} />
     {game.darts.length === 0 && !orderBusy && <FfaOrder names={ffaLabels(game.config)} onOrder={(order) => send({ type: 'FFA_ORDER', order })} />}
     <FfaPlay
       game={game}

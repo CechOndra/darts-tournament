@@ -137,7 +137,7 @@ function FfaHistory() {
             <ul className="space-y-2">
               {shown.map((r) => (
                 <li key={r.id} className="surface space-y-1 p-3 text-sm">
-                  <p className="text-xs text-text-muted">{date(r.at)} · {r.startingScore} · {OUT_LABEL[r.mode as keyof typeof OUT_LABEL] ?? r.mode} · first to {r.legsToWin} · {r.ranked ? 'Counted' : 'Fun'}</p>
+                  <p className="text-xs text-text-muted">{date(r.at)} · {r.startingScore} · {OUT_LABEL[r.mode as keyof typeof OUT_LABEL] ?? r.mode} · first to {r.legsToWin}{r.handicaps && ` · ${r.handicaps}`} · {r.ranked ? 'Counted' : 'Fun'}</p>
                   <p>
                     {[...r.players].sort((a, b) => a.place - b.place).map((p, i) => (
                       <span key={p.id}>{i > 0 && ' · '}<strong className={p.place === 1 ? 'text-accent-gold' : ''}>{p.place}. {p.name}</strong> <span className="text-text-muted">({p.legs})</span></span>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TournamentState } from './state.ts';
-import { ffaBull, ffaReorder, ffaRestart, ffaThrow, ffaUndo, ffaView, newFfa, type FfaConfig, type FfaGame } from './ffa.ts';
+import { ffaBull, ffaHandicaps, ffaReorder, ffaRestart, ffaThrow, ffaUndo, ffaView, newFfa, type FfaConfig, type FfaGame } from './ffa.ts';
 import type { DartInput } from './scoring.ts';
 import { detectMeme } from './memes.ts';
 
@@ -45,6 +45,19 @@ describe('free-for-all', () => {
     const fin = play(done, D20); // leg 4 starts with A
     expect(ffaView(fin).winner).toBe(0);
     expect(ffaThrow(fin, S1)).toBe(fin);
+  });
+
+  it('handicaps: own start and finish, kept through legs, a new order and play again', () => {
+    const S20 = { segment: 20, multiplier: 1 } as const;
+    const g = newFfa({ ...config, names: ['Tom', 'Eva'], startingScore: 20, mode: 'STRAIGHT_OUT', starts: [40, null], outs: ['DOUBLE_OUT', null] });
+    expect(ffaHandicaps(g.config)).toBe('Tom 40, double out');
+    expect(ffaHandicaps(config)).toBe('');
+    // Tom may not finish on a single, Eva may.
+    const v = ffaView(play(g, S20, S20, S20));
+    expect([v.lastCompleted!.visit.player, v.legWinners, v.remaining]).toEqual([1, [1], [40, 20]]);
+    expect(ffaView(play(g, S20, S20)).lastVisit[0]).toEqual({ scored: 0, bust: true });
+    expect(ffaView(ffaReorder(ffaRestart(g), [1, 0])).remaining).toEqual([20, 40]);
+    expect(ffaView(play(ffaReorder(g, [1, 0]), S20)).legWinners).toEqual([0]);
   });
 
   it('undo drops the last dart, even across a finished leg', () => {

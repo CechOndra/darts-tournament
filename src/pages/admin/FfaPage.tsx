@@ -15,6 +15,7 @@ import { describeLibraryError } from './LibrarySection.tsx';
 
 const SELECT = 'min-h-11 w-full rounded-md border border-border-subtle bg-bg-primary px-2 text-sm';
 const GUEST = '';
+interface Seat { id: string; guest: string; start?: number; out?: CheckoutMode }
 const OUTS: { value: CheckoutMode; label: string }[] = [
   { value: 'DOUBLE_OUT', label: 'Double out' },
   { value: 'SINGLE_DOUBLE_OUT', label: 'Single or double out' },
@@ -29,7 +30,8 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
   const [library, setLibrary] = useState<LibraryItem[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   // One entry per seat: a library player id, or GUEST with a typed name.
-  const [seats, setSeats] = useState<{ id: string; guest: string }[]>([{ id: GUEST, guest: '' }, { id: GUEST, guest: '' }, { id: GUEST, guest: '' }]);
+  const [seats, setSeats] = useState<Seat[]>([{ id: GUEST, guest: '' }, { id: GUEST, guest: '' }, { id: GUEST, guest: '' }]);
+  const [handicaps, setHandicaps] = useState(false);
   const [startingScore, setStartingScore] = useState<301 | 501 | 701>(501);
   const [mode, setMode] = useState<CheckoutMode>('DOUBLE_OUT');
   const [legs, setLegs] = useState(1);
@@ -63,7 +65,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
     return next;
   });
   const shuffleSeats = () => setSeats((all) => shuffled(all.length).map((i) => all[i]!));
-  const setSeat = (i: number, patch: Partial<{ id: string; guest: string }>) => setSeats((all) => all.map((s, j) => (j === i ? { ...s, ...patch } : s)));
+  const setSeat = (i: number, patch: Partial<Seat>) => setSeats((all) => all.map((s, j) => (j === i ? { ...s, ...patch } : s)));
 
   const goLive = () => {
     setConfirmTakeover(false);
@@ -72,7 +74,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
       const id = `match-${createId().slice(0, 8).toLowerCase()}`;
       const pin = randomPin();
       const base = createEmptyState();
-      const game = newFfa({ names, startingScore, mode, legsToWin: legs, ids: chosen.map((p) => p?.id ?? ''), nicknames: chosen.map((p) => p?.nickname ?? ''), avatars: chosen.map((p) => p?.avatarDataUrl ?? null), photos, bullStart: starts === 'BULL' || undefined, wheel: starts === 'WHEEL' || undefined, wheelSeconds: starts === 'WHEEL' ? Math.min(30, Math.max(2, Number(spinSeconds) || 5)) : undefined });
+      const game = newFfa({ names, startingScore, mode, legsToWin: legs, ...(handicaps && { starts: seats.map((s) => s.start ?? null), outs: seats.map((s) => s.out ?? null) }), ids: chosen.map((p) => p?.id ?? ''), nicknames: chosen.map((p) => p?.nickname ?? ''), avatars: chosen.map((p) => p?.avatarDataUrl ?? null), photos, bullStart: starts === 'BULL' || undefined, wheel: starts === 'WHEEL' || undefined, wheelSeconds: starts === 'WHEEL' ? Math.min(30, Math.max(2, Number(spinSeconds) || 5)) : undefined });
       const state = {
         ...base,
         meta: { id, name: names.join(', '), createdAt: Date.now(), kind: 'FFA' as const, ranked, remote: remote || undefined },
@@ -96,11 +98,21 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
         {seats.map((s, i) => (
           <div key={i} className="flex flex-wrap items-center gap-2">
             <span className="w-16 text-sm text-text-muted">Player {i + 1}</span>
-            <select aria-label={`Player ${i + 1}`} className={`${SELECT} max-w-xs`} value={s.id} onChange={(e) => setSeat(i, { id: e.target.value })}>
+            <select aria-label={`Player ${i + 1}`} className={`${SELECT} max-w-60`} value={s.id} onChange={(e) => setSeat(i, { id: e.target.value })}>
               <option value={GUEST}>Guest (type a name)</option>
               {players.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
             {s.id === GUEST && <TextInput aria-label={`Guest name ${i + 1}`} className="max-w-48!" maxLength={20} placeholder={`Player ${i + 1}`} value={s.guest} onChange={(e) => setSeat(i, { guest: e.target.value })} />}
+            {handicaps && <>
+              <select aria-label={`Player ${i + 1} starts from`} className={`${SELECT} max-w-36`} value={s.start ?? ''} onChange={(e) => setSeat(i, { start: Number(e.target.value) || undefined })}>
+                <option value="">Starts at {startingScore}</option>
+                {[101, 201, 301, 401, 501, 601, 701].filter((n) => n !== startingScore || n === s.start).map((n) => <option key={n} value={n}>Starts at {n}</option>)}
+              </select>
+              <select aria-label={`Player ${i + 1} finishes with`} className={`${SELECT} max-w-52`} value={s.out ?? ''} onChange={(e) => setSeat(i, { out: (e.target.value || undefined) as CheckoutMode | undefined })}>
+                <option value="">Same finish as the game</option>
+                {OUTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </>}
             <Button size="sm" icon={ArrowUp} aria-label={`Move player ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)} />
             <Button size="sm" icon={ArrowDown} aria-label={`Move player ${i + 1} down`} disabled={i === seats.length - 1} onClick={() => move(i, 1)} />
             {seats.length > 2 && <Button size="sm" variant="ghost" onClick={() => setSeats((all) => all.filter((_, j) => j !== i))}>Remove</Button>}
@@ -110,6 +122,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
           {seats.length < FFA_MAX_PLAYERS && <Button size="sm" onClick={() => setSeats((all) => [...all, { id: GUEST, guest: '' }])}>Add player</Button>}
           <Button size="sm" icon={Shuffle} onClick={shuffleSeats}>Shuffle order</Button>
         </div>
+        <Toggle label="Handicaps" description="Give players their own starting score or finish, for example 401 with double out while the rest play 301 with single out." checked={handicaps} onChange={setHandicaps} />
         {clash && <Notice tone="danger">Two players have the same name. Pick different players or type different names.</Notice>}
         {seats.some((s) => s.id === GUEST) && <p className="text-xs text-text-muted">Guests have no pictures and are not tracked in the statistics. Pick library players for that.</p>}
       </div>

@@ -37,6 +37,10 @@ Choose **Manual**, use **Undo** back to the error, then enter the correct darts 
 
 If the board stays in takeout, clear it completely, stop and restart detection, then wait for Ready. Check the last visit before resuming after any interruption. Switching to Manual leaves Desktop detection running. **Stop detection** stops it for other AutoDarts users too.
 
+## Free-for-all handicaps
+
+On the setup page turn on **Handicaps** to give a player their own starting score or finish, for example 401 with double out while everyone else plays 301 with single out. Checkout suggestions, busts and the caller follow each player's own rule. Handicaps stay with the player when the order changes and on **Play again**. They are fixed once the game starts.
+
 ## Free-for-all on Stage
 
 **Stage layout** is on the setup page and on the game's Admin page, where it can be changed at any time during the game.

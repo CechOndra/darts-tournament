@@ -1,7 +1,7 @@
 import { stageName } from './selectors.ts';
 import { bestCheckout } from './checkout.ts';
 import type { FfaGame, FfaVisit } from './ffa.ts';
-import { ffaLabels, ffaView } from './ffa.ts';
+import { ffaLabels, ffaOut, ffaView } from './ffa.ts';
 import { rulesFor, type MatchView, type VisitView } from './match.ts';
 import type { TournamentState } from './state.ts';
 
@@ -51,7 +51,7 @@ export function ffaCallerLines(state: TournamentState, game: FfaGame, visit: Ffa
   const lines = [visit.bust || visit.scored === 0 ? 'No score' : visit.scored === 180 ? 'One hundred and eighty!' : String(visit.scored)];
   const next = view.current;
   const left = view.remaining[next]!;
-  if (state.settings.visibility.callRequire !== false && view.winner === null && view.visit.length === 0 && left <= 170 && bestCheckout(left, 3, game.config.mode)) {
+  if (state.settings.visibility.callRequire !== false && view.winner === null && view.visit.length === 0 && left <= 170 && bestCheckout(left, 3, ffaOut(game.config, next))) {
     lines.push(`${ffaLabels(game.config)[next]}, you require ${left}`);
   } else if (state.settings.visibility.callNext !== false && view.winner === null && view.visit.length === 0) {
     lines.push(`${ffaLabels(game.config)[next]}, your throw`);

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { checkoutLines } from '../../engine/checkout.ts';
 import { DEFAULT_RULES } from '../../engine/defaults.ts';
 import { exact } from '../../engine/drills.ts';
-import { ffaLabels, ffaView, type FfaGame } from '../../engine/ffa.ts';
+import { ffaLabels, ffaOut, ffaView, type FfaGame } from '../../engine/ffa.ts';
 import { dartLabel, dartPoints } from '../../engine/scoring.ts';
 import type { FinishType } from '../../engine/types.ts';
 import { dartMarkers } from '../../services/ffaMarkers.ts';
@@ -45,7 +45,7 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
   const me = held?.player ?? view.current;
   const darts = held?.darts ?? view.visit;
   const lines = !held && routes?.length !== 0 && view.remaining[me]! <= 170
-    ? checkoutLines(view.remaining[me]!, 3 - darts.length, game.config.mode, DEFAULT_RULES.specialRules, routes) : [];
+    ? checkoutLines(view.remaining[me]!, 3 - darts.length, ffaOut(game.config, me), DEFAULT_RULES.specialRules, routes) : [];
   const aims = lines.map(({ route }) => exact(route.darts[0]!));
   const last = (i: number) => (view.lastVisit[i] ? (view.lastVisit[i]!.bust ? 'BUST' : view.lastVisit[i]!.scored) : '–');
 

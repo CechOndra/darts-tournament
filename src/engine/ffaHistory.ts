@@ -1,4 +1,4 @@
-import { ffaView } from './ffa.ts';
+import { ffaHandicaps, ffaOut, ffaView } from './ffa.ts';
 import { doubleAvailable } from './match.ts';
 import { dartPoints } from './scoring.ts';
 import type { TournamentState } from './state.ts';
@@ -34,6 +34,8 @@ export interface FfaRecord {
   startingScore: number;
   mode: CheckoutMode;
   legsToWin: number;
+  /** Players with their own start or finish, as text. */
+  handicaps?: string;
   players: FfaPlayerLine[];
 }
 
@@ -70,13 +72,13 @@ export function summarizeFfa(state: TournamentState): FfaRecord | null {
       maximums: mine.filter((v) => v.scored === 180).length,
       tons: mine.filter((v) => v.scored >= 100).length,
       highestCheckout: mine.reduce((n, v) => (v.checkout ? Math.max(n, v.scoreBefore) : n), 0),
-      doubleDarts: ffa.config.mode === 'STRAIGHT_OUT' ? 0 : mine.reduce((n, v) => n + chances(v), 0),
+      doubleDarts: ffaOut(ffa.config, i) === 'STRAIGHT_OUT' ? 0 : mine.reduce((n, v) => n + chances(v), 0),
       checkouts: mine.filter((v) => v.checkout).length,
       bestLeg: view.legs.reduce<number | null>((m, leg, l) => (view.legWinners[l] === i ? Math.min(m ?? Infinity, leg.filter((v) => v.player === i).reduce((n, v) => n + v.darts.length, 0)) : m), null),
     };
   });
   [...lines].sort((a, b) => b.legs - a.legs || b.points / (b.darts || 1) - a.points / (a.darts || 1)).forEach((l, i) => (l.place = i + 1));
-  return { id: meta.id, name: meta.name, at: meta.createdAt, ranked: !!meta.ranked, startingScore: ffa.config.startingScore, mode: ffa.config.mode, legsToWin: ffa.config.legsToWin, players: lines };
+  return { id: meta.id, name: meta.name, at: meta.createdAt, ranked: !!meta.ranked, startingScore: ffa.config.startingScore, mode: ffa.config.mode, legsToWin: ffa.config.legsToWin, handicaps: ffaHandicaps(ffa.config) || undefined, players: lines };
 }
 
 export interface FfaFilter {

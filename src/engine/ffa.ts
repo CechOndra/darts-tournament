@@ -14,6 +14,9 @@ export interface FfaConfig {
   startingScore: number;
   mode: CheckoutMode;
   legsToWin: number;
+  /** Handicap: a player's own starting score or finish rule (null = like the game). */
+  starts?: (number | null)[];
+  outs?: (CheckoutMode | null)[];
   /** A bust returns to the score before the visit. Missing on games from before this was fixed: they replay as they were played. */
   bustResets?: true;
   /** Library id per player ('' = guest): statistics follow the person, not the typed name. */
@@ -42,6 +45,17 @@ export interface FfaConfig {
 
 /** What the screens call each player: the nickname if there is one, else the name. */
 export const ffaLabels = (c: FfaConfig): string[] => c.names.map((n, i) => c.nicknames?.[i]?.trim() || n);
+
+export const ffaStart = (c: FfaConfig, i: number): number => c.starts?.[i] ?? c.startingScore;
+export const ffaOut = (c: FfaConfig, i: number): CheckoutMode => c.outs?.[i] ?? c.mode;
+
+const OUT_NAME: Partial<Record<CheckoutMode, string>> = { DOUBLE_OUT: 'double out', SINGLE_DOUBLE_OUT: 'single or double out', STRAIGHT_OUT: 'single out' };
+/** Who plays by other rules than the game, for the screens: "Tom 401, double out · Eva 201". Empty without handicaps. */
+export const ffaHandicaps = (c: FfaConfig): string =>
+  ffaLabels(c).flatMap((name, i) => {
+    const own = [ffaStart(c, i) !== c.startingScore && ffaStart(c, i), ffaOut(c, i) !== c.mode && OUT_NAME[ffaOut(c, i)]].filter(Boolean);
+    return own.length ? [`${name} ${own.join(', ')}`] : [];
+  }).join(' · ');
 
 export const WHEEL_SECONDS_DEFAULT = 5;
 export const wheelSeconds = (c: FfaConfig): number => Math.min(30, Math.max(2, c.wheelSeconds ?? WHEEL_SECONDS_DEFAULT));
@@ -114,7 +128,7 @@ export function ffaView({ config, darts }: FfaGame): FfaView {
   const legWinners: number[] = [];
   const legs: FfaVisit[][] = [[]];
   let leg = 0;
-  let remaining = Array.from({ length: n }, () => config.startingScore);
+  let remaining = config.names.map((_, i) => ffaStart(config, i));
   let lastVisit: FfaView['lastVisit'] = Array.from({ length: n }, () => null);
   let current = 0;
   let open: FfaVisit | null = null;
@@ -130,7 +144,7 @@ export function ffaView({ config, darts }: FfaGame): FfaView {
       open = { legIndex: leg, visitIndex: visits.length, player: p, playerId: String(p), darts: [], scoreBefore: remaining[p]!, scored: 0, bust: false, checkout: false, complete: false };
       visits.push(open);
     }
-    const r = evaluateDart(d, remaining[p]!, config.mode);
+    const r = evaluateDart(d, remaining[p]!, ffaOut(config, p));
     open.darts.push(d);
     stats[p]!.darts++;
     if (r.outcome !== 'BUST') remaining[p] = r.remaining;
@@ -154,7 +168,7 @@ export function ffaView({ config, darts }: FfaGame): FfaView {
       }
       leg++;
       legs.push([]);
-      remaining = remaining.map(() => config.startingScore);
+      remaining = remaining.map((_, i) => ffaStart(config, i));
       lastVisit = lastVisit.map(() => null);
       current = leg % n; // the starter rotates each leg
     } else {
@@ -189,7 +203,7 @@ export const wheelRemaining = (c: FfaConfig): number[] => c.names.map((_, i) => 
 /** The players in a new order (`order[i]` = the old index of the player now in seat i). */
 function seated(c: FfaConfig, order: number[]): FfaConfig {
   const by = <T,>(list: T[] | undefined) => list && order.map((i) => list[i]!);
-  return { ...c, names: by(c.names)!, ids: by(c.ids), nicknames: by(c.nicknames), avatars: by(c.avatars) };
+  return { ...c, names: by(c.names)!, ids: by(c.ids), nicknames: by(c.nicknames), avatars: by(c.avatars), starts: by(c.starts), outs: by(c.outs) };
 }
 
 /** One bull-off dart of the player whose turn it is. The last one puts everybody in order. */
