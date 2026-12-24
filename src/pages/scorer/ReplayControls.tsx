@@ -103,6 +103,7 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
   const last = lastDartId(state);
   const game = state.ffa ? 'Free-for-all' : state.live?.matchId ?? 'Practice';
   const previous = useRef(last);
+  const lastSeen = useRef(0);
   const timers = useRef(new Map<string, number>());
 
   // Offer the match's highlights when it ends, until the next one starts.
@@ -272,6 +273,7 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
   useEffect(() => {
     const old = previous.current;
     previous.current = last;
+    if (old !== last) lastSeen.current = performance.now();
     if (setup || !rec || !last || old === last || (old && !dartStands(state, old))) return;
     const moment = replayMoment(state);
     if (!moment || (!moment.kind && !moment.treble && moment.scored < Math.min(...VISITS))) return;
@@ -290,9 +292,8 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
       const big = scored >= (prefs.visits || 100);
       const keep = auto && (main || (prefs.visits > 0 && big) || (prefs.trebles && treble));
       if ((play || keep) && current.current === rec && dartStands(transport.getSnapshot()?.state, last)) {
-        // A free-for-all dart typed after an undo can have the id of the one before it.
-        const spot = spots?.get(last);
-        const closeUp = spot && Math.abs(seen - spot.time) < 3000 ? rec.closeUp(spot.at, spot.time) : undefined;
+        const spot = spotOf(last, seen);
+        const closeUp = spot && rec.closeUp(spot.at, spot.time);
         const extra = { info, moment: key, closeUp };
         if (play && dart) void save(title, game, { dart, ...extra });
         if (keep || (play && !dart)) void save(big && !main ? info.player + ' · ' + scored : title, game, { play: play && !dart, keep, ...extra });
@@ -301,8 +302,17 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
     timers.current.set(last, timer);
   }, [last, rec, transport]);
 
-  const manual = (title: string, play = false) =>
-    void save(title, game, { play, info: replayMoment(state)?.info });
+  /** Where AutoDarts saw a dart. A free-for-all dart typed after an undo can have the id of the one before it, so the times must match. */
+  function spotOf(id: string | undefined, seen: number) {
+    const spot = id ? spots?.get(id) : undefined;
+    return spot && Math.abs(seen - spot.time) < 3000 ? spot : undefined;
+  }
+  function manual(title: string, play = false) {
+    const spot = play ? spotOf(last, lastSeen.current) : undefined;
+    // Only a dart that is in the replayed seconds.
+    const closeUp = spot && performance.now() - spot.time < prefs.seconds * 1000 ? rec?.closeUp(spot.at, spot.time) : undefined;
+    void save(title, game, { play, info: replayMoment(state)?.info, closeUp });
+  }
   const reel = reelClips(clips);
   /** Copy new clips to the folder. The clips in the app are safe whatever happens here. */
   async function toFolder() {
@@ -475,7 +485,7 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
             They cover Stage for about {Math.round(prefs.seconds / prefs.rate)} seconds. Click Stage or press Escape there to end one.
             A last-dart treble is a quick one: the dart in slow motion, then the reaction. It needs AutoDarts on Auto and steps aside for a meme.
             The zoom needs AutoDarts on Auto and Set up dart zoom once for the board angle.
-            Length also applies to Replay now. Speed also applies to saved clips. Downloads stay full length at normal speed.
+            Length and zoom also apply to Replay now. Speed also applies to saved clips. Downloads stay full length at normal speed.
           </p>
         </fieldset>
         <section className="space-y-2 rounded-lg border border-border-subtle p-3">

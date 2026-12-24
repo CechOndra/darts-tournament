@@ -278,7 +278,8 @@ function closeUpBuffer(marks: Point[], rotated: boolean) {
   const ctx = canvas.getContext('2d', { alpha: false })!;
   if (rotated) ctx.setTransform(-1, 0, 0, -1, canvas.width, canvas.height);
   let broken = false;
-  const video = videoBuffer(canvas, { bitrate: 2_500_000, seconds: 8, keyMs: 500, onError: () => { broken = true; } });
+  // Replay now can reach back 20 seconds, plus the time before the dart.
+  const video = videoBuffer(canvas, { bitrate: 2_500_000, seconds: 23, keyMs: 500, onError: () => { broken = true; } });
   video.start();
   return {
     marks, rotated, close: video.close,
