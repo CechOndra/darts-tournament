@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ArrayBufferTarget, Muxer } from 'webm-muxer';
 import type { Clip } from './replay.ts';
-import { joinClips, readFrames, reelClips } from './replayReel.ts';
+import { joinClips, matchMovie, readFrames, reelClips } from './replayReel.ts';
 
 const clip = (id: string, at: number, title: string, extra: Partial<Clip> = {}): Clip =>
   ({ id, at, title, tournament: 't', match: 'm', video: new Blob([]), ...extra });
@@ -29,6 +29,14 @@ describe('highlight reel', () => {
     const clips = [clip('a', 1, 'Ann · 180', { moment: 'm/0/0' }), clip('b', 2, 'Ann · 180', { moment: 'm/0/0' }), clip('m', 3, 'Highlight')];
     expect(ids(clips)).toEqual(['a']);
     expect(ids([{ ...clips[0]!, reel: false }, { ...clips[1]!, reel: true }, { ...clips[2]!, reel: true }])).toEqual(['b', 'm']);
+  });
+
+  it('keeps the ten best of a match, in order, and everything ticked by hand', () => {
+    const visits = [80, 95, 100, 180, 81, 140, 82, 120, 83, 84, 85].map((n, i) => clip('v' + n, i, 'Ann · ' + n));
+    const all = [clip('hand', -1, 'Highlight', { reel: true }), ...visits, clip('out', 20, 'Bob · Checkout'), clip('t', 21, 'Bob · T19')];
+    expect(matchMovie(all).map(c => c.id)).toEqual(['hand', 'v95', 'v100', 'v180', 'v140', 'v82', 'v120', 'v83', 'v84', 'v85', 'out']);
+    expect(matchMovie(visits.slice(0, 1)).map(c => c.id)).toEqual(['v80']);
+    expect(matchMovie([])).toEqual([]);
   });
 
   it('joins clips back to back with every frame intact', async () => {

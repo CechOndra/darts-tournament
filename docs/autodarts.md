@@ -45,6 +45,10 @@ In **Replays**, choose a board angle with detection running, a separate player w
 
 Saved clips are grouped by tournament in IndexedDB. Download important clips before clearing site data, changing origins or running low on disk. Delete unwanted clips locally. No video is sent to Supabase or guest phones. Inform people before recording them.
 
+**Also save visits of** adds visits of 140, 120, 100 or 80 points and more, for matches where 180s are rare. It is off until you choose a score, and is remembered in this browser. These clips are saved but not played on Stage by themselves. A clip takes about 8 MB on the laptop.
+
+When a match or free-for-all ends, the scorer offers **Match highlights** under the board bar: **Watch**, **Play on Stage** or **Save as one video**. It holds up to 10 clips, checkouts first and then the highest visits, in the order they were thrown. Clips ticked **In reel** by hand are always in. The offer stays until the next match starts. Nothing is written to disk unless you save it, because the clips are already stored.
+
 ### Instant replays, speed and overlay
 
 **Replays > Instant replays on Stage** controls what Stage shows. The choices are remembered in this browser.
@@ -66,7 +70,7 @@ The board is recorded a second time for this, cropped and at the camera's own re
 
 ### Highlight reel
 
-**Highlight reel** collects this tournament's 180s and checkouts, oldest first. Tick or untick **In reel** on any clip, including manual saves. A visit that was undone and entered again appears once. **Preview reel** plays on the scorer, **Play reel on Stage** on Stage, and **Stop Stage playback** ends whatever Stage is playing.
+**Highlight reel** collects this tournament's automatically saved highlights, oldest first. Tick or untick **In reel** on any clip, including manual saves. A visit that was undone and entered again appears once. **Preview reel** plays on the scorer, **Play reel on Stage** on Stage, and **Stop Stage playback** ends whatever Stage is playing.
 
 **Export as one file** joins the clips into one WebM video, to keep or share. Stop the buffer first. The file runs at normal speed without the score bar, with each close-up in slow motion after its clip. Board 2 has its own reel on its own laptop.
 

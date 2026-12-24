@@ -1,17 +1,33 @@
 import type { Muxer } from 'webm-muxer';
 import type { Clip } from './replay.ts';
 
+/** Automatic highlights end in what was scored: "Ann · 140", "Ann · Checkout". */
+const SCORED = / · (\d+|Checkout)$/;
+
 /** Which clips the reel shows, oldest first. The host's own choice always wins. */
 export function reelClips(clips: Clip[]): Clip[] {
   const moments = new Set<string>();
   return [...clips].sort((a, b) => a.at - b.at).filter(clip => {
     // Titles identify highlights saved by older versions too.
-    const highlight = / · (180|Checkout)$/.test(clip.title);
+    const highlight = SCORED.test(clip.title);
     // An undone and re-entered visit saves the same moment twice. Keep the first, which has the throw in it.
     const repeat = !!clip.moment && moments.has(clip.moment);
     if (clip.moment) moments.add(clip.moment);
     return clip.reel ?? (highlight && !repeat);
   });
+}
+
+export const MOVIE_CLIPS = 10;
+
+/** One match's highlights, oldest first: checkouts, then the highest visits. Clips ticked by hand always stay. */
+export function matchMovie(clips: Clip[]): Clip[] {
+  const reel = reelClips(clips);
+  const worth = (clip: Clip) => {
+    const what = SCORED.exec(clip.title)?.[1];
+    return what === 'Checkout' ? Infinity : Number(what ?? 0);
+  };
+  const best = new Set([...reel].sort((a, b) => worth(b) > worth(a) ? 1 : worth(b) < worth(a) ? -1 : 0).slice(0, MOVIE_CLIPS));
+  return reel.filter(clip => clip.reel || best.has(clip));
 }
 
 /** Read the VP8 frames out of a WebM written by our own recorder. Not a general WebM parser. */

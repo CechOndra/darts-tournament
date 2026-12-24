@@ -3,6 +3,8 @@ import { MOMENTS, type MomentKind } from './replayMoment.ts';
 
 export const RATES = [1, 0.75, 0.5];
 export const LENGTHS = [5, 10, 15, 20];
+/** Smallest visit that can be saved by itself, next to 180s and checkouts. */
+export const VISITS = [140, 120, 100, 80];
 /** Time kept after the scoring dart, for the reaction. */
 export const REACTION_SECONDS = 3.5;
 /** A last-dart highlight starts this long before AutoDarts reported the dart, and slows down until then. */
@@ -28,6 +30,8 @@ export interface ReplayPrefs {
   /** Moments switched off, so ones added in later versions start on. */
   off: MomentKind[];
   seconds: number;
+  /** Also save visits of at least this many points. 0 = only 180s and checkouts. */
+  visits: number;
 }
 
 export const replayRate = (value: unknown) => RATES.find(rate => rate === value) ?? 1;
@@ -60,5 +64,6 @@ export function readPrefs(saved: any): ReplayPrefs {
     instant: saved?.instant === true,
     off: Array.isArray(saved?.off) ? all.filter(kind => saved.off.includes(kind)) : [],
     seconds: LENGTHS.find(seconds => seconds === saved?.seconds) ?? 10,
+    visits: VISITS.find(points => points === saved?.visits) ?? 0,
   };
 }

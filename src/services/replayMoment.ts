@@ -42,6 +42,9 @@ function highlight(state: TournamentState, visits: MemeVisit[], visit: MemeVisit
   return meme && !memes.off.includes(meme) ? null : 'treble';
 }
 
+/** Points of a finished visit that counted, for "also save visits of 100 or more". */
+const visitPoints = (visit: MemeVisit) => visit.complete && !visit.bust && !visit.checkout ? visit.scored : 0;
+
 const scoreLine = (visit: MemeVisit, left: number, last: string) => visit.checkout ? visit.scoreBefore + ' checkout on ' + last
   : (visit.bust ? 'Bust' : 'Scored ' + visit.scored) + ' · ' + left + ' left';
 
@@ -66,7 +69,7 @@ export function replayMoment(state: TournamentState) {
     };
     const kind = highlight(state, leg, visit);
     // No key: "Play again" repeats the same leg and visit numbers.
-    return { kind, info, title: title(player, kind, dartLabel(dart)), key: undefined };
+    return { kind, info, scored: visitPoints(visit), title: title(player, kind, dartLabel(dart)), key: undefined };
   }
   const dart = matchDarts(state).at(-1);
   const view = dart && computeMatchView(state);
@@ -83,7 +86,7 @@ export function replayMoment(state: TournamentState) {
     leg: 'Leg ' + (dart.legIndex + 1) + ' · ' + view.legsWon[visit.side] + '–' + view.legsWon[other],
   };
   const kind = highlight(state, leg.visits, visit);
-  return { kind, info, title: title(player, kind, dartLabel(dart)), key: [dart.matchId, dart.legIndex, dart.visitIndex].join('/') as string | undefined };
+  return { kind, info, scored: visitPoints(visit), title: title(player, kind, dartLabel(dart)), key: [dart.matchId, dart.legIndex, dart.visitIndex].join('/') as string | undefined };
 }
 
 const title = (player: string, kind: MomentKind | null, dart: string) =>

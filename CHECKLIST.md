@@ -160,6 +160,7 @@ Passed the unit tests and browser tests (Playwright) with a simulated board and 
 - [ ] 10.13 iPhone scorer: "Sound on", flip the ringer switch to loud, reload the page and tap once: the caller and leg sounds play
 - [ ] 10.14 Admin > Practice on a phone and on the tablet (upright and sideways): Free leg and vs Bot fit without scrolling; typing a visit total such as 85 works
 - [ ] 10.15 Highlights on phones (after running `supabase/schema.sql`): share a clip on the laptop, play it on an iPhone and an Android phone on mobile data, change how long it stays, remove it
+- [ ] 10.16 Set **Also save visits of** to 80 or more in Replays, play a match with the buffer running: big visits are saved, and at the end the scorer offers the match highlights (Watch, Play on Stage, Save as one video)
 
 ## Done
 

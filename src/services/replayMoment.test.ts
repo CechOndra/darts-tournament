@@ -46,6 +46,14 @@ describe('replay moments', () => {
     expect(at(start())).toBeNull();
   });
 
+  it('gives the points of a finished visit, but not of a bust, a checkout or an open one', () => {
+    expect(at(run(start(), visit(t20, [20, 1])))?.scored).toBe(0);
+    expect(at(run(start(), visit(t20, [20, 1], [5, 1])))?.scored).toBe(85);
+    const s = run(start(), [...visit(t20, t20, t20), ...visit([1, 1], [1, 1], [1, 1])]);
+    expect(at(run(s, visit(t20, t20, [5, 1])))?.scored).toBe(0);
+    expect(at(run(s, visit(t20, [11, 3], [14, 2])))?.scored).toBe(0);
+  });
+
   it('shows a last-dart treble 17 to 20 only when no meme takes the stage', () => {
     const last = (...darts: [number, 1 | 2 | 3][]) => at(run(start(), visit(...darts)));
     expect(last([5, 1], [1, 1], [19, 3])).toMatchObject({ kind: 'treble', title: 'Ann · T19' });
