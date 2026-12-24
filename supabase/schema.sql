@@ -637,6 +637,136 @@ grant execute on function public.library_list(text)         to anon, authenticat
 grant execute on function public.library_put(text, jsonb)   to anon, authenticated;
 grant execute on function public.library_delete(text, text) to anon, authenticated;
 
+-- ---------------------------------------------------------------- highlights shared with guests
+-- The videos are files in the public Storage bucket "highlights"; this table says which exist and until when.
+-- A file can only be uploaded for a row a scorer or the host just made, and only be deleted once its row is over.
+create table if not exists public.highlights (
+  path          text primary key check (path ~ '^[0-9a-f-]{36}\.mp4$'),
+  tournament_id text not null,
+  title         text not null,
+  info          jsonb,
+  taken_at      timestamptz not null,
+  ready         boolean not null default false,
+  expires_at    timestamptz            -- null = until removed by hand
+);
+-- RLS with no policies + no grants: only reachable through the RPCs below.
+alter table public.highlights enable row level security;
+revoke all on public.highlights from anon, authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('highlights', 'highlights', true, 26214400, array['video/mp4'])
+on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+-- 'gone' (expired, removed, or its tournament was deleted), 'upload' (waiting for its file) or 'shown'.
+create or replace function public.highlight_state(p_path text)
+returns text
+language sql
+stable
+security definer
+set search_path = public, extensions
+as $$
+  select case
+    when h.expires_at <= now() or not exists (select 1 from public.tournaments t where t.id = h.tournament_id) then 'gone'
+    when h.ready then 'shown'
+    else 'upload' end
+  from public.highlights h where h.path = p_path;
+$$;
+
+drop policy if exists "highlights upload" on storage.objects;
+create policy "highlights upload" on storage.objects for insert to anon, authenticated
+  with check (bucket_id = 'highlights' and public.highlight_state(name) = 'upload');
+-- Anyone may clear away what is over: no server job is needed, the next visitor does it.
+drop policy if exists "highlights see gone" on storage.objects;
+create policy "highlights see gone" on storage.objects for select to anon, authenticated
+  using (bucket_id = 'highlights' and public.highlight_state(name) = 'gone');
+drop policy if exists "highlights delete gone" on storage.objects;
+create policy "highlights delete gone" on storage.objects for delete to anon, authenticated
+  using (bucket_id = 'highlights' and public.highlight_state(name) = 'gone');
+
+-- Public: a tournament's clips, newest first, and the files (of any tournament) that are due for deletion.
+create or replace function public.list_highlights(p_id text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+begin
+  delete from public.highlights h
+   where public.highlight_state(h.path) = 'gone'
+     and not exists (select 1 from storage.objects o where o.bucket_id = 'highlights' and o.name = h.path);
+  return jsonb_build_object(
+    'clips', coalesce((select jsonb_agg(jsonb_build_object('path', h.path, 'title', h.title, 'info', h.info,
+        'at', floor(extract(epoch from h.taken_at) * 1000), 'expires', floor(extract(epoch from h.expires_at) * 1000)) order by h.taken_at desc)
+      from public.highlights h where h.tournament_id = p_id and public.highlight_state(h.path) = 'shown'), '[]'::jsonb),
+    'gone', coalesce((select jsonb_agg(g.path) from (
+      select h.path from public.highlights h where public.highlight_state(h.path) = 'gone' limit 100) g), '[]'::jsonb));
+end $$;
+
+-- Host/scorer: announce a clip. Its file has to arrive within 15 minutes.
+create or replace function public.share_highlight(p_token text, p_id text, p_path text, p_title text, p_info jsonb, p_at bigint)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+begin
+  if (public._session_for(p_token, p_id)).token is null then
+    raise exception 'unauthorized' using errcode = 'P0001';
+  end if;
+  if length(p_info::text) > 2000 then
+    raise exception 'info_too_long' using errcode = 'P0001';
+  end if;
+  insert into public.highlights (path, tournament_id, title, info, taken_at, expires_at)
+  values (p_path, p_id, left(p_title, 200), p_info, to_timestamp(p_at / 1000.0), now() + interval '15 minutes')
+  on conflict (path) do update set ready = false, title = excluded.title, info = excluded.info, expires_at = excluded.expires_at
+    where highlights.tournament_id = p_id;
+  if not found then
+    raise exception 'unauthorized' using errcode = 'P0001';
+  end if;
+  return true;
+end $$;
+
+-- Host/scorer: the file is there, show it for 14 days.
+create or replace function public.publish_highlight(p_token text, p_id text, p_path text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+begin
+  if (public._session_for(p_token, p_id)).token is null then
+    raise exception 'unauthorized' using errcode = 'P0001';
+  end if;
+  update public.highlights set ready = true, expires_at = now() + interval '14 days'
+   where path = p_path and tournament_id = p_id and public.highlight_state(path) = 'upload';
+  if not found then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  return true;
+end $$;
+
+-- Host/scorer: keep one clip (or all of the tournament: p_path null) for p_days from now. Null = until removed, 0 = remove.
+create or replace function public.keep_highlights(p_token text, p_id text, p_path text, p_days integer)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+begin
+  if (public._session_for(p_token, p_id)).token is null then
+    raise exception 'unauthorized' using errcode = 'P0001';
+  end if;
+  update public.highlights set expires_at = case when p_days is null then null else now() + make_interval(days => greatest(0, least(p_days, 3650))) end
+   where tournament_id = p_id and (p_path is null or path = p_path) and public.highlight_state(path) = 'shown';
+  return true;
+end $$;
+
+grant execute on function public.highlight_state(text)                                      to anon, authenticated;
+grant execute on function public.list_highlights(text)                                      to anon, authenticated;
+grant execute on function public.share_highlight(text, text, text, text, jsonb, bigint)     to anon, authenticated;
+grant execute on function public.publish_highlight(text, text, text)                        to anon, authenticated;
+grant execute on function public.keep_highlights(text, text, text, integer)                 to anon, authenticated;
+
 -- ---------------------------------------------------------------- function grants
 revoke all on function public._host_session(text)        from public, anon, authenticated;
 revoke all on function public._session_for(text, text)   from public, anon, authenticated;

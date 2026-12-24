@@ -1,4 +1,5 @@
 import type { LibraryItem } from '../../engine/library.ts';
+import type { ClipInfo } from '../replayMoment.ts';
 import type { TransportMode, Unsubscribe } from '../transport/types.ts';
 
 export interface TournamentSummary {
@@ -35,12 +36,33 @@ export interface CreateTournamentInput {
   clientId: string;
 }
 
+/** A highlight guests can watch. */
+export interface SharedClip {
+  /** File name: the clip's id on the laptop, plus .mp4. */
+  path: string;
+  title: string;
+  info: ClipInfo | null;
+  at: number;
+  /** Null = until removed by hand. */
+  expires: number | null;
+  url: string;
+}
+
+export interface HighlightApi {
+  list(tournamentId: string): Promise<SharedClip[]>;
+  share(token: string, tournamentId: string, clip: Pick<SharedClip, 'path' | 'title' | 'at' | 'info'>, video: Blob): Promise<void>;
+  /** For `days` from now. Null = until removed by hand, 0 = remove. `path` null = all of the tournament's clips. */
+  keep(token: string, tournamentId: string, path: string | null, days: number | null): Promise<void>;
+}
+
 /**
  * Host account, tournament directory and Scorer PIN operations. Mirrors the
  * SECURITY DEFINER RPCs in supabase/schema.sql; every backend implements it.
  */
 export interface ControlApi {
   readonly mode: TransportMode;
+  /** Highlights on guest phones. Only Supabase has somewhere to put the videos. */
+  readonly highlights?: HighlightApi;
 
   hostStatus(): Promise<{ claimed: boolean; adminPinEnabled?: boolean }>;
   /** Host only: set a 6-digit Admin PIN, or null to turn it off. */
@@ -90,6 +112,7 @@ export type ControlErrorCode =
   | 'invalid_admin_pin'
   | 'pin_locked'
   | 'invalid_pin_format'
+  | 'old_schema'
   | 'network';
 
 export class ControlError extends Error {
@@ -121,7 +144,7 @@ const KNOWN: ControlErrorCode[] = [
 export function toControlError(err: unknown): ControlError {
   if (err instanceof ControlError) return err;
   const message = err instanceof Error ? err.message : typeof err === 'object' && err && 'message' in err ? String((err as { message: unknown }).message) : String(err);
-  const code = KNOWN.find((k) => message.includes(k));
+  const code = /could not find the function/i.test(message) ? 'old_schema' : KNOWN.find((k) => message.includes(k));
   return new ControlError(code ?? (/fetch|network|timed out/i.test(message) ? 'network' : 'unknown'), message);
 }
 
@@ -138,6 +161,7 @@ const FRIENDLY: Record<string, string> = {
   invalid_admin_pin: 'Wrong Admin PIN.',
   pin_locked: 'Too many wrong Admin PINs. Locked for 10 minutes (or log in with the password).',
   invalid_pin_format: 'The Admin PIN must be exactly 6 digits.',
+  old_schema: 'The database needs an update: run supabase/schema.sql in the Supabase SQL Editor again.',
   network: 'Network problem. Check your connection and try again.',
 };
 

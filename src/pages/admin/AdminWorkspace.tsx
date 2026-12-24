@@ -11,6 +11,7 @@ import { useControl } from '../../hooks/ControlProvider.tsx';
 import { useDispatch, useTournamentState, useTransportContext } from '../../hooks/TransportProvider.tsx';
 import { useAsyncAction, usePresenceRole } from '../../hooks/useTransport.ts';
 import { describeControlError } from '../../services/control/index.ts';
+import { SharedClipsAdmin } from '../../components/match/SharedClips.tsx';
 import { AutoScoring } from './AutoScoring.tsx';
 import { BoardSetup } from './BoardSetup.tsx';
 import { countActiveScorers, scorerConflict } from '../../services/presence.ts';
@@ -186,6 +187,7 @@ export function AdminWorkspace({
                 <BoardSetup state={state} />
                 <AutoScoring state={state} />
                 <ScreensSection state={state} isLive={isLive} />
+                <SharedClipsAdmin />
               </Section>
               {state.live && (
                 <Section id="section-order" title="Fix Player Order (live match)" icon={ArrowLeftRight} open={open.order} onToggle={() => toggle('order')}>

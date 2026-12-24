@@ -82,6 +82,16 @@ With both feeds open, use **Player + inset**, **Board + inset**, **Side by side*
 
 If the webcam and browser expose focus controls, **Player focus** lets you switch between automatic and manual focus. Use a volunteer at the throwing line to set manual focus with the distance slider if available. Watch for blur when the player walks toward the board. Focus affects the player picture only.
 
+## Highlights on guest phones
+
+Needs Supabase, with the current `supabase/schema.sql` run in its SQL Editor (safe to run again).
+
+1. On the scorer laptop open **Replays** and press **Share with guests** on a saved clip. It is turned into an MP4 of about 4 MB, close-up included, and uploaded. Nothing is uploaded without that button.
+2. Guests see it under **Live** on the guest page and tap to play. Anyone who has the page can watch.
+3. A clip stays online for 14 days. **Shared with guests**, in the same dialog and in Admin under the screen links, changes that per clip or for all, removes clips and copies a link that still works after the event.
+
+Expired and removed clips disappear from the page at once. The file itself is deleted the next time anyone opens a guest page, the scorer or that Admin page, and a phone or cache that already loaded it can keep it for up to an hour.
+
 ## One-board highlight rehearsal
 
 Run `npm run rehearsal` and open [the rehearsal page](http://127.0.0.1:5186/scripts/rehearsal.html). Choose **Start one-board test**. Open **Scorer** and **Stage** in separate windows of the same browser profile. Enter **2468** on the scorer. The match starts at 301 with double out. No Supabase tournament is involved.

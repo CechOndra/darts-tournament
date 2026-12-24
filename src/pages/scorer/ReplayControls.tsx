@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Modal } from '../../components/ui.tsx';
+import { SharedClips, useShareToken } from '../../components/match/SharedClips.tsx';
+import { useControl } from '../../hooks/ControlProvider.tsx';
+import { useHighlights } from '../../hooks/useHighlights.ts';
+import { describeControlError } from '../../services/control/index.ts';
 import { useTournamentState, useTransportContext } from '../../hooks/TransportProvider.tsx';
 import { Composition, PlayerFocus } from './ReplaySettings.tsx';
 import { layouts, type Layout, type Corner } from '../../services/replayLayout.ts';
-import { clipFile, clipStore, exportReel, recordReplay, replayChannel, type Clip } from '../../services/replay.ts';
+import { clipFile, clipStore, exportReel, phoneVideo, recordReplay, replayChannel, type Clip } from '../../services/replay.ts';
 import { dartStands, lastDartId, MOMENTS, replayMoment, type MomentKind } from '../../services/replayMoment.ts';
 import type { BullDart } from '../../engine/bullOff.ts';
 import { validMarks, type Point } from '../../services/replayZoom.ts';
@@ -57,11 +61,12 @@ function showOnStage(tournament: string, list: Clip[], { rate, overlay, zoom }: 
   channel.close();
 }
 
-function ClipRow({ clip, prefs, inReel, include, remove }: { clip: Clip; prefs: ReplayPrefs; inReel: boolean; include: (on: boolean) => void; remove: () => void }) {
+function ClipRow({ clip, prefs, inReel, include, remove, share, shared }: { clip: Clip; prefs: ReplayPrefs; inReel: boolean; include: (on: boolean) => void; remove: () => void; share?: () => Promise<void>; shared: boolean }) {
   const { rate } = prefs;
   const preview = useRef<HTMLVideoElement>(null);
   const [url, setUrl] = useState('');
   const [making, setMaking] = useState(false);
+  const [sharing, setSharing] = useState(false);
   async function download() {
     setMaking(true);
     // Whatever goes wrong with the close-up, the clip itself can always be kept.
@@ -90,6 +95,10 @@ function ClipRow({ clip, prefs, inReel, include, remove }: { clip: Clip; prefs: 
     <div className="flex flex-wrap items-center gap-3">
       <Button size="sm" onClick={() => showOnStage(clip.tournament, [clip], prefs)}>Play on Stage</Button>
       <Button size="sm" busy={making} onClick={() => void download()}>Download</Button>
+      {share && <Button size="sm" variant={shared ? 'secondary' : 'gold'} busy={sharing} disabled={shared} onClick={() => {
+        setSharing(true);
+        void share().finally(() => setSharing(false));
+      }}>{shared ? 'Shared with guests' : sharing ? 'Sharing…' : 'Share with guests'}</Button>}
       <Button size="sm" variant="ghost" onClick={remove}>Delete</Button>
       <label className="flex items-center gap-2"><input type="checkbox" checked={inReel} onChange={e => include(e.target.checked)} />In reel</label>
     </div>
@@ -100,6 +109,9 @@ function ClipRow({ clip, prefs, inReel, include, remove }: { clip: Clip; prefs: 
 export function ReplayControls({ open, close, automatic = false, setup = false, spots }: { open: boolean; close: () => void; automatic?: boolean; setup?: boolean; spots?: Map<string, DartSpot> }) {
   const state = useTournamentState()!;
   const { transport } = useTransportContext();
+  const { api } = useControl();
+  const token = useShareToken();
+  const shared = useHighlights();
   const tournament = transport.tournamentId + (state.viewingBoard === 2 ? ':2' : '');
   const angleKey = 'darts-go:replay-angles:' + (state.viewingBoard === 2 ? 2 : 1);
   const [anglesPref, setAnglesPref] = useState(() => readAngles(angleKey, state.viewingBoard === 2));
@@ -324,6 +336,15 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
     } finally { setExporting(false); }
   }
 
+  async function shareClip(clip: Clip) {
+    try {
+      const video = await phoneVideo(clip, prefs.zoom);
+      await api.highlights!.share(token ?? '', transport.tournamentId, { path: clip.id + '.mp4', title: clip.title, at: clip.at, info: clip.info ?? null }, video);
+      setMessage('Guests can watch it now · ' + clip.title);
+      await shared.changed();
+    } catch (e) { setMessage('Sharing failed. ' + describeControlError(e)); }
+  }
+
   const saveButton = <Button size="sm" variant="gold" onClick={() => manual('Highlight')}>Save last 20s</Button>;
   return <>
     {rec && <><span className="text-accent-danger">● REC</span>{saveButton}
@@ -395,7 +416,7 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
         {busy && <p role="status">Connecting to camera…</p>}
         {message && <p role="status" className="font-semibold">{message}</p>}
         {board && player && <Composition layout={layout} corner={corner} change={compose} />}
-        <p className="text-xs text-text-muted">Changes apply to new frames. Single-view layouts keep both feeds open for quick cuts. Choose Off to release a feed. Clips stay in this browser.</p>
+        <p className="text-xs text-text-muted">Changes apply to new frames. Single-view layouts keep both feeds open for quick cuts. Choose Off to release a feed. Clips stay in this browser until you share one with guests.</p>
         <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={autoStart} onChange={e => setAutoStart(e.target.checked)} />Start these cameras by themselves whenever the scorer opens on this laptop</label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} />Save 180s and checkouts with 3.5 seconds of reaction</label>
         <fieldset className="space-y-2 rounded-lg border border-border-subtle p-3">
@@ -443,10 +464,11 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
           <p className="text-xs text-text-muted">180s and checkouts from this tournament, oldest first. Tick In reel on a clip to add or remove it.
             {rec ? ' Stop the buffer to export.' : ' The file has the close-ups, but not the player and score bar.'}</p>
         </section>
+        <SharedClips shared={shared} />
         <h3 className="font-display uppercase">Tournament clips · {clips.length}</h3>
-        <div className="grid gap-3 sm:grid-cols-2">{clips.map(clip => <ClipRow key={clip.id} clip={clip} prefs={prefs} inReel={reel.includes(clip)} include={on =>
+        <div className="grid gap-3 sm:grid-cols-2">{clips.map(clip => <ClipRow key={clip.id} clip={clip} prefs={prefs} inReel={reel.includes(clip)} share={api.highlights && (() => shareClip(clip))} shared={!!shared.clips?.some(c => c.path === clip.id + '.mp4')} include={on =>
           void clipStore('save', tournament, { ...clip, reel: on }).then(setClips).catch(() => setMessage('Save failed.'))} remove={() => {
-          if (window.confirm('Delete this local clip?')) void clipStore('remove', tournament, clip).then(setClips).catch(() => setMessage('Delete failed.'));
+          if (window.confirm('Delete this clip from this laptop? A copy shared with guests stays online.')) void clipStore('remove', tournament, clip).then(setClips).catch(() => setMessage('Delete failed.'));
         }} />)}</div>
       </div>
     </Modal>}

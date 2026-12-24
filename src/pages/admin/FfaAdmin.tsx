@@ -12,6 +12,7 @@ import { useControl } from '../../hooks/ControlProvider.tsx';
 import { useAsyncAction } from '../../hooks/useTransport.ts';
 import { describeControlError } from '../../services/control/index.ts';
 import { FfaScreen } from '../../components/match/FfaBoard.tsx';
+import { SharedClipsAdmin } from '../../components/match/SharedClips.tsx';
 import { AutoScoring } from './AutoScoring.tsx';
 import { PinRotation } from './sections/LiveOpsSection.tsx';
 import { ScreensSection } from './sections/ScreensSection.tsx';
@@ -63,6 +64,7 @@ export function FfaAdmin({ state, isLive, onShowList, lockButton }: { state: Tou
               <h2 className="font-display text-sm tracking-widest text-text-muted uppercase">Screens</h2>
               <AutoScoring state={state} />
               <ScreensSection state={state} isLive={isLive} />
+              <SharedClipsAdmin />
             </section>
             <FfaExtras state={state} />
             <section className="surface space-y-3 p-4">

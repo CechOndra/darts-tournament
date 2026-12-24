@@ -5,6 +5,7 @@ import { GyroButton, ICON_CREDIT } from '../components/cards/GyroButton.tsx';
 import { CardIcon, RARITY_VAR } from '../components/cards/PowerCard.tsx';
 import { AwardCard } from '../components/fut/AwardCard.tsx';
 import { CheckoutRoutes } from '../components/match/CheckoutRoutes.tsx';
+import { GuestHighlights } from '../components/match/GuestHighlights.tsx';
 import { DutyBanner } from '../components/match/DutyBanner.tsx';
 import { MatchSummary } from '../components/match/MatchSummary.tsx';
 import { Scoreboard } from '../components/match/Scoreboard.tsx';
@@ -465,6 +466,7 @@ function GuestView() {
       <div className="touch-route min-h-dvh space-y-4 bg-bg-primary p-4">
         <h1 className="font-display text-lg tracking-wide uppercase">Free-for-all · {state.ffa.config.startingScore}</h1>
         <FfaScreen game={state.ffa} routes={[]} />
+        <GuestHighlights />
       </div>
     );
   }
@@ -526,6 +528,7 @@ function GuestView() {
                   <BreakRow b={b} />
                 </div>
               ))}
+            <GuestHighlights />
           </div>
         )}
         {tab === 'schedule' && <ScheduleList state={state} follow={follow} etas={etas} showEtas={showEtas} />}

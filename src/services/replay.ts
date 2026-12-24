@@ -1,3 +1,4 @@
+import { ArrayBufferTarget as Mp4Target, Muxer as Mp4Muxer } from 'mp4-muxer';
 import { ArrayBufferTarget, FileSystemWritableFileStreamTarget, Muxer } from 'webm-muxer';
 import { paintReplay, type Corner, type Layout } from './replayLayout.ts';
 import { BOARD } from './autodarts.ts';
@@ -81,6 +82,43 @@ export async function clipFile(clip: Clip, zoom: boolean): Promise<Blob> {
   const mux = new Muxer({ target: new ArrayBufferTarget(), ...format });
   await joinClips([clip], mux, closeUpVideo);
   return new Blob([mux.target.buffer], { type: 'video/webm' });
+}
+
+/** One clip as a small MP4 for phones: older iPhones cannot play WebM. */
+export async function phoneVideo(clip: Clip, zoom: boolean): Promise<Blob> {
+  const config = { codec: 'avc1.4d0028', width: WIDTH, height: HEIGHT, bitrate: 1_500_000, framerate: 25 };
+  if (!(await VideoEncoder.isConfigSupported(config)).supported) throw Error('Sharing needs Chrome or Edge on this laptop.');
+  const file = await clipFile(clip, zoom).catch(() => clip.video);
+  const mux = new Mp4Muxer({ target: new Mp4Target(), video: { codec: 'avc', width: WIDTH, height: HEIGHT }, fastStart: 'in-memory', firstTimestampBehavior: 'offset' });
+  let failed: unknown;
+  let count = 0;
+  const error = (e: unknown) => { failed ??= e; };
+  const encoder = new VideoEncoder({ output: (chunk, meta) => { try { mux.addVideoChunk(chunk, meta); } catch (e) { error(e); } }, error });
+  const decoder = new VideoDecoder({
+    output(frame) {
+      try { if (!failed) encoder.encode(frame, { keyFrame: count++ % 50 === 0 }); } finally { frame.close(); }
+    },
+    error,
+  });
+  try {
+    encoder.configure(config);
+    decoder.configure({ codec: 'vp8' });
+    for (const { ms, key, data } of readFrames(new Uint8Array(await file.arrayBuffer()))) {
+      // Scoring and recording go on meanwhile, so keep the queues short.
+      while (!failed && encoder.encodeQueueSize + decoder.decodeQueueSize > 8) await new Promise(r => setTimeout(r, 5));
+      if (failed) break;
+      // The MP4 writer insists on a duration; it goes by the timestamps.
+      decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: ms * 1000, duration: 40_000, data }));
+    }
+    if (!failed) await decoder.flush();
+    if (!failed) await encoder.flush();
+    if (failed) throw failed;
+    mux.finalize();
+    return new Blob([mux.target.buffer], { type: 'video/mp4' });
+  } finally {
+    if (decoder.state !== 'closed') decoder.close();
+    if (encoder.state !== 'closed') encoder.close();
+  }
 }
 
 /** Write clips into one WebM on disk. */

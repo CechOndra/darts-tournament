@@ -159,6 +159,7 @@ Passed the unit tests and browser tests (Playwright) with a simulated board and 
 - [ ] 10.12 Checkout memes: madhouse (double 1), bull, 100+ and big fish (170) show without a meme sound; with instant replays on, the meme waits behind the replay and comes back after it. Other checkouts show no meme
 - [ ] 10.13 iPhone scorer: "Sound on", flip the ringer switch to loud, reload the page and tap once: the caller and leg sounds play
 - [ ] 10.14 Admin > Practice on a phone and on the tablet (upright and sideways): Free leg and vs Bot fit without scrolling; typing a visit total such as 85 works
+- [ ] 10.15 Highlights on phones (after running `supabase/schema.sql`): share a clip on the laptop, play it on an iPhone and an Android phone on mobile data, change how long it stays, remove it
 
 ## Done
 

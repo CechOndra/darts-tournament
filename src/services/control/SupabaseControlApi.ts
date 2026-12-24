@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { LibraryItem } from '../../engine/library.ts';
 import { getSupabaseClient } from '../supabase/client.ts';
 import type { Unsubscribe } from '../transport/types.ts';
-import { ControlError, toControlError, type ControlApi, type MatchMetaPatch, type CreateTournamentInput, type SessionInfo, type TournamentSummary } from './types.ts';
+import { ControlError, toControlError, type ControlApi, type HighlightApi, type SharedClip, type MatchMetaPatch, type CreateTournamentInput, type SessionInfo, type TournamentSummary } from './types.ts';
 
 interface TournamentListRow {
   id: string;
@@ -29,6 +29,26 @@ export class SupabaseControlApi implements ControlApi {
     if (error) throw toControlError(error);
     return data as T;
   }
+
+  readonly highlights: HighlightApi = {
+    list: async (tournamentId) => {
+      const { clips, gone } = await this.rpc<{ clips: SharedClip[]; gone: string[] }>('list_highlights', { p_id: tournamentId });
+      const files = this.client.storage.from('highlights');
+      // Expired files cannot delete themselves: whoever looks next clears them away.
+      if (gone.length) await files.remove(gone);
+      return clips.map((c) => ({ ...c, url: files.getPublicUrl(c.path).data.publicUrl }));
+    },
+    share: async (token, tournamentId, { path, title, at, info }, video) => {
+      await this.rpc('share_highlight', { p_token: token, p_id: tournamentId, p_path: path, p_title: title, p_info: info, p_at: at });
+      const { error } = await this.client.storage.from('highlights').upload(path, video, { contentType: 'video/mp4', cacheControl: '3600' });
+      // Already there from an attempt that broke off after the upload: the same clip.
+      if (error && !/already exists/i.test(error.message)) throw toControlError(error);
+      await this.rpc('publish_highlight', { p_token: token, p_id: tournamentId, p_path: path });
+    },
+    keep: async (token, tournamentId, path, days) => {
+      await this.rpc('keep_highlights', { p_token: token, p_id: tournamentId, p_path: path, p_days: days });
+    },
+  };
 
   hostStatus() {
     return this.rpc<{ claimed: boolean; adminPinEnabled?: boolean }>('host_status');
