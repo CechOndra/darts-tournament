@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ClipRow } from '../../components/match/ClipRow.tsx';
+import { DeleteTrebles } from '../../components/match/DeleteTrebles.tsx';
 import { Button } from '../../components/ui.tsx';
 import { migrateState, type TournamentState } from '../../engine/state.ts';
 import { useControl } from '../../hooks/ControlProvider.tsx';
@@ -19,8 +20,10 @@ export function useSavedClips() {
 }
 type Saved = ReturnType<typeof useSavedClips>;
 
-export const ClipsHint = ({ saved }: { saved: Saved }) => saved.clips?.length === 0
-  ? <p className="text-xs text-text-muted">Replay clips show here on the laptop, browser and address that recorded them. This one has none.</p> : null;
+/** Above the list: clearing out trebles of every match at once, or why there are no clips. */
+export const ClipsBar = ({ saved }: { saved: Saved }) => saved.clips?.length === 0
+  ? <p className="text-xs text-text-muted">Replay clips show here on the laptop, browser and address that recorded them. This one has none.</p>
+  : <DeleteTrebles clips={saved.clips ?? []} where=" of all matches" done={saved.reload} />;
 
 /** The clips of a finished match or free-for-all. Nothing when there are none here. */
 export function MatchClips({ saved, event, match }: { saved: Saved; event: string; match?: string }) {

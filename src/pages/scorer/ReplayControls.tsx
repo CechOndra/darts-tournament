@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Modal } from '../../components/ui.tsx';
+import { DeleteTrebles } from '../../components/match/DeleteTrebles.tsx';
 import { ClipRow } from '../../components/match/ClipRow.tsx';
 import { SharedClips, useShareToken } from '../../components/match/SharedClips.tsx';
 import { useControl } from '../../hooks/ControlProvider.tsx';
@@ -285,8 +286,9 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
       // Typed scores arrive whenever the scorer taps, so only AutoDarts can point at a single dart.
       const play = prefs.instant && !!kind && !prefs.off.includes(kind) && (!dart || automatic);
       const main = kind === 'max' || kind === 'checkout';
-      const big = prefs.visits > 0 && scored >= prefs.visits;
-      const keep = auto && (main || big || (prefs.trebles && treble));
+      // One clip per visit: a 140 that ends on T20 is a 140, not a treble.
+      const big = scored >= (prefs.visits || 100);
+      const keep = auto && (main || (prefs.visits > 0 && big) || (prefs.trebles && treble));
       if ((play || keep) && current.current === rec && dartStands(transport.getSnapshot()?.state, last)) {
         // A free-for-all dart typed after an undo can have the id of the one before it.
         const spot = spots?.get(last);
@@ -489,6 +491,7 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
         </section>
         <SharedClips shared={shared} />
         <h3 className="font-display uppercase">Tournament clips · {clips.length}</h3>
+        <DeleteTrebles clips={clips} done={() => clipStore('list', tournament).then(setClips)} />
         <div className="grid gap-3 sm:grid-cols-2">{clips.map(clip => <ClipRow key={clip.id} clip={clip} prefs={prefs} inReel={reel.includes(clip)} onStage={() => showOnStage(clip.tournament, [clip], prefs)} share={api.highlights && (() => shareClip(clip))} shared={!!shared.clips?.some(c => c.path === clip.id + '.mp4')} include={on =>
           void clipStore('save', tournament, { ...clip, reel: on }).then(setClips).catch(() => setMessage('Save failed.'))} remove={() => {
           if (window.confirm('Delete this clip from the app? A file in your clip folder and a copy shared with guests stay.')) void clipStore('remove', tournament, clip).then(setClips).catch(() => setMessage('Delete failed.'));

@@ -5,7 +5,7 @@ import { useControl } from '../../hooks/ControlProvider.tsx';
 import { useAsyncAction } from '../../hooks/useTransport.ts';
 import { describeControlError } from '../../services/control/index.ts';
 import { loadFfaHistory } from '../../services/ffaHistory.ts';
-import { ClipsHint, MatchClips, useSavedClips } from './MatchClips.tsx';
+import { ClipsBar, MatchClips, useSavedClips } from './MatchClips.tsx';
 import { MatchHistory } from './MatchHistory.tsx';
 
 const STATS: { label: string; value: (t: FfaTotals) => string | number }[] = [
@@ -133,7 +133,7 @@ function FfaHistory() {
           </section>
           <section className="space-y-2">
             <h3 className="font-display text-sm tracking-widest text-text-muted uppercase">Games ({shown.length})</h3>
-            <ClipsHint saved={saved} />
+            <ClipsBar saved={saved} />
             <ul className="space-y-2">
               {shown.map((r) => (
                 <li key={r.id} className="surface space-y-1 p-3 text-sm">

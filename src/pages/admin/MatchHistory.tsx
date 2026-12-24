@@ -6,7 +6,7 @@ import { useControl } from '../../hooks/ControlProvider.tsx';
 import { describeControlError } from '../../services/control/index.ts';
 import { loadMatchHistory } from '../../services/matchHistory.ts';
 import type { MatchRecord } from '../../engine/history.ts';
-import { ClipsHint, MatchClips, useSavedClips } from './MatchClips.tsx';
+import { ClipsBar, MatchClips, useSavedClips } from './MatchClips.tsx';
 
 const STATS: { label: string; value: (t: PlayerTotals) => string | number }[] = [
   { label: 'Played', value: (t) => t.matches },
@@ -174,7 +174,7 @@ export function MatchHistory() {
 
           <section className="space-y-2">
             <h3 className="font-display text-sm tracking-widest text-text-muted uppercase">Matches ({shown.length})</h3>
-            <ClipsHint saved={saved} />
+            <ClipsBar saved={saved} />
             <ul className="space-y-2">
               {shown.map((r) => (
                 <li key={r.id} className="surface text-sm">

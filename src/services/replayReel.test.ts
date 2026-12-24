@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ArrayBufferTarget, Muxer } from 'webm-muxer';
 import type { Clip } from './replay.ts';
-import { clipsOf, joinClips, matchMovie, readFrames, reelClips } from './replayReel.ts';
+import { clipsOf, joinClips, matchMovie, readFrames, reelClips, spareTrebles } from './replayReel.ts';
 
 const clip = (id: string, at: number, title: string, extra: Partial<Clip> = {}): Clip =>
   ({ id, at, title, tournament: 't', match: 'm', video: new Blob([]), ...extra });
@@ -37,6 +37,11 @@ describe('highlight reel', () => {
     expect(matchMovie(all).map(c => c.id)).toEqual(['hand', 'v95', 'v100', 'v180', 'v140', 'v82', 'v120', 'v83', 'v84', 'v85', 'out']);
     expect(matchMovie(visits.slice(0, 1)).map(c => c.id)).toEqual(['v80']);
     expect(matchMovie([])).toEqual([]);
+  });
+
+  it('clears out only treble clips nobody picked', () => {
+    const all = [clip('t', 1, 'Ann · T20'), clip('kept', 2, 'Ann · T19', { reel: true }), clip('140', 3, 'Ann · 140'), clip('out', 4, 'T20 · Checkout'), clip('h', 5, 'Highlight')];
+    expect(spareTrebles(all).map(c => c.id)).toEqual(['t']);
   });
 
   it('finds the clips of an event on both boards, or of one match', () => {

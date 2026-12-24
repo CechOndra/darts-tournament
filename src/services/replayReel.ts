@@ -30,6 +30,9 @@ export function matchMovie(clips: Clip[]): Clip[] {
   return reel.filter(clip => clip.reel || best.has(clip));
 }
 
+/** Clips saved only for their last dart. One the host ticked for the reel is wanted. */
+export const spareTrebles = (clips: Clip[]): Clip[] => clips.filter(c => / · T(17|18|19|20)$/.test(c.title) && !c.reel);
+
 /** The clips of one event, on either board, or of one of its matches. */
 export const clipsOf = (clips: Clip[], event: string, match?: string): Clip[] =>
   clips.filter(c => (c.tournament === event || c.tournament === event + ':2') && (match === undefined || c.match === match));
