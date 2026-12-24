@@ -1,10 +1,11 @@
 import { ArrowDown, ArrowUp, Radio, Shuffle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button, Field, Modal, Notice, SegmentedControl, TextInput, Toggle } from '../../components/ui.tsx';
+import { FFA_STAGE_OPTIONS } from '../../components/admin/labels.ts';
 import { FFA_MAX_PLAYERS, newFfa, shuffled } from '../../engine/ffa.ts';
 import type { LibraryItem } from '../../engine/library.ts';
 import { createEmptyState } from '../../engine/state.ts';
-import { DEFAULT_DART_SOUNDS, FINISH_TYPES, type CheckoutMode } from '../../engine/types.ts';
+import { DEFAULT_DART_SOUNDS, FINISH_TYPES, type CheckoutMode, type FfaStageLook } from '../../engine/types.ts';
 import { useControl } from '../../hooks/ControlProvider.tsx';
 import { useAsyncAction } from '../../hooks/useTransport.ts';
 import { describeControlError } from '../../services/control/index.ts';
@@ -36,6 +37,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
   const [starts, setStarts] = useState<'LIST' | 'WHEEL' | 'BULL'>('LIST');
   const [ranked, setRanked] = useState(true);
   // The fun extras: all on unless switched off here (or later, live, in the game's admin page).
+  const [look, setLook] = useState<FfaStageLook>('BOARD');
   const [photos, setPhotos] = useState(true);
   const [routes, setRoutes] = useState(true);
   const [memes, setMemes] = useState(true);
@@ -76,7 +78,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
         meta: { id, name: names.join(', '), createdAt: Date.now(), kind: 'FFA' as const, ranked, remote: remote || undefined },
         settings: {
           ...base.settings,
-          visibility: { ...base.settings.visibility, checkoutRoutes: routes ? [...FINISH_TYPES] : [], dartSounds: sounds ? [...DEFAULT_DART_SOUNDS] : [], scoreCaller: caller, winSong, legSong, gameOn, callNext },
+          visibility: { ...base.settings.visibility, checkoutRoutes: routes ? [...FINISH_TYPES] : [], dartSounds: sounds ? [...DEFAULT_DART_SOUNDS] : [], scoreCaller: caller, winSong, legSong, gameOn, callNext, ffaStage: look },
           memes: { ...base.settings.memes, enabled: memes },
         },
         ffa: game,
@@ -122,6 +124,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
       <Field label="Start from">{() => <SegmentedControl ariaLabel="Start from" value={startingScore} options={([301, 501, 701] as const).map((n) => ({ value: n, label: String(n) }))} onChange={setStartingScore} />}</Field>
       <Field label="Finish with">{() => <SegmentedControl ariaLabel="Finish with" value={mode} options={OUTS} onChange={setMode} />}</Field>
       <Field label="First to">{() => <SegmentedControl ariaLabel="Legs to win" value={legs} options={[1, 2, 3, 4].map((n) => ({ value: n, label: `${n} leg${n > 1 ? 's' : ''}` }))} onChange={setLegs} />}</Field>
+      <Field label="Stage layout" hint="You can switch it during the game too.">{() => <SegmentedControl ariaLabel="Stage layout" value={look} options={FFA_STAGE_OPTIONS} onChange={setLook} />}</Field>
       <fieldset className="space-y-1">
         <legend className="mb-1 font-display text-sm tracking-widest text-text-muted uppercase">Extras</legend>
         <Toggle label="Counts in statistics" description="Off = just for fun: it stays out of the free-for-all statistics by default." checked={ranked} onChange={setRanked} />

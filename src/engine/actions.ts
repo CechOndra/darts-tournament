@@ -56,7 +56,7 @@ type Action =
   | { type: 'SET_FUT_ATTRIBUTES'; attributes: [StatCode, StatCode, StatCode, StatCode, StatCode, StatCode] }
   | { type: 'REPLACE_STATE'; state: TournamentState } // Import Backup (.json)
   | { type: 'RESET_STATE' }
-  | { type: 'FFA_THROW'; segment: number; multiplier: Multiplier }
+  | { type: 'FFA_THROW'; segment: number; multiplier: Multiplier; x?: number; y?: number }
   | { type: 'FFA_UNDO' }
   /** Bull-off: where the next player's dart landed (board units, see bullOff.ts). */
   | { type: 'FFA_BULL'; x: number; y: number }

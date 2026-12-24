@@ -6,9 +6,9 @@ const GOLD = '#facc15';
 const lit = (aims: Aim[], segment: number, ring: 1 | 2 | 3) => aims.some((a) => a.segment === segment && (a.ring === 0 || a.ring === ring));
 const bullLit = (aims: Aim[], inner: boolean) => aims.some((a) => (a.segment === 25 && (a.ring === 0 || !inner)) || (a.segment === 50 && inner));
 
-/** A flat dartboard with the beds to aim at lit up and everything else dimmed. */
-export function Dartboard({ aims, className = '' }: { aims: Aim[]; className?: string }) {
-  const dim = aims.length > 0;
+/** A flat dartboard with the beds to aim at lit up and everything else dimmed (`vivid`: nothing dimmed). */
+export function Dartboard({ aims, vivid = false, className = '' }: { aims: Aim[]; vivid?: boolean; className?: string }) {
+  const dim = !vivid && aims.length > 0;
   const targets: string[] = [];
   const bed = (on: boolean, base: string, d: string, key: string) => {
     if (on) targets.push(d);

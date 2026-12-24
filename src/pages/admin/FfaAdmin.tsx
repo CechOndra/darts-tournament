@@ -2,7 +2,8 @@ import { LayoutGrid, Radio, ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { RouteHeader } from '../../components/RouteHeader.tsx';
 import { ConnectionBadge } from '../../components/StatusIndicators.tsx';
-import { Badge, Button, Notice, Toggle } from '../../components/ui.tsx';
+import { FFA_STAGE_OPTIONS } from '../../components/admin/labels.ts';
+import { Badge, Button, Field, Notice, SegmentedControl, Toggle } from '../../components/ui.tsx';
 import { wheelSeconds } from '../../engine/ffa.ts';
 import { memeSettings } from '../../engine/memes.ts';
 import { DEFAULT_DART_SOUNDS, FINISH_TYPES } from '../../engine/types.ts';
@@ -64,6 +65,7 @@ export function FfaAdmin({ state, isLive, onShowList, lockButton }: { state: Tou
               <h2 className="font-display text-sm tracking-widest text-text-muted uppercase">Screens</h2>
               <AutoScoring state={state} />
               <ScreensSection state={state} isLive={isLive} />
+              <StageLook state={state} />
               <SharedClipsAdmin />
             </section>
             <FfaExtras state={state} />
@@ -78,6 +80,14 @@ export function FfaAdmin({ state, isLive, onShowList, lockButton }: { state: Tou
         </div>
       </main>
     </div>
+  );
+}
+
+/** Stage switches at once, also in the middle of a visit. */
+function StageLook({ state }: { state: TournamentState }) {
+  const dispatch = useDispatch();
+  return (
+    <Field label="Stage layout">{() => <SegmentedControl ariaLabel="Stage layout" value={state.settings.visibility.ffaStage ?? 'BOARD'} options={FFA_STAGE_OPTIONS} onChange={(ffaStage) => void dispatch({ type: 'UPDATE_VISIBILITY', patch: { ffaStage } }, { persist: 'immediate' })} />}</Field>
   );
 }
 

@@ -254,6 +254,8 @@ export interface VisibilitySettings {
   scoreCaller?: boolean;
   /** Caller also says "Anna, you require 40" on a finish. Missing = on. */
   callRequire?: boolean;
+  /** Free-for-all stage: dartboard in the middle (default), the thrower large, or a card per player. */
+  ffaStage?: FfaStageLook;
   /** Which dart types make a sound. Missing or empty = none. */
   dartSounds?: DartSoundKind[];
   /** Name on FUT cards (default shown to everyone). Missing = full names. */
@@ -263,6 +265,8 @@ export interface VisibilitySettings {
   /** Guests may switch between full names and nicknames on their phone. Missing = off. */
   futNamesGuestChoice?: boolean;
 }
+
+export type FfaStageLook = 'BOARD' | 'SPOTLIGHT' | 'CARDS';
 
 export type FutNameMode = 'FULL' | 'NICKNAME';
 

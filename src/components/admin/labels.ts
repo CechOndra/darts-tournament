@@ -86,3 +86,9 @@ export const BULL_OPTIONS: { value: import('../../engine/types.ts').BullLabels; 
   { value: 'words', label: 'Single / Double BULL' },
   { value: 'numbers', label: '25 / 50' },
 ];
+
+export const FFA_STAGE_OPTIONS: { value: import('../../engine/types.ts').FfaStageLook; label: string }[] = [
+  { value: 'BOARD', label: 'Board in the middle' },
+  { value: 'SPOTLIGHT', label: 'Spotlight' },
+  { value: 'CARDS', label: 'Cards only' },
+];

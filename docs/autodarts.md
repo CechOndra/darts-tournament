@@ -37,6 +37,16 @@ Choose **Manual**, use **Undo** back to the error, then enter the correct darts 
 
 If the board stays in takeout, clear it completely, stop and restart detection, then wait for Ready. Check the last visit before resuming after any interruption. Switching to Manual leaves Desktop detection running. **Stop detection** stops it for other AutoDarts users too.
 
+## Free-for-all on Stage
+
+**Stage layout** is on the setup page and on the game's Admin page, where it can be changed at any time during the game.
+
+- **Board in the middle** (default): players at both sides, the dartboard, this visit's darts and the checkout in the middle.
+- **Spotlight**: the thrower large next to the board, everyone else below with the next thrower first.
+- **Cards only**: one card per player, no board.
+
+Numbered markers show this visit's darts. With AutoDarts on Auto they sit exactly where the darts landed. Darts typed on the keypad have a dashed edge and sit in the middle of the area that was hit, because their exact place is unknown. The first dart of each suggested checkout is lit in gold. A finished visit stays up for 3 seconds, or until the next dart.
+
 ## Highlights
 
 In **Replays**, choose a board angle with detection running, a separate player webcam, or both. The board picture comes from Desktop's local MJPEG preview. Never pick one of the three scoring cameras as a player camera. On a manual board, leave the board angle off and use only a webcam.

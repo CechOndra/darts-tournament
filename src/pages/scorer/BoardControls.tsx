@@ -44,7 +44,7 @@ export function BoardControls() {
       const bull = bullTurn(now);
       if (bull) return at && transport.dispatch(bull.action(at), { persist: 'immediate' });
       await (now?.ffa
-        ? transport.dispatch({ type: 'FFA_THROW', segment, multiplier }, { persist: 'immediate' })
+        ? transport.dispatch({ type: 'FFA_THROW', segment, multiplier, ...at }, { persist: 'immediate' })
         : throwDart(transport, segment, multiplier));
       const after = transport.getSnapshot()?.state;
       const id = after && lastDartId(after);

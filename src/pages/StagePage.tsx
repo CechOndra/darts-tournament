@@ -4,6 +4,7 @@ import { ActiveEffects } from '../components/cards/ActiveEffects.tsx';
 import { CheckoutRoutes } from '../components/match/CheckoutRoutes.tsx';
 import { DutyBanner } from '../components/match/DutyBanner.tsx';
 import { FfaBoard, FfaResults } from '../components/match/FfaBoard.tsx';
+import { FfaStageBoard } from '../components/match/FfaStageBoard.tsx';
 import { FfaBullPanel } from '../components/match/FfaBull.tsx';
 import { FfaWheelPanel, useRecent } from '../components/match/FfaWheel.tsx';
 import { ffaView, wheelSeconds } from '../engine/ffa.ts';
@@ -172,6 +173,7 @@ function FfaStage({ state, status }: { state: TournamentState; status: string })
   const game = state.ffa!;
   const turning = useRecent(game.config.spin?.at, wheelSeconds(game.config) * 1000 + 2500);
   const wheel = ffaView(game).pendingStart || turning;
+  const look = state.settings.visibility.ffaStage ?? 'BOARD';
   return (
     <div className="flex h-full flex-col gap-6 p-8">
       <header className="flex items-center justify-between">
@@ -189,6 +191,8 @@ function FfaStage({ state, status }: { state: TournamentState; status: string })
           <FfaBullPanel game={game} size="60vh" />
         ) : wheel ? (
           <FfaWheelPanel game={game} size={560} />
+        ) : look !== 'CARDS' && ffaView(game).winner === null ? (
+          <FfaStageBoard game={game} routes={state.settings.visibility.checkoutRoutes} spotlight={look === 'SPOTLIGHT'} />
         ) : (
           <>
             <FfaBoard game={game} size="xl" routes={state.settings.visibility.checkoutRoutes} />

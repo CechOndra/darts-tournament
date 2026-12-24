@@ -46,9 +46,15 @@ export const ffaLabels = (c: FfaConfig): string[] => c.names.map((n, i) => c.nic
 export const WHEEL_SECONDS_DEFAULT = 5;
 export const wheelSeconds = (c: FfaConfig): number => Math.min(30, Math.max(2, c.wheelSeconds ?? WHEEL_SECONDS_DEFAULT));
 
+/** `x` and `y`: where it landed (board units, see bullOff.ts). Only AutoDarts knows. */
+export interface FfaDart extends DartInput {
+  x?: number;
+  y?: number;
+}
+
 export interface FfaGame {
   config: FfaConfig;
-  darts: DartInput[];
+  darts: FfaDart[];
 }
 
 /** One visit; shaped like the match engine's visits so memes, caller and sounds can read it. */
@@ -58,7 +64,7 @@ export interface FfaVisit {
   player: number;
   /** The player's index as text (the meme rules compare players by this). */
   playerId: string;
-  darts: DartInput[];
+  darts: FfaDart[];
   scoreBefore: number;
   scored: number;
   bust: boolean;
@@ -169,8 +175,11 @@ export function ffaView({ config, darts }: FfaGame): FfaView {
   return { leg, remaining, legsWon, current: winner ?? current, visit: open?.darts ?? [], lastVisit, legWinners, winner, stats, legs, latest, lastCompleted, pendingStart: (!!config.wheel && !config.wheelDone) || !!config.bullOff };
 }
 
-export const ffaThrow = (g: FfaGame, d: DartInput): FfaGame => {
+export const ffaThrow = (g: FfaGame, { segment, multiplier, x, y }: FfaDart): FfaGame => {
   const v = ffaView(g);
+  const placed = Number.isFinite(x) && Number.isFinite(y) && Math.hypot(x!, y!) <= 2;
+  // Three decimals is a fifth of a millimetre, and keeps the saved game small.
+  const d: FfaDart = { segment, multiplier, ...(placed && { x: Math.round(x! * 1000) / 1000, y: Math.round(y! * 1000) / 1000 }) };
   return v.winner === null && !v.pendingStart ? { ...g, darts: [...g.darts, d] } : g;
 };
 

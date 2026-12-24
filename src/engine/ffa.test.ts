@@ -280,4 +280,11 @@ describe('free-for-all bull-off', () => {
     expect(ffaView(ffaReorder(two, [0, 1, 2]))).toMatchObject({ pendingStart: false, current: 0 });
     expect(ffaRestart(ffaThrow(done, T20)).config).toMatchObject({ names: ['C', 'B', 'A'], bullOff: [] });
   });
+
+  it('keeps where an AutoDarts dart landed, and drops a position that makes no sense', () => {
+    const g = newFfa({ ...config, startingScore: 501 });
+    expect(ffaThrow(g, { segment: 20, multiplier: 3, x: 0.01234, y: -0.6 }).darts).toEqual([{ segment: 20, multiplier: 3, x: 0.012, y: -0.6 }]);
+    expect(ffaThrow(g, { segment: 20, multiplier: 1, x: NaN, y: 0 }).darts).toEqual([{ segment: 20, multiplier: 1 }]);
+    expect(ffaThrow(g, { segment: 0, multiplier: 0, x: 9, y: 0 }).darts).toEqual([{ segment: 0, multiplier: 0 }]);
+  });
 });
