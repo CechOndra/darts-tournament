@@ -43,7 +43,7 @@ export function MemeOverlay({ state, view }: { state: TournamentState; view: Mat
     const id = detectMeme(done.leg, done.visit, s);
     if (id && !s.off.includes(id)) {
       // A referee clip for this score (when the caller is on) speaks for itself: the meme's own sound would talk over it.
-      const key = calloutKey(done.visit, state.ffa ? ffaView(state.ffa).winner !== null : !!view?.winner);
+      const key = calloutKey(done.visit, ffaDone ? !!ffaDone.visit.matchShot : !!view?.winner);
       // A checkout meme is always silent: the leg or win sound plays.
       if (done.visit.checkout) show(id, true, true);
       else void (state.settings.visibility.scoreCaller !== false ? hasCallout(key) : Promise.resolve(false)).then((quiet) => show(id, quiet));

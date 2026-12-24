@@ -63,8 +63,9 @@ export function replayMoment(state: TournamentState) {
     const names = ffaLabels(config);
     const player = names[visit.player]!;
     // A checkout resets everybody's score, so read the others from just before this dart.
-    const before = ffaView({ config, darts: darts.slice(0, -1) }).remaining;
-    const rival = names.map((_, i) => i).filter(i => i !== visit.player).sort((a, b) => before[a]! - before[b]!)[0]!;
+    const earlier = ffaView({ ...state.ffa, darts: darts.slice(0, -1) });
+    const before = earlier.remaining;
+    const rival = names.map((_, i) => i).filter(i => i !== visit.player && !earlier.finished.includes(i)).sort((a, b) => before[a]! - before[b]!)[0]!;
     const info: ClipInfo = {
       player,
       score: scoreLine(visit, view.remaining[visit.player]!, dartLabel(dart)),

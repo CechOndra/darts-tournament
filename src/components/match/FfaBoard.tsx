@@ -9,7 +9,7 @@ import type { BullDart } from '../../engine/bullOff.ts';
 import { FfaWheelPanel, useRecent } from './FfaWheel.tsx';
 import { Route, TITLE } from './CheckoutRoutes.tsx';
 import type { ReactNode } from 'react';
-import { ffaHandicaps, ffaLabels, ffaOut, ffaView, wheelSeconds, type FfaGame } from '../../engine/ffa.ts';
+import { ffaHandicaps, ffaLabels, ffaOut, ffaRanking, ffaScore, ffaView, wheelSeconds, type FfaGame } from '../../engine/ffa.ts';
 import { dartLabel, type Multiplier } from '../../engine/scoring.ts';
 import { useKeypadPrefs } from '../../hooks/useKeypadPrefs.ts';
 import { DartKeypad } from './DartKeypad.tsx';
@@ -57,7 +57,7 @@ export function FfaBoard({ game, size = 'md', routes }: { game: FfaGame; size?: 
               <LegDots game={game} won={view.legsWon[i]!} vertical active={active} />
             </div>
             <p className={`truncate font-display tracking-wide uppercase ${xl ? (many ? 'py-1 text-3xl' : 'py-1 text-4xl') : 'text-sm'}`}>{name}</p>
-            <p className={`font-display leading-none font-bold tabular-nums ${xl ? (many ? 'text-[7rem]' : 'text-[10rem]') : 'text-6xl'}`}>{view.remaining[i]}</p>
+            <p className={`font-display leading-none font-bold tabular-nums ${xl ? (many ? 'text-[7rem]' : 'text-[10rem]') : 'text-6xl'}`}>{ffaScore(view, i)}</p>
             <p className={`${active ? '' : 'text-text-muted'} ${xl ? (many ? 'text-xl' : 'text-2xl') : 'text-xs'}`}>
               {game.config.legsToWin < 2 && <>Legs {view.legsWon[i]} · </>}Avg {view.stats[i]!.average.toFixed(1)}
               {last && <> · last {last.bust ? 'BUST' : last.scored}</>}
@@ -102,9 +102,9 @@ export function FfaResults({ game, size = 'md', children }: { game: FfaGame; siz
           <tr><th>Player</th><th>Legs</th><th>Average</th><th>Best visit</th><th>Darts</th></tr>
         </thead>
         <tbody>
-          {ffaLabels(game.config).map((name, i) => (
+          {ffaRanking(view).map((i, k) => (
             <tr key={i}>
-              <td>{name}</td>
+              <td>{k + 1}. {ffaLabels(game.config)[i]}</td>
               <td>{view.stats[i]!.legs}</td>
               <td>{view.stats[i]!.average.toFixed(1)}</td>
               <td>{view.stats[i]!.highestVisit}</td>
@@ -229,7 +229,7 @@ function FfaCompact({ game, routes, onDart, pad }: { game: FfaGame; routes?: rea
                 <LegDots game={game} won={view.legsWon[i]!} vertical active={active} />
               </div>
               <p className={`w-full truncate font-display tracking-wide uppercase ${n > 5 ? 'text-xs' : 'text-sm'}`}>{name}</p>
-              <p className={`font-display leading-none font-bold tabular-nums ${n > 5 ? 'text-3xl' : 'text-5xl'}`}>{view.remaining[i]}</p>
+              <p className={`font-display leading-none font-bold tabular-nums ${n > 5 ? 'text-3xl' : 'text-5xl'}`}>{ffaScore(view, i)}</p>
               <p className={`w-full truncate ${active ? '' : 'text-text-muted'} ${n > 5 ? 'text-[0.65rem]' : 'text-xs'}`}>Avg {view.stats[i]!.average.toFixed(1)}</p>
             </div>
           );
@@ -262,7 +262,7 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
             <LegDots game={game} won={view.legsWon[i]!} vertical />
             <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate font-display text-base tracking-wide uppercase">{labels[i]}</p>
-              <p className="font-display text-4xl font-bold tabular-nums">{view.remaining[i]}</p>
+              <p className="font-display text-4xl font-bold tabular-nums">{ffaScore(view, i)}</p>
               <p className="truncate text-sm text-text-muted">Avg {view.stats[i]!.average.toFixed(1)}{view.lastVisit[i] && <> · {view.lastVisit[i]!.bust ? 'BUST' : view.lastVisit[i]!.scored}</>}</p>
             </div>
           </div>

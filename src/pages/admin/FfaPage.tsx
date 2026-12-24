@@ -35,6 +35,9 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
   const [startingScore, setStartingScore] = useState<301 | 501 | 701>(501);
   const [mode, setMode] = useState<CheckoutMode>('DOUBLE_OUT');
   const [legs, setLegs] = useState(1);
+  // Not chosen = three players finish when four or more play, else only the winner.
+  const [chosenPlaces, setPlaces] = useState<number | null>(null);
+  const places = Math.min(chosenPlaces ?? (seats.length >= 4 ? 3 : 1), seats.length - 1);
   const [spinSeconds, setSpinSeconds] = useState('5');
   const [starts, setStarts] = useState<'LIST' | 'WHEEL' | 'BULL'>('LIST');
   const [ranked, setRanked] = useState(true);
@@ -74,7 +77,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
       const id = `match-${createId().slice(0, 8).toLowerCase()}`;
       const pin = randomPin();
       const base = createEmptyState();
-      const game = newFfa({ names, startingScore, mode, legsToWin: legs, ...(handicaps && { starts: seats.map((s) => s.start ?? null), outs: seats.map((s) => s.out ?? null) }), ids: chosen.map((p) => p?.id ?? ''), nicknames: chosen.map((p) => p?.nickname ?? ''), avatars: chosen.map((p) => p?.avatarDataUrl ?? null), photos, bullStart: starts === 'BULL' || undefined, wheel: starts === 'WHEEL' || undefined, wheelSeconds: starts === 'WHEEL' ? Math.min(30, Math.max(2, Number(spinSeconds) || 5)) : undefined });
+      const game = newFfa({ names, startingScore, mode, legsToWin: legs, places, ...(handicaps && { starts: seats.map((s) => s.start ?? null), outs: seats.map((s) => s.out ?? null) }), ids: chosen.map((p) => p?.id ?? ''), nicknames: chosen.map((p) => p?.nickname ?? ''), avatars: chosen.map((p) => p?.avatarDataUrl ?? null), photos, bullStart: starts === 'BULL' || undefined, wheel: starts === 'WHEEL' || undefined, wheelSeconds: starts === 'WHEEL' ? Math.min(30, Math.max(2, Number(spinSeconds) || 5)) : undefined });
       const state = {
         ...base,
         meta: { id, name: names.join(', '), createdAt: Date.now(), kind: 'FFA' as const, ranked, remote: remote || undefined },
@@ -137,6 +140,11 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
       <Field label="Start from">{() => <SegmentedControl ariaLabel="Start from" value={startingScore} options={([301, 501, 701] as const).map((n) => ({ value: n, label: String(n) }))} onChange={setStartingScore} />}</Field>
       <Field label="Finish with">{() => <SegmentedControl ariaLabel="Finish with" value={mode} options={OUTS} onChange={setMode} />}</Field>
       <Field label="First to">{() => <SegmentedControl ariaLabel="Legs to win" value={legs} options={[1, 2, 3, 4].map((n) => ({ value: n, label: `${n} leg${n > 1 ? 's' : ''}` }))} onChange={setLegs} />}</Field>
+      {seats.length > 2 && (
+        <Field label="Each leg goes on until" hint="The first to finish wins the leg, the others play for places. The scorer can end the leg any time after that, or play on for one more place.">
+          {() => <SegmentedControl ariaLabel="Each leg goes on until" value={places} options={Array.from({ length: seats.length - 1 }, (_, i) => ({ value: i + 1, label: i ? `${i + 1} finish` : 'Somebody wins' }))} onChange={setPlaces} />}
+        </Field>
+      )}
       <Field label="Stage layout" hint="You can switch it during the game too.">{() => <SegmentedControl ariaLabel="Stage layout" value={look} options={FFA_STAGE_OPTIONS} onChange={setLook} />}</Field>
       <fieldset className="space-y-1">
         <legend className="mb-1 font-display text-sm tracking-widest text-text-muted uppercase">Extras</legend>
@@ -146,7 +154,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
         <Toggle label="Checkout routes" description="Suggest the finish for a player who is in range." checked={routes} onChange={setRoutes} />
         <Toggle label="Memes" description="The stage meme pop-ups (180, bust, and so on). Which ones are on follows your normal meme settings." checked={memes} onChange={setMemes} />
         <Toggle label="Dart sounds" description="A sound for treble, double, bull and miss darts." checked={sounds} onChange={setSounds} />
-        <Toggle label="Win song" description="Plays when someone wins." checked={winSong} onChange={setWinSong} />
+        <Toggle label="Win song" description="Plays for the winner, and for everyone who finishes while playing for places." checked={winSong} onChange={setWinSong} />
         <Toggle label="Game-on sound" description="Plays when the first dart is thrown." checked={gameOn} onChange={setGameOn} />
         <Toggle label="Leg-win sound" description="A short sound when a leg is won but the game goes on." checked={legSong} onChange={setLegSong} />
         <Toggle label="Score caller" description="Announces each visit's score and the finish." checked={caller} onChange={setCaller} />

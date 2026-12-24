@@ -41,6 +41,12 @@ If the board stays in takeout, clear it completely, stop and restart detection, 
 
 On the setup page turn on **Handicaps** to give a player their own starting score or finish, for example 401 with double out while everyone else plays 301 with single out. Checkout suggestions, busts and the caller follow each player's own rule. Handicaps stay with the player when the order changes and on **Play again**. They are fixed once the game starts.
 
+## Free-for-all: playing for places
+
+**Each leg goes on until** on the setup page says how many players finish before a leg ends. With four or more players it is 3 unless you change it, with three it is only the winner. The first to finish wins the leg; players who are done show their place and are skipped.
+
+On the scorer, **End leg** (or **End game**) stops it at any time after the first player has finished. When a leg or game has ended, **Play on for 2nd place** continues it for one more place. Between legs that button is there until the first dart of the next leg. The two undo each other. Everyone who finishes while playing for places gets the win song, which fades out after the next player's visit.
+
 ## Free-for-all on Stage
 
 **Stage layout** is on the setup page and on the game's Admin page, where it can be changed at any time during the game.

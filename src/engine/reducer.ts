@@ -2,7 +2,7 @@ import type { EngineAction, RulesPatch } from './actions.ts';
 import { allowedOnSecond, eligible, swapBoards } from './boards.ts';
 import { cardsReducer, isCardAction } from './cards.ts';
 import { isMatchAction, matchReducer } from './matchReducer.ts';
-import { ffaReorder, ffaBull, ffaRestart, ffaSkipWheel, ffaSpin, ffaThrow, ffaUndo } from './ffa.ts';
+import { ffaEndLeg, ffaPlayOn, ffaReorder, ffaBull, ffaRestart, ffaSkipWheel, ffaSpin, ffaThrow, ffaUndo } from './ffa.ts';
 import { isValidDart } from './scoring.ts';
 import { hasStarted } from './selectors.ts';
 import { createEmptyState, migrateState, type TournamentState } from './state.ts';
@@ -81,6 +81,10 @@ export function tournamentReducer(input: TournamentState, action: EngineAction):
       return state.ffa ? { ...state, ffa: { ...state.ffa, config: { ...state.ffa.config, photos: action.value } } } : state;
     case 'FFA_RESTART':
       return state.ffa ? { ...state, ffa: ffaRestart(state.ffa), ready: undefined } : state;
+    case 'FFA_PLAY_ON':
+      return state.ffa ? { ...state, ffa: ffaPlayOn(state.ffa) } : state;
+    case 'FFA_END_LEG':
+      return state.ffa ? { ...state, ffa: ffaEndLeg(state.ffa) } : state;
     case 'SET_READY': {
       const rest = (state.ready ?? []).filter((s) => s !== action.side);
       return { ...state, ready: action.ready ? [...rest, action.side] : rest };

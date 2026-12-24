@@ -61,6 +61,8 @@ type Action =
   /** Bull-off: where the next player's dart landed (board units, see bullOff.ts). */
   | { type: 'FFA_BULL'; x: number; y: number }
   | { type: 'FFA_RESTART' }
+  | { type: 'FFA_PLAY_ON' }
+  | { type: 'FFA_END_LEG' }
   | { type: 'SET_READY'; side: string; ready: boolean }
   | { type: 'FFA_SPIN'; pick: number; at: number }
   | { type: 'FFA_SKIP_WHEEL'; rest: number[] }

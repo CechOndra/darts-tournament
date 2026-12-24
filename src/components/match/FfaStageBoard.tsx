@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { checkoutLines } from '../../engine/checkout.ts';
 import { DEFAULT_RULES } from '../../engine/defaults.ts';
 import { exact } from '../../engine/drills.ts';
-import { ffaLabels, ffaOut, ffaView, type FfaGame } from '../../engine/ffa.ts';
+import { ffaLabels, ffaOut, ffaScore, ordinal, ffaView, type FfaGame } from '../../engine/ffa.ts';
 import { dartLabel, dartPoints } from '../../engine/scoring.ts';
 import type { FinishType } from '../../engine/types.ts';
 import { dartMarkers } from '../../services/ffaMarkers.ts';
@@ -74,7 +74,7 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
           {dots(i, narrow ? 10 : tall ? 24 : 16)}
         </div>
         <div className={`flex ${tall ? 'flex-col items-center' : 'items-end justify-between'}`} style={{ gap: px(14) }}>
-          <p className="font-display leading-none font-bold tabular-nums" style={{ fontSize: px(score) }}>{view.remaining[i]}</p>
+          <p className="font-display leading-none font-bold tabular-nums" style={{ fontSize: px(score) }}>{ffaScore(view, i)}</p>
           <div className={tall || (score < 100 && !narrow) ? 'flex' : ''} style={{ gap: px(tall ? 60 : 22) }}>
             <Stat label="Avg" value={view.stats[i]!.average.toFixed(1)} size={stat} />
             <Stat label="Last" value={last(i)} size={stat} />
@@ -127,7 +127,7 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
           ))}
         </p>
       ))}
-      {!lines.length && <p className="font-display text-text-muted uppercase" style={{ fontSize: px(30) }}>{held?.checkout ? 'Leg won' : routes?.length === 0 ? `Leg ${view.leg + 1}` : held ? 'Next: ' + names[view.current] : 'No checkout yet'}</p>}
+      {!lines.length && <p className="font-display text-text-muted uppercase" style={{ fontSize: px(30) }}>{held?.checkout ? (held.place! > 1 || view.finished.length ? `${names[held.player]} finishes ${ordinal(held.place!)}` : 'Leg won') : routes?.length === 0 ? `Leg ${view.leg + 1}` : held ? 'Next: ' + names[view.current] : 'No checkout yet'}</p>}
     </div>
   );
 

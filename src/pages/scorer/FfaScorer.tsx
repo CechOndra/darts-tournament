@@ -1,11 +1,11 @@
-import { ArrowDown, ArrowUp, Focus, LayoutPanelTop, LockKeyhole, RotateCcw, Rows3, Shuffle } from 'lucide-react';
+import { ArrowDown, ArrowUp, Flag, Focus, LayoutPanelTop, LockKeyhole, Play, RotateCcw, Rows3, Shuffle } from 'lucide-react';
 import { useState } from 'react';
 import { FfaHandicaps, FfaPlay, type FfaLook } from '../../components/match/FfaBoard.tsx';
 import { useRecent } from '../../components/match/FfaWheel.tsx';
 import { FullscreenButton } from '../../components/StatusIndicators.tsx';
 import { Button } from '../../components/ui.tsx';
 import { bullOrder } from '../../engine/bullOff.ts';
-import { ffaLabels, ffaView, shuffled, wheelRemaining, wheelSeconds } from '../../engine/ffa.ts';
+import { ffaLabels, ffaView, ordinal, shuffled, wheelRemaining, wheelSeconds } from '../../engine/ffa.ts';
 import { ALL, allReady, ReadyPanel, SeatBadge, useMayScore, useSeat } from './RemoteSeat.tsx';
 import { UndoResponder, useUndoAsk } from './RemoteUndo.tsx';
 import { PhoneBar, PhoneFullscreen, useIsPhone } from './PhoneScorer.tsx';
@@ -50,6 +50,7 @@ export function FfaControl({ look = 'normal' }: { look?: FfaLook }) {
       if (g.config.names[latest.visit.player] === side) return;
     }
   };
+  const playOn = view.playOn !== null && <Button icon={Play} onClick={() => send({ type: 'FFA_PLAY_ON' })}>Play on for {ordinal(view.playOn)} place</Button>;
   if (isRemote(state) && game.darts.length === 0 && !allReady(state!)) {
     return (
       <section className="surface mx-auto w-full max-w-md p-4">
@@ -60,6 +61,14 @@ export function FfaControl({ look = 'normal' }: { look?: FfaLook }) {
   return (
     <>
     <FfaHandicaps game={game} />
+    {view.winner === null && (view.finished.length > 0 || playOn) && (
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-bg-elevated p-2">
+        <p role="status" className="font-semibold">
+          {view.finished.length ? `${view.finished.map((p, i) => `${ordinal(i + 1)} ${labels[p]}`).join(' · ')} · playing for ${ordinal(view.finished.length + 1)} place` : `Leg ${view.leg} is over`}
+        </p>
+        {view.finished.length ? <Button icon={Flag} onClick={() => send({ type: 'FFA_END_LEG' })}>{view.champion === null ? 'End leg' : 'End game'}</Button> : playOn}
+      </div>
+    )}
     {game.darts.length === 0 && !orderBusy && <FfaOrder names={ffaLabels(game.config)} onOrder={(order) => send({ type: 'FFA_ORDER', order })} />}
     <FfaPlay
       game={game}
@@ -89,6 +98,7 @@ export function FfaControl({ look = 'normal' }: { look?: FfaLook }) {
       }
       resultActions={
         <>
+          {playOn}
           <Button variant="primary" icon={RotateCcw} onClick={() => send({ type: 'FFA_RESTART' })}>Play again</Button>
           <Button disabled={!mineLast} onClick={() => send({ type: 'FFA_UNDO' })}>Undo last dart</Button>
         </>

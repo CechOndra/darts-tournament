@@ -1,7 +1,7 @@
 import { stageName } from './selectors.ts';
 import { bestCheckout } from './checkout.ts';
 import type { FfaGame, FfaVisit } from './ffa.ts';
-import { ffaLabels, ffaOut, ffaView } from './ffa.ts';
+import { ffaLabels, ordinal, ffaOut, ffaView } from './ffa.ts';
 import { rulesFor, type MatchView, type VisitView } from './match.ts';
 import type { TournamentState } from './state.ts';
 
@@ -11,7 +11,9 @@ import type { TournamentState } from './state.ts';
  * then "Anna, you require 40" when the next thrower is on a finish.
  */
 /** File name (without .mp3) of the referee clip for a finished visit: '180', 'noscore', 'gameshot-leg', 'gameshot-match'. */
-export function calloutKey(visit: Pick<VisitView, 'checkout' | 'bust' | 'scored'>, matchWon: boolean): string {
+export function calloutKey(visit: Pick<VisitView, 'checkout' | 'bust' | 'scored'> & { place?: number }, matchWon: boolean): string {
+  // Second place and lower: no clip says that, so it is spoken.
+  if ((visit.place ?? 1) > 1) return 'gameshot-place';
   if (visit.checkout) return matchWon ? 'gameshot-match' : 'gameshot-leg';
   return visit.bust || visit.scored === 0 ? 'noscore' : String(visit.scored);
 }
@@ -47,7 +49,8 @@ export function callerLines(state: TournamentState, view: MatchView, visit: Visi
 /** The same lines for a free-for-all visit; "you require" goes to whoever throws next. */
 export function ffaCallerLines(state: TournamentState, game: FfaGame, visit: FfaVisit): string[] {
   const view = ffaView(game);
-  if (visit.checkout) return [view.winner !== null ? 'Game shot, and the match!' : 'Game shot, and the leg!'];
+  if (visit.place && visit.place > 1) return [`Game shot! ${ffaLabels(game.config)[visit.player]}, ${ordinal(visit.place)} place`];
+  if (visit.checkout) return [visit.matchShot ? 'Game shot, and the match!' : 'Game shot, and the leg!'];
   const lines = [visit.bust || visit.scored === 0 ? 'No score' : visit.scored === 180 ? 'One hundred and eighty!' : String(visit.scored)];
   const next = view.current;
   const left = view.remaining[next]!;

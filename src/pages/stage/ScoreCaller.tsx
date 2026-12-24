@@ -24,7 +24,7 @@ export function ScoreCaller({ state, view }: { state: TournamentState; view: Mat
     if (s.ffa) {
       const last = ffaView(s.ffa);
       const visit = last.lastCompleted?.visit;
-      if (visit) void callScore(calloutKey(visit, last.winner !== null), ffaCallerLines(s, s.ffa as FfaGame, visit));
+      if (visit) void callScore(calloutKey(visit, !!visit.matchShot), ffaCallerLines(s, s.ffa as FfaGame, visit));
     } else if (v && view) void callScore(calloutKey(v, !!view.winner), callerLines(s, view, v));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);

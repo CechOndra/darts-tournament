@@ -1,4 +1,4 @@
-import { ffaHandicaps, ffaOut, ffaView } from './ffa.ts';
+import { ffaHandicaps, ffaOut, ffaRanking, ffaView } from './ffa.ts';
 import { doubleAvailable } from './match.ts';
 import { dartPoints } from './scoring.ts';
 import type { TournamentState } from './state.ts';
@@ -10,7 +10,7 @@ export interface FfaPlayerLine {
   id: string;
   guest: boolean;
   name: string;
-  /** 1 = winner; the rest by legs, then by average. */
+  /** 1 = winner; the rest by legs, places in the legs, then average. */
   place: number;
   legs: number;
   darts: number;
@@ -50,12 +50,12 @@ function chances(v: { scoreBefore: number; checkout: boolean; darts: Parameters<
   return n;
 }
 
-/** The finished game as a record; null while it is still being played (or is a test). */
+/** The game as a record once somebody has won it, even if others still play for places; null before that (or for a test). */
 export function summarizeFfa(state: TournamentState): FfaRecord | null {
   const { meta, ffa } = state;
   if (!meta || !ffa || meta.isTest) return null;
   const view = ffaView(ffa);
-  if (view.winner === null) return null;
+  if (view.champion === null) return null;
   const visits = view.legs.flat();
   const lines = ffa.config.names.map((name, i): FfaPlayerLine => {
     const mine = visits.filter((v) => v.player === i && v.complete);
@@ -77,7 +77,7 @@ export function summarizeFfa(state: TournamentState): FfaRecord | null {
       bestLeg: view.legs.reduce<number | null>((m, leg, l) => (view.legWinners[l] === i ? Math.min(m ?? Infinity, leg.filter((v) => v.player === i).reduce((n, v) => n + v.darts.length, 0)) : m), null),
     };
   });
-  [...lines].sort((a, b) => b.legs - a.legs || b.points / (b.darts || 1) - a.points / (a.darts || 1)).forEach((l, i) => (l.place = i + 1));
+  ffaRanking(view).forEach((p, i) => (lines[p]!.place = i + 1));
   return { id: meta.id, name: meta.name, at: meta.createdAt, ranked: !!meta.ranked, startingScore: ffa.config.startingScore, mode: ffa.config.mode, legsToWin: ffa.config.legsToWin, handicaps: ffaHandicaps(ffa.config) || undefined, players: lines };
 }
 

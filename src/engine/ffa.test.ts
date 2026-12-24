@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TournamentState } from './state.ts';
-import { ffaBull, ffaHandicaps, ffaReorder, ffaRestart, ffaThrow, ffaUndo, ffaView, newFfa, type FfaConfig, type FfaGame } from './ffa.ts';
+import { ffaBull, ffaEndLeg, ffaHandicaps, ffaPlayOn, ffaRanking, ffaReorder, ffaRestart, ffaThrow, ffaUndo, ffaView, newFfa, type FfaConfig, type FfaGame } from './ffa.ts';
 import type { DartInput } from './scoring.ts';
 import { detectMeme } from './memes.ts';
 
@@ -58,6 +58,53 @@ describe('free-for-all', () => {
     expect(ffaView(play(g, S20, S20)).lastVisit[0]).toEqual({ scored: 0, bust: true });
     expect(ffaView(ffaReorder(ffaRestart(g), [1, 0])).remaining).toEqual([20, 40]);
     expect(ffaView(play(ffaReorder(g, [1, 0]), S20)).legWinners).toEqual([0]);
+  });
+
+  describe('playing for places', () => {
+    const four = { ...config, names: ['A', 'B', 'C', 'D'], startingScore: 40, legsToWin: 1 };
+    const M = { segment: 0, multiplier: 0 } as const;
+
+    it('plays on until the chosen number has finished, skipping who is done', () => {
+      const one = play(newFfa({ ...four, places: 3 }), D20);
+      expect(ffaView(one)).toMatchObject({ winner: null, champion: 0, finished: [0], current: 1, playOn: null });
+      const round = play(one, M, M, M, D20, M, M, M); // B misses, C finishes, D misses, back to B (A is done)
+      expect(ffaView(round)).toMatchObject({ winner: null, finished: [0, 2], current: 1 });
+      const done = ffaView(play(round, D20));
+      expect(done).toMatchObject({ winner: 0, finished: [0, 2, 1], playOn: null, legsWon: [1, 0, 0, 0] });
+      expect(ffaRanking(done)).toEqual([0, 2, 1, 3]);
+      expect(done.legs.flat().filter((v) => v.checkout).map((v) => [v.place, v.matchShot, v.song])).toEqual([[1, true, true], [2, false, true], [3, false, true]]);
+    });
+
+    it('the scorer plays on or ends it, and either can be taken back', () => {
+      const won = play(newFfa(four), D20);
+      expect(ffaView(won)).toMatchObject({ winner: 0, playOn: 2 });
+      expect(ffaEndLeg(won)).toBe(won);
+      const on = ffaPlayOn(won);
+      expect(ffaView(on)).toMatchObject({ winner: null, champion: 0, current: 1 });
+      expect(ffaView(ffaEndLeg(on)).winner).toBe(0);
+      expect(ffaView(play(on, D20))).toMatchObject({ winner: 0, finished: [0, 1], playOn: 3 });
+      // In the middle of a visit, and back.
+      const mid = play(on, S1);
+      const stopped = ffaEndLeg(mid);
+      expect(ffaView(stopped)).toMatchObject({ winner: 0, visit: [], playOn: 2 });
+      expect(ffaView(stopped).stats[1]!.points).toBe(1);
+      expect(ffaView(ffaPlayOn(stopped))).toEqual(ffaView(mid));
+      expect(ffaView(ffaUndo(stopped))).toEqual(ffaView(on));
+      expect(ffaView(ffaUndo(ffaUndo(mid)))).toMatchObject({ winner: null, champion: null, current: 0 });
+      expect(ffaRestart(stopped).ended).toBeUndefined();
+    });
+
+    it('between legs: ends early, starts the next leg, or goes back to play on', () => {
+      const g = play(newFfa({ ...four, legsToWin: 2, places: 3 }), D20, M, M, M);
+      const next = ffaEndLeg(g);
+      expect(ffaView(next)).toMatchObject({ leg: 1, current: 1, finished: [], playOn: 2, remaining: [40, 40, 40, 40] });
+      expect(ffaView(play(next, D20))).toMatchObject({ leg: 1, legsWon: [1, 1, 0, 0], playOn: null });
+      expect(ffaView(ffaPlayOn(next))).toEqual(ffaView(g));
+    });
+
+    it('nobody is left to play against with two players', () => {
+      expect(ffaView(play(newFfa({ ...four, names: ['A', 'B'], places: 3 }), D20))).toMatchObject({ winner: 0, playOn: null });
+    });
   });
 
   it('undo drops the last dart, even across a finished leg', () => {
