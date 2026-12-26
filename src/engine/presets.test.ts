@@ -19,10 +19,11 @@ describe('match presets', () => {
 
   it('applies stage extras to a match', () => {
     const s = createEmptyState();
-    applyStageExtras(s, { scoreCaller: true, dartSounds: ['MISS'], memes: false });
+    applyStageExtras(s, { scoreCaller: true, dartSounds: ['MISS'], memes: false, board: true });
     expect(s.settings.visibility.scoreCaller).toBe(true);
     expect(s.settings.visibility.dartSounds).toEqual(['MISS']);
     expect(s.settings.memes?.enabled).toBe(false);
+    expect(s.settings.visibility.stageBoard).toBe(true);
     expect(s.settings.visibility.callRequire).toBeUndefined();
   });
 });

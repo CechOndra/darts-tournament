@@ -1,5 +1,6 @@
 import type { EngineAction } from '../engine/actions.ts';
 import { computeMatchView } from '../engine/match.ts';
+import type { BullDart } from '../engine/bullOff.ts';
 import type { Multiplier } from '../engine/scoring.ts';
 import type { TournamentState } from '../engine/state.ts';
 import type { Side } from '../engine/types.ts';
@@ -24,13 +25,14 @@ export interface DartThrownEvent {
 /**
  * Score one dart. Persists immediately when the dart ends a visit (spec: snapshot on
  * every visit / match completion) and appends the finished visit to the dart log.
+ * `spot`: where it landed, when AutoDarts knows.
  */
-export async function throwDart(transport: AppTransport, segment: number, multiplier: Multiplier): Promise<void> {
+export async function throwDart(transport: AppTransport, segment: number, multiplier: Multiplier, spot?: BullDart | null): Promise<void> {
   const before = transport.getSnapshot()?.state;
   const beforeView = before ? computeMatchView(before) : null;
   if (!beforeView?.turn) return;
   const id = createId('dart');
-  const env = await transport.dispatch({ type: 'THROW_DART', id, segment, multiplier, at: Date.now() }, { persist: 'debounced' });
+  const env = await transport.dispatch({ type: 'THROW_DART', id, segment, multiplier, at: Date.now(), ...spot }, { persist: 'debounced' });
   const after = computeMatchView(env.state);
   const thrown = env.state.throws.find((t) => t.id === id);
   if (!thrown) return; // rejected by the reducer (e.g. phase changed on another device)

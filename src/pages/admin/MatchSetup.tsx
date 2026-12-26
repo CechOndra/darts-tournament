@@ -207,6 +207,7 @@ export function MatchSetup({ onStarted, onCancel }: { onStarted: (id: string, pi
         <CheckoutRouteSetting value={checkoutRoutes} onChange={setCheckoutRoutes} />
         <fieldset className="space-y-1">
           <legend className="mb-1 font-display text-sm tracking-widest text-text-muted uppercase">Stage extras</legend>
+          <Toggle label="Dartboard on Stage" description="A drawn board between the sides, with this visit's darts and the checkout." checked={stage.board === true} onChange={(board) => setStage((x) => ({ ...x, board }))} />
           <Toggle label="Win song" description="Plays when the match is won." checked={stage.winSong !== false} onChange={(winSong) => setStage((x) => ({ ...x, winSong }))} />
           <Toggle label="Game-on sound" description="Plays when the match starts." checked={stage.gameOn !== false} onChange={(gameOn) => setStage((x) => ({ ...x, gameOn }))} />
           <Toggle label="Leg-win sound" description="A short sound when a leg is won but the match goes on." checked={stage.legSong !== false} onChange={(legSong) => setStage((x) => ({ ...x, legSong }))} />

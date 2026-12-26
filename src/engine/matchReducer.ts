@@ -3,7 +3,7 @@ import { giveTo } from './cardPool.ts';
 import { computeMatchView, initialLegSetup, nextLegSetup, replayStoredMatch } from './match.ts';
 import { checkoutTypeOf, dartPoints, isValidDart, type Multiplier } from './scoring.ts';
 import { matchTeams } from './standings.ts';
-import { bullDartsNeeded, bullOffWinner, isBullDecision } from './bullOff.ts';
+import { bullDartsNeeded, bullOffWinner, dartSpot, isBullDecision } from './bullOff.ts';
 import type { TournamentState } from './state.ts';
 import type { DartThrow, LegSetup, LiveMatch, Match, Side } from './types.ts';
 
@@ -31,7 +31,7 @@ export type MatchAction =
   /** Take back `side`'s last bull-off dart (only until the bull-off is decided). */
   | { type: 'BULL_OFF_UNDO'; legIndex: number; side: Side }
   | { type: 'BEGIN_PLAY' }
-  | { type: 'THROW_DART'; id: string; segment: number; multiplier: Multiplier; at: number }
+  | { type: 'THROW_DART'; id: string; segment: number; multiplier: Multiplier; at: number; x?: number; y?: number }
   | { type: 'UNDO_DART' }
   /** Fix a wrong throwing order: swap two players of a team for a whole leg (past darts are re-credited). */
   | { type: 'SWAP_PLAYERS_IN_LEG'; matchId: string; legIndex: number; teamId: string; a: string; b: string }
@@ -296,6 +296,7 @@ export function matchReducer(state: TournamentState, action: MatchAction): Tourn
         checkoutType: 'NONE',
         activeCardId: turn.mods.plays[0]?.id ?? null,
         timestamp: action.at,
+        ...dartSpot(action),
       };
       let next: TournamentState = { ...state, throws: [...state.throws, thrown] };
       let after = computeMatchView(next)!;

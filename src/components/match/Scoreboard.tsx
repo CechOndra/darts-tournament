@@ -62,6 +62,31 @@ export function VisitSlots({ view, size, style = 'remaining', total = false }: {
   );
 }
 
+/** The darts of a visit with their Power Card marks. Sizes follow the text around it. */
+export function VisitDarts({ visit: v }: { visit: VisitView }) {
+  const affected = dartsAffectedByCards(v);
+  return (
+    <span className="flex items-center gap-[0.4em] font-mono">
+      {v.darts.map((d, i) =>
+        affected[i] ? (
+          <span key={d.id} title="Power card changed this dart" className="rounded border-2 border-accent-gold px-[0.3em] text-accent-gold">
+            {dartLabel(d)}
+            <small>={v.points[i]}</small>
+          </span>
+        ) : (
+          <span key={d.id}>{dartLabel(d)}</span>
+        ),
+      )}
+      {v.voided.map((d) => (
+        <span key={d.id} title="Voided by a power card" className="rounded border-2 border-dashed border-accent-gold/60 px-[0.3em] line-through opacity-70">
+          {dartLabel(d)}
+        </span>
+      ))}
+      {visitTouchedByCards(v) && <Layers size="1em" className="text-accent-gold" aria-label="Power card played this visit" />}
+    </span>
+  );
+}
+
 /** Every completed visit of the current leg for one side, newest first. */
 function VisitHistory({ state, visits }: { state: TournamentState; visits: VisitView[] }) {
   const label = usePlayerLabel(state);
@@ -70,29 +95,11 @@ function VisitHistory({ state, visits }: { state: TournamentState; visits: Visit
     <ol className="min-h-0 flex-1 space-y-1.5 overflow-hidden" aria-label="Visit history">
       {visits.map((v, i) => ({ v, n: i + 1 })).reverse().map(({ v, n }) => {
         const after = v.bust ? v.scoreBefore : v.scoreBefore - v.scored;
-        const affected = dartsAffectedByCards(v);
         return (
           <li key={v.visitIndex} className="grid grid-cols-[3rem_minmax(0,1fr)_auto_6rem_5rem] items-center gap-4 rounded-md bg-bg-elevated/50 px-4 py-1.5 text-2xl">
             <span className="font-mono text-lg text-text-muted">{n}</span>
             <span className="truncate text-text-muted">{state.players[v.playerId] && label(state.players[v.playerId]!)}</span>
-            <span className="flex items-center gap-2 font-mono text-xl text-text-muted">
-              {v.darts.map((d, i) =>
-                affected[i] ? (
-                  <span key={d.id} title="Power card changed this dart" className="rounded border-2 border-accent-gold px-1.5 text-accent-gold">
-                    {dartLabel(d)}
-                    <small>={v.points[i]}</small>
-                  </span>
-                ) : (
-                  <span key={d.id}>{dartLabel(d)}</span>
-                ),
-              )}
-              {v.voided.map((d) => (
-                <span key={d.id} title="Voided by a power card" className="rounded border-2 border-dashed border-accent-gold/60 px-1.5 line-through opacity-70">
-                  {dartLabel(d)}
-                </span>
-              ))}
-              {visitTouchedByCards(v) && <Layers size={20} className="text-accent-gold" aria-label="Power card played this visit" />}
-            </span>
+            <span className="text-xl text-text-muted"><VisitDarts visit={v} /></span>
             <span className={`text-right font-display font-bold tabular-nums ${v.bust ? 'text-accent-danger' : v.scored >= 100 || v.checkout ? 'text-accent-gold' : ''}`}>
               {v.bust ? 'BUST' : v.scored}
             </span>

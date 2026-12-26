@@ -20,6 +20,12 @@ export function VisibilitySection({ state }: { state: TournamentState }) {
   return (
     <div className="divide-y divide-border-subtle">
       <Toggle
+        label="Stage: dartboard in the middle"
+        description="Matches show a drawn board between the teams, with this visit's darts below it and the checkout lit up. Can be switched during a match."
+        checked={v.stageBoard === true}
+        onChange={(stageBoard) => set({ stageBoard })}
+      />
+      <Toggle
         label="Stage: visit history"
         description="List every visit of the current leg under each team on the projector."
         checked={v.stageVisitHistory}

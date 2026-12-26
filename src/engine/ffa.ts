@@ -1,4 +1,4 @@
-import { bullOrder, type BullDart } from './bullOff.ts';
+import { bullOrder, dartSpot, type BullDart } from './bullOff.ts';
 import { evaluateDart, type DartInput } from './scoring.ts';
 import type { CheckoutMode } from './types.ts';
 
@@ -239,9 +239,7 @@ export function ffaView({ config, darts, ended, playedOn }: FfaGame): FfaView {
 
 export const ffaThrow = (g: FfaGame, { segment, multiplier, x, y }: FfaDart): FfaGame => {
   const v = ffaView(g);
-  const placed = Number.isFinite(x) && Number.isFinite(y) && Math.hypot(x!, y!) <= 2;
-  // Three decimals is a fifth of a millimetre, and keeps the saved game small.
-  const d: FfaDart = { segment, multiplier, ...(placed && { x: Math.round(x! * 1000) / 1000, y: Math.round(y! * 1000) / 1000 }) };
+  const d: FfaDart = { segment, multiplier, ...dartSpot({ x, y }) };
   return v.winner === null && !v.pendingStart ? { ...g, darts: [...g.darts, d] } : g;
 };
 

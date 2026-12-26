@@ -55,7 +55,13 @@ On the scorer, **End leg** (or **End game**) stops it at any time after the firs
 - **Spotlight**: the thrower large next to the board, everyone else below with the next thrower first.
 - **Cards only**: one card per player, no board.
 
-Numbered markers show this visit's darts. With AutoDarts on Auto they sit exactly where the darts landed. Darts typed on the keypad have a dashed edge and sit in the middle of the area that was hit, because their exact place is unknown. The first dart of each suggested checkout is lit in gold. A finished visit stays up for 3 seconds, or until the next dart.
+Numbered markers show this visit's darts. With AutoDarts on Auto they sit exactly where the darts landed. Darts typed on the keypad have a dashed edge and sit in the middle of the area that was hit, because their exact place is unknown. The first dart of each suggested checkout is lit in its own colour, the same as in the list below the board: single out blue, double out yellow, treble out pink. An area that two of them start on is split between the colours. A finished visit stays up for 3 seconds, or until the next dart.
+
+## Dartboard on Stage for matches
+
+Tournament and one-off matches (1v1 to 4v4) can use the same board. It is off by default. Switch it on in **Admin > Settings > Visibility > Stage: dartboard in the middle**, also during a match, or with **Dartboard on Stage** when setting up a one-off match (saved in presets).
+
+Each side shows its score, players, averages and last visits, with the board, this visit's darts and the checkout between them. **Stage: visit history** hides the visits here too. The big score flash after a visit does not show in this layout, because it would cover the darts.
 
 ## Highlights
 

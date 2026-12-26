@@ -146,6 +146,9 @@ export interface DartThrow {
   checkoutType: 'NONE' | 'SINGLE' | 'DOUBLE' | 'TRIPLE' | 'BULL';
   activeCardId: string | null;
   timestamp: number;
+  /** Where it landed (board units, see bullOff.ts). Only AutoDarts knows. */
+  x?: number;
+  y?: number;
 }
 
 /** Where a match participant comes from (resolved as results come in). */
@@ -224,6 +227,8 @@ export interface VisibilitySettings {
   includeCardAffectedThrows: boolean;
   /** Stage: list every visit of the current leg under each team. */
   stageVisitHistory: boolean;
+  /** Matches on Stage: a drawn dartboard between the teams, with this visit's darts and the checkout. Missing = off. */
+  stageBoard?: boolean;
   /** Guest phones: show scheduled breaks in the schedule. */
   showBreaksToGuests: boolean;
   /** Guest phones: reveal the Ultimate Team (team of the tournament). Missing = off. */

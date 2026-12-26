@@ -165,6 +165,7 @@ Passed the unit tests and browser tests (Playwright) with a simulated board and 
 - [ ] 10.18 Clip folder: choose a folder in Replays, save clips in a match, find them under the event and match with readable names; restart the browser, allow the folder again, and the clips saved meanwhile appear
 - [ ] 10.19 A last dart in T17 to T20 is saved as a clip, and the clips of a finished match open from Admin's match history on the same laptop
 - [ ] 10.20 Replays > Instant replays on Stage: tick **Play automatically after**, set **Visits of** to 80 or more; a visit of 80+ replays on Stage about 4 seconds after its last dart
+- [ ] 10.21 Admin > Settings > Visibility > **Stage: dartboard in the middle**: play a 1v1 and a 2v2 with AutoDarts on the projector; the markers sit where the darts really are, the blue / yellow / pink checkout colours are easy to tell apart from the oche, and the last visits are readable
 
 ## Done
 

@@ -24,6 +24,10 @@ export const isBullDecision = (d: LegDecision | null | undefined): boolean => d 
 export const bullDartsNeeded = (decision: LegDecision | null | undefined, players: number): number =>
   decision === 'CLOSEST_TO_BULL_2P' ? Math.max(1, Math.min(2, players)) : 1;
 
+/** Where a scored dart landed, ready to store; empty when unknown. Three decimals is a fifth of a millimetre and keeps the saved game small. */
+export const dartSpot = ({ x, y }: Partial<BullDart>): Partial<BullDart> =>
+  Number.isFinite(x) && Number.isFinite(y) && Math.hypot(x!, y!) <= 2 ? { x: Math.round(x! * 1000) / 1000, y: Math.round(y! * 1000) / 1000 } : {};
+
 export const bullDistance = (d: BullDart): number => Math.hypot(d.x, d.y);
 
 /**

@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
-import { checkoutLines } from '../../engine/checkout.ts';
+import { checkoutLines, type CheckoutLine } from '../../engine/checkout.ts';
 import { rulesFor, type MatchView } from '../../engine/match.ts';
 import type { TournamentState } from '../../engine/state.ts';
 import type { FinishType } from '../../engine/types.ts';
 
 export const TITLE: Record<FinishType, string> = { SINGLE: 'Single out', DOUBLE: 'Double out', TRIPLE: 'Treble out' };
+/** Colour of each finish on the drawn dartboard and of its first dart in the list below it. */
+export const ROUTE_COLOR: Record<FinishType, string> = { SINGLE: '#38bdf8', DOUBLE: '#facc15', TRIPLE: '#e879f9' };
 
 export function Route({ labels, title, tone, xl }: { labels: string[]; title: string; tone: 'gold' | 'white'; xl: boolean }) {
   const gold = tone === 'gold';
@@ -22,9 +24,8 @@ export function Route({ labels, title, tone, xl }: { labels: string[]; title: st
   );
 }
 
-/** Live checkout suggestions for the current thrower (score <= 180), one line per kind of finish. */
-/** `limit`: show only the first few lines (the phone scorer has room for one). */
-export function CheckoutRoutes({ state, view, size = 'md', limit }: { state: TournamentState; view: MatchView; size?: 'md' | 'xl'; limit?: number }) {
+/** The current thrower's finishes, or a note why there are none. Null above 180 and when the admin hides them. */
+export function useCheckout(state: TournamentState, view: MatchView): { lines: CheckoutLine[]; note?: string } | null {
   const turn = view.turn;
   const rules = rulesFor(state, view.match);
   const shown = state.settings.visibility.checkoutRoutes;
@@ -36,13 +37,21 @@ export function CheckoutRoutes({ state, view, size = 'md', limit }: { state: Tou
     return checkoutLines(turn.remaining, turn.maxDarts - turn.darts.length, rules.checkoutMode, rules.specialRules, shown);
   }, [turn, rules, shown]);
   if (!turn || turn.remaining > 180 || shown?.length === 0) return null;
+  if (cardAltersScoring) return { lines: [], note: 'Power Card active: normal checkout routes do not apply this visit.' };
+  if (!lines.length) return { lines, note: shown && shown.length < 3 ? 'None of the shown finishes is possible this visit.' : 'No checkout this visit. Set up a finish.' };
+  return { lines };
+}
+
+/** Live checkout suggestions for the current thrower (score <= 180), one line per kind of finish. */
+/** `limit`: show only the first few lines (the phone scorer has room for one). */
+export function CheckoutRoutes({ state, view, size = 'md', limit }: { state: TournamentState; view: MatchView; size?: 'md' | 'xl'; limit?: number }) {
+  const checkout = useCheckout(state, view);
+  if (!checkout) return null;
   const xl = size === 'xl';
-  const note = (text: string) => <p className={`text-text-muted ${xl ? 'text-xl' : 'text-xs'}`}>{text}</p>;
-  if (cardAltersScoring) return note('Power Card active: normal checkout routes do not apply this visit.');
-  if (!lines.length) return note(shown && shown.length < 3 ? 'None of the shown finishes is possible this visit.' : 'No checkout this visit. Set up a finish.');
+  if (checkout.note) return <p className={`text-text-muted ${xl ? 'text-xl' : 'text-xs'}`}>{checkout.note}</p>;
   return (
     <div className="flex flex-col gap-2">
-      {lines.slice(0, limit).map((l) => (
+      {checkout.lines.slice(0, limit).map((l) => (
         <Route key={l.type} labels={l.route.labels} title={l.bonus ? `${TITLE[l.type]} +${l.bonus} PT` : TITLE[l.type]} tone={l.bonus ? 'gold' : 'white'} xl={xl} />
       ))}
     </div>

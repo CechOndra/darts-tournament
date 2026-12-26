@@ -81,7 +81,7 @@ export function ActiveEffects({ state, view, size = 'md', sound }: { state: Tour
         </span>
       ))}
       {mods.allOrNothing && (
-        <span className="flex items-center gap-2">
+        <span className="flex max-w-full items-center gap-2">
           <span className={`relative overflow-hidden rounded-full border border-border-strong bg-bg-primary ${xl ? 'h-5 w-72' : 'h-3.5 w-40'}`}>
             <span
               className={`absolute inset-y-0 left-0 ${rawSoFar >= mods.allOrNothing.quota ? 'bg-accent-success' : 'bg-accent-gold'}`}

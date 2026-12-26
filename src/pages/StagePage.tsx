@@ -5,6 +5,7 @@ import { CheckoutRoutes } from '../components/match/CheckoutRoutes.tsx';
 import { DutyBanner } from '../components/match/DutyBanner.tsx';
 import { FfaBoard, FfaResults } from '../components/match/FfaBoard.tsx';
 import { FfaStageBoard } from '../components/match/FfaStageBoard.tsx';
+import { MatchStageBoard } from '../components/match/MatchStageBoard.tsx';
 import { FfaBullPanel } from '../components/match/FfaBull.tsx';
 import { FfaWheelPanel, useRecent } from '../components/match/FfaWheel.tsx';
 import { ffaHandicaps, ffaView, wheelSeconds } from '../engine/ffa.ts';
@@ -271,6 +272,8 @@ function PreMatchStage({ state, view }: { state: TournamentState; view: MatchVie
 function InProgressStage({ state, view }: { state: TournamentState; view: MatchView }) {
   const turn = view.turn;
   const thrower = turn ? playersOfTeam(state, turn.teamId).find((p) => p.id === turn.playerId) : null;
+  // No big flash here: it would cover the darts on the board.
+  if (state.settings.visibility.stageBoard) return <MatchStageBoard state={state} view={view} />;
   return (
     <div className="flex h-full min-h-0 flex-col gap-6">
       <Scoreboard state={state} view={view} size="xl" history={state.settings.visibility.stageVisitHistory} className="min-h-0 flex-1" />
@@ -329,6 +332,7 @@ function PostMatchStage({ state, view }: { state: TournamentState; view: MatchVi
     const t = setTimeout(() => setSummary(true), left);
     return () => clearTimeout(t);
   }, [doneAt]);
+  if (!summary && state.settings.visibility.stageBoard) return <MatchStageBoard state={state} view={view} />;
   if (!summary) {
     const winner = view.winner ? teamName(state, view.teamIds[view.winner]) : '';
     const finishing = view.currentLeg.visits.find((v) => v.checkout);

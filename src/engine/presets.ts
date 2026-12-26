@@ -14,6 +14,7 @@ export interface StageExtras {
   callRequire?: boolean;
   dartSounds?: DartSoundKind[];
   memes?: boolean;
+  board?: boolean;
 }
 
 /** Everything on the one-off match form except the players and team names. */
@@ -49,6 +50,7 @@ export function applyStageExtras(state: TournamentState, stage: StageExtras): vo
   if (stage.gameOn !== undefined) v.gameOn = stage.gameOn;
   if (stage.callNext !== undefined) v.callNext = stage.callNext;
   if (stage.callRequire !== undefined) v.callRequire = stage.callRequire;
+  if (stage.board !== undefined) v.stageBoard = stage.board;
   if (stage.dartSounds) v.dartSounds = stage.dartSounds;
   if (stage.memes !== undefined) state.settings.memes = { ...state.settings.memes, enabled: stage.memes };
 }

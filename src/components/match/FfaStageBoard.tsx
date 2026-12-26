@@ -1,40 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
 import { checkoutLines } from '../../engine/checkout.ts';
-import { DEFAULT_RULES } from '../../engine/defaults.ts';
-import { exact } from '../../engine/drills.ts';
 import { ffaLabels, ffaOut, ffaScore, ordinal, ffaView, type FfaGame } from '../../engine/ffa.ts';
-import { dartLabel, dartPoints } from '../../engine/scoring.ts';
+import { MATCH_RULES } from '../../engine/oneOff.ts';
+import { dartPoints } from '../../engine/scoring.ts';
 import type { FinishType } from '../../engine/types.ts';
-import { dartMarkers } from '../../services/ffaMarkers.ts';
-import { DartIcon } from '../DartIcon.tsx';
-import { Dartboard } from '../Dartboard.tsx';
-import { Avatar } from '../ui.tsx';
-import { TITLE } from './CheckoutRoutes.tsx';
-
-/** How long a finished visit stays up before the screen moves on to the next player (ms). */
-const HOLD_MS = 3000;
-/** Pixels on a 1920 x 940 stage, scaled to the space there is. */
-const px = (n: number) => `calc(min(100cqw / 1860, 100cqh / 940) * ${n})`;
-
-/** True for a moment after a visit ends, or until the next dart: otherwise nobody would see the third dart. */
-function useHeld(count: number, open: boolean) {
-  const [settled, setSettled] = useState(count);
-  useEffect(() => {
-    if (count <= settled) return setSettled(count);
-    const timer = setTimeout(() => setSettled(count), HOLD_MS);
-    return () => clearTimeout(timer);
-  }, [count, settled]);
-  return !open && count > settled;
-}
-
-function Stat({ label, value, size }: { label: string; value: ReactNode; size: number }) {
-  return (
-    <span className="block text-right leading-tight">
-      <span className="block font-semibold uppercase opacity-70" style={{ fontSize: px(size * 0.55) }}>{label}</span>
-      <span className="block font-bold tabular-nums" style={{ fontSize: px(size) }}>{value}</span>
-    </span>
-  );
-}
+import { FinishPanel, LegDots, Photo, px, StageDartboard, Stat, useHeld, VisitWindow } from './StageBoardParts.tsx';
 
 /** Free-for-all stage around a drawn dartboard: everyone at the sides (BOARD), or the thrower large and the rest below (SPOTLIGHT). */
 export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; routes?: readonly FinishType[]; spotlight: boolean }) {
@@ -45,20 +14,11 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
   const me = held?.player ?? view.current;
   const darts = held?.darts ?? view.visit;
   const lines = !held && routes?.length !== 0 && view.remaining[me]! <= 170
-    ? checkoutLines(view.remaining[me]!, 3 - darts.length, ffaOut(game.config, me), DEFAULT_RULES.specialRules, routes) : [];
-  const aims = lines.map(({ route }) => exact(route.darts[0]!));
+    ? checkoutLines(view.remaining[me]!, 3 - darts.length, ffaOut(game.config, me), MATCH_RULES.specialRules, routes) : [];
   const last = (i: number) => (view.lastVisit[i] ? (view.lastVisit[i]!.bust ? 'BUST' : view.lastVisit[i]!.scored) : '–');
 
-  const dots = (i: number, size: number) => game.config.legsToWin > 1 && (
-    <span className="flex shrink-0" style={{ gap: px(size / 3) }} role="img" aria-label={`${view.legsWon[i]} of ${game.config.legsToWin} legs`}>
-      {Array.from({ length: game.config.legsToWin }, (_, k) => (
-        <span key={k} className={`rounded-full border-2 border-sky-600 ${k < view.legsWon[i]! ? 'bg-sky-600' : ''}`} style={{ width: px(size), height: px(size) }} />
-      ))}
-    </span>
-  );
-  const photo = (i: number, size: number) => game.config.photos && (game.config.ids?.[i] || game.config.avatars?.[i]) && (
-    <span className="shrink-0 [&_img]:h-full! [&_img]:w-full!" style={{ width: px(size), height: px(size) }}><Avatar name={names[i]!} src={game.config.avatars?.[i] ?? null} /></span>
-  );
+  const dots = (i: number, size: number) => <LegDots won={view.legsWon[i]!} need={game.config.legsToWin} size={size} />;
+  const photo = (i: number, size: number) => game.config.photos && (game.config.ids?.[i] || game.config.avatars?.[i]) && <Photo name={names[i]!} src={game.config.avatars?.[i] ?? null} size={size} />;
 
   /** `score`: size of the number; everything else in the card follows it. `narrow`: seven across the bottom, so no picture. */
   const player = (i: number, score: number, narrow = false) => {
@@ -84,51 +44,12 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
     );
   };
 
-  const board = (
-    <div className="relative aspect-square h-full">
-      <Dartboard aims={aims} vivid className="h-full w-full" />
-      <svg viewBox="0 0 400 400" className="absolute inset-0 h-full w-full" aria-hidden>
-        {dartMarkers(darts).map(({ n: number, at: [x, y], exact: precise }) => (
-          <g key={number}>
-            <circle cx={x} cy={y} r={9} fill="#0284c7" fillOpacity={precise ? 1 : 0.8} stroke="#fff" strokeWidth={2.5} strokeDasharray={precise ? undefined : '4 3'} />
-            <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize={12} fontWeight={900} fill="#fff">{number}</text>
-          </g>
-        ))}
-      </svg>
-    </div>
-  );
-
-  const total = held ? (held.bust ? 'BUST' : held.scored) : darts.reduce((sum, d) => sum + dartPoints(d), 0);
-  const visitWindow = (
-    <div className="surface flex shrink-0 items-stretch text-text-primary" style={{ height: px(124), padding: px(14), gap: px(12) }}>
-      {[0, 1, 2].map((k) => {
-        const d = darts[k];
-        return (
-          <div key={k} className={`flex flex-1 items-center justify-center rounded-lg border-2 ${d ? 'border-sky-600 bg-sky-100 text-slate-900' : 'border-dashed border-border-strong'}`} style={{ gap: px(8) }}>
-            <span style={{ width: px(46), height: px(46) }} className={d ? '' : 'opacity-30'}><DartIcon className="h-full w-full" /></span>
-            {d && <span className="font-display font-bold" style={{ fontSize: px(44) }}>{dartLabel(d)}</span>}
-          </div>
-        );
-      })}
-      <div className="self-center text-center" style={{ width: px(130) }}>
-        <p className="font-semibold text-text-muted uppercase" style={{ fontSize: px(22) }}>Visit</p>
-        <p className="font-display leading-none font-bold tabular-nums" style={{ fontSize: px(50) }}>{total}</p>
-      </div>
-    </div>
-  );
-  const size = [44, 34, 25][lines.length - 1] ?? 34;
+  const board = <StageDartboard lines={lines} darts={darts} />;
+  const visitWindow = <VisitWindow darts={darts} total={held ? (held.bust ? 'BUST' : held.scored) : darts.reduce((sum, d) => sum + dartPoints(d), 0)} />;
   const finish = (
-    <div className="surface flex shrink-0 flex-col items-center justify-center text-text-primary" style={{ height: px(116), gap: px(4) }}>
-      {lines.map((l) => (
-        <p key={l.type} className="flex items-center font-display font-bold" style={{ gap: px(12) }}>
-          <span className="text-text-muted uppercase" style={{ fontSize: px(size * 0.65) }}>{TITLE[l.type]}</span>
-          {l.route.labels.map((label, i) => (
-            <span key={i} className={`rounded-md leading-tight ${i ? 'bg-bg-elevated' : 'bg-yellow-400 text-slate-900'}`} style={{ fontSize: px(size), padding: `0 ${px(14)}` }}>{label}</span>
-          ))}
-        </p>
-      ))}
-      {!lines.length && <p className="font-display text-text-muted uppercase" style={{ fontSize: px(30) }}>{held?.checkout ? (held.place! > 1 || view.finished.length ? `${names[held.player]} finishes ${ordinal(held.place!)}` : 'Leg won') : routes?.length === 0 ? `Leg ${view.leg + 1}` : held ? 'Next: ' + names[view.current] : 'No checkout yet'}</p>}
-    </div>
+    <FinishPanel lines={lines}>
+      {held?.checkout ? (held.place! > 1 || view.finished.length ? `${names[held.player]} finishes ${ordinal(held.place!)}` : 'Leg won') : routes?.length === 0 ? `Leg ${view.leg + 1}` : held ? 'Next: ' + names[view.current] : 'No checkout yet'}
+    </FinishPanel>
   );
 
   const seats = names.map((_, i) => i);

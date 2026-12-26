@@ -235,3 +235,12 @@ describe('match lifecycle', () => {
     expect(migrated.completedOrder).toEqual([]);
   });
 });
+
+describe('dart positions', () => {
+  it('keeps where AutoDarts saw a dart, rounded, and drops impossible places', () => {
+    const at = (x?: number, y?: number): EngineAction => ({ ...(T(20) as Extract<EngineAction, { type: 'THROW_DART' }>), x, y });
+    const s = run(startHomeFirst(make()), at(0.12345, -0.6), at(5, 0), at());
+    expect(s.throws.map(({ x, y }) => ({ x, y }))).toEqual([{ x: 0.123, y: -0.6 }, { x: undefined, y: undefined }, { x: undefined, y: undefined }]);
+    expect(computeMatchView(s)!.currentLeg.remaining.home).toBe(make().settings.rules.startingScore - 60);
+  });
+});
