@@ -4,7 +4,6 @@ import { tournamentReducer } from './reducer.ts';
 import { isTimestampCell, parseRosterText } from './roster.ts';
 import { activePlayoffRounds, bracketSeedOrder, buildSchedule, countBackToBack, roundRobinRounds } from './schedule.ts';
 import { describeSlot, queuedMatches, upNextMatch } from './selectors.ts';
-import { simulateMatches } from './simulate.ts';
 import { matchTeams } from './standings.ts';
 import { createEmptyState, migrateState, type TournamentState } from './state.ts';
 import { buildRoster, buildTournament, makeTournamentId, validateStructure } from './tournament.ts';
@@ -144,13 +143,19 @@ describe('qualification round and "who is not last"', () => {
   it('plays through for 6 to 9 teams, and every team gets its group matches plus one', () => {
     for (const teams of [6, 7, 8, 9]) for (const groups of [1, 2]) for (const everyone of [true, false]) {
       const s = cup(teams, groups, everyone ? teams : teams - 2, everyone ? {} : { notLastMatch: 'BEFORE_THIRD' });
-      s.playersPerTeam = 1;
-      const start = tournamentReducer(buildTournament(setup({ structure: s, isTest: true })), { type: 'UPDATE_RULES', patch: { checkoutMode: 'STRAIGHT_OUT' } });
-      const end = simulateMatches(start, Infinity, { average: 90, variance: 5 });
-      expect(end.matches.every((m) => m.status === 'COMPLETED')).toBe(true);
-      const played = end.matches.map((m) => ({ stage: m.stage, ...matchTeams(end, m) }));
-      for (const t of end.teams) expect(played.some((m) => m.stage === 'PLAYOFF' && (m.home === t.id || m.away === t.id))).toBe(true);
-      for (const m of played) expect(m.home).not.toBe(m.away);
+      let state = buildTournament(setup({ structure: s }));
+      const played: string[] = [];
+      // Only who meets whom matters, so the winners are set without throwing a dart.
+      state.queue.forEach((id, i) => {
+        const { home, away } = matchTeams(state, state.matches.find((m) => m.id === id)!);
+        expect(home && away && home !== away).toBe(true);
+        played.push(home!, away!);
+        state = { ...state, matches: state.matches.map((m) => (m.id === id ? { ...m, status: 'COMPLETED', winnerTeamId: i % 3 ? home : away } : m)) };
+      });
+      for (const t of state.teams) {
+        const groupMatches = state.teams.filter((o) => o.groupIndex === t.groupIndex).length - 1;
+        expect(played.filter((id) => id === t.id).length).toBeGreaterThan(groupMatches);
+      }
     }
   });
 
