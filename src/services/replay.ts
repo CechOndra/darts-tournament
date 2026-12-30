@@ -3,12 +3,14 @@ import { ArrayBufferTarget, FileSystemWritableFileStreamTarget, Muxer } from 'we
 import { paintReplay, type Corner, type Layout } from './replayLayout.ts';
 import { BOARD } from './autodarts.ts';
 import type { ClipInfo } from './replayMoment.ts';
-import { joinClips, readFrames } from './replayReel.ts';
-import { DART_RATE } from './replayPlayback.ts';
+import { hasSound, joinClips, PACKET_MS, readFrames, SOUND_FORMAT, soundTrack } from './replayReel.ts';
+import { CHEER_SECONDS, CLIP_SECONDS, DART_RATE, REACTION_SECONDS } from './replayPlayback.ts';
 import { boardBox, boardToPicture, zoomRect, type Point } from './replayZoom.ts';
 import type { BullDart } from '../engine/bullOff.ts';
 
 const WIDTH = 1280, HEIGHT = 720;
+/** How much the recorder holds: the longest clip, plus the second it can start early. */
+const BUFFER_SECONDS = CLIP_SECONDS + CHEER_SECONDS - REACTION_SECONDS + 1.5;
 
 export interface Clip {
   id: string;
@@ -29,9 +31,11 @@ export interface Clip {
   reel?: boolean;
   /** Already copied to the folder on this laptop. */
   filed?: boolean;
+  /** Recorded with a microphone on. */
+  sound?: boolean;
 }
 
-const format = { video: { codec: 'V_VP8' as const, width: WIDTH, height: HEIGHT } };
+const format = (clips: Clip[]) => ({ video: { codec: 'V_VP8' as const, width: WIDTH, height: HEIGHT }, ...(hasSound(clips) && { audio: SOUND_FORMAT }) });
 
 /** Draw a close-up as Stage shows it, slow and zooming in, into a video the size of the main recording. */
 async function closeUpVideo({ video, ...point }: NonNullable<Clip['closeUp']>): Promise<Blob> {
@@ -81,12 +85,12 @@ async function closeUpVideo({ video, ...point }: NonNullable<Clip['closeUp']>): 
 /** One clip as a file to keep, with its close-up at the end. */
 export async function clipFile(clip: Clip, zoom: boolean): Promise<Blob> {
   if (!zoom || !clip.closeUp) return clip.video;
-  const mux = new Muxer({ target: new ArrayBufferTarget(), ...format });
+  const mux = new Muxer({ target: new ArrayBufferTarget(), ...format([clip]) });
   await joinClips([clip], mux, closeUpVideo);
   return new Blob([mux.target.buffer], { type: 'video/webm' });
 }
 
-/** One clip as a small MP4 for phones: older iPhones cannot play WebM. */
+/** One clip as a small MP4 for phones: older iPhones cannot play WebM. Without its sound, because anyone with the guest page can watch. */
 export async function phoneVideo(clip: Clip, zoom: boolean): Promise<Blob> {
   const config = { codec: 'avc1.4d0028', width: WIDTH, height: HEIGHT, bitrate: 1_500_000, framerate: 25 };
   if (!(await VideoEncoder.isConfigSupported(config)).supported) throw Error('Sharing needs Chrome or Edge on this laptop.');
@@ -126,7 +130,7 @@ export async function phoneVideo(clip: Clip, zoom: boolean): Promise<Blob> {
 /** Write clips into one WebM on disk. */
 export async function exportReel(clips: Clip[], stream: FileSystemWritableFileStream, zoom: boolean) {
   try {
-    await joinClips(clips, new Muxer({ target: new FileSystemWritableFileStreamTarget(stream), ...format }), zoom ? closeUpVideo : undefined);
+    await joinClips(clips, new Muxer({ target: new FileSystemWritableFileStreamTarget(stream), ...format(clips) }), zoom ? closeUpVideo : undefined);
     await stream.close();
   } catch (error) {
     await stream.abort().catch(() => undefined);
@@ -223,6 +227,78 @@ async function openAngle(id: string): Promise<Angle> {
   return { id, image };
 }
 
+type Sound = Awaited<ReturnType<typeof soundBuffer>>;
+// Chrome and Edge have this on pages, but the type library only lists it for workers.
+declare const MediaStreamTrackProcessor: new (init: { track: MediaStreamTrack; maxBufferSize: number }) => { readable: ReadableStream<AudioData> };
+
+/** The picture reaches the recorder this much later than the sound (ms). Measured with a simulated camera, a real one may add a little. */
+const PICTURE_LAG = 60;
+
+/** Listens to a microphone and keeps the last `seconds` of it. */
+async function soundBuffer(id: string, seconds: number, onLost: (error: Error) => void) {
+  // The filters meant for calls are off: they treat cheering as noise.
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: id }, channelCount: 1, echoCancellation: false, noiseSuppression: false } });
+  const track = stream.getAudioTracks()[0]!;
+  const packets: { data: Uint8Array; ms: number; late: number }[] = [];
+  let level = 0;
+  let closed = false;
+  const encoder = new AudioEncoder({
+    output(chunk) {
+      const data = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(data);
+      const ms = chunk.timestamp / 1000;
+      packets.push({ data, ms, late: performance.now() - PACKET_MS - ms });
+      while (ms - packets[0]!.ms > seconds * 1000) packets.shift();
+    },
+    error: lost,
+  });
+  // Room for two seconds, so a busy moment in the scorer costs no sound.
+  const reader = new MediaStreamTrackProcessor({ track, maxBufferSize: 200 }).readable.getReader();
+  function close() {
+    closed = true;
+    track.stop();
+    void reader.cancel().catch(() => undefined);
+    if (encoder.state !== 'closed') encoder.close();
+    packets.length = 0;
+  }
+  function lost(error: Error) {
+    if (closed) return;
+    close();
+    onLost(error);
+  }
+  void (async () => {
+    for (;;) {
+      const { value: heard } = await reader.read();
+      if (!heard) throw Error('Microphone disconnected.');
+      try {
+        if (closed) return;
+        const { sampleRate, numberOfChannels, numberOfFrames } = heard;
+        if (encoder.state === 'unconfigured') encoder.configure({ codec: 'opus', sampleRate, numberOfChannels, bitrate: 96_000 });
+        encoder.encode(heard);
+        const wave = new Float32Array(numberOfFrames);
+        heard.copyTo(wave, { planeIndex: 0, format: 'f32-planar' });
+        level = wave.reduce((peak, v) => Math.max(peak, Math.abs(v)), level * 0.95);
+      } finally { heard.close(); }
+    }
+  })().catch(lost);
+  return {
+    close,
+    /** How loud it is right now, 0 to 1. */
+    level: () => level,
+    /** Add the sound between two times (performance.now) to a video that starts at the first. */
+    write(mux: Muxer<ArrayBufferTarget>, from: number, to: number) {
+      // The microphone has its own clock. The packet that arrived fastest shows how far apart the two are.
+      const shift = packets.reduce((least, p) => Math.min(least, p.late), Infinity);
+      const out = soundTrack(mux);
+      for (const { data, ms } of packets) {
+        const at = ms + shift + PICTURE_LAG - from;
+        if (at >= 0 && at < to - from) out.add(at, data);
+      }
+      out.fill(to - from);
+    },
+  };
+}
+
 /** Encodes a canvas and keeps the last `seconds` of it. */
 function videoBuffer(canvas: HTMLCanvasElement, { bitrate, seconds, keyMs, onError }: { bitrate: number; seconds: number; keyMs: number; onError: () => void }) {
   const { width, height } = canvas;
@@ -248,12 +324,13 @@ function videoBuffer(canvas: HTMLCanvasElement, { bitrate, seconds, keyMs, onErr
       if (keyFrame) lastKey = now;
     },
     /** The part between two times (ms), or roughly the last few seconds. Starts at a keyframe, so up to `keyMs` early. */
-    save(last: number, from = (chunks.at(-1)?.timestamp ?? 0) / 1000 - last * 1000, to = Infinity) {
+    save(last: number, from = (chunks.at(-1)?.timestamp ?? 0) / 1000 - last * 1000, to = Infinity, sound?: Sound) {
       const first = Math.max(chunks.findIndex(c => c.type === 'key'), chunks.findLastIndex(c => c.type === 'key' && c.timestamp <= from * 1000));
       const part = first < 0 ? [] : chunks.slice(first).filter(c => c.timestamp <= to * 1000);
       if (part.length < 2) throw Error('Buffer warming up. Try again in a moment.');
-      const mux = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'V_VP8', width, height }, firstTimestampBehavior: 'offset' });
+      const mux = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'V_VP8', width, height }, ...(sound && { audio: SOUND_FORMAT }), firstTimestampBehavior: 'offset' });
       for (const chunk of part) mux.addVideoChunk(chunk);
+      sound?.write(mux, part[0]!.timestamp / 1000, part.at(-1)!.timestamp / 1000 + 40);
       mux.finalize();
       return new Blob([mux.target.buffer], { type: 'video/webm' });
     },
@@ -320,7 +397,9 @@ export async function recordReplay(playerId: string, board: string, onError: (me
   let rotatedAngles: readonly string[] = [];
   let marked: Record<string, Point[]> = {};
   let closeUps: ReturnType<typeof closeUpBuffer> | undefined;
-  const main = videoBuffer(canvas, { bitrate: 3_000_000, seconds: 21, keyMs: 1000, onError: () => fail('Video encoding stopped. Scoring is unaffected.') });
+  let sound: Sound | undefined;
+  let listening = 0;
+  const main = videoBuffer(canvas, { bitrate: 3_000_000, seconds: BUFFER_SECONDS, keyMs: 1000, onError: () => fail('Video encoding stopped. Scoring is unaffected.') });
   /** Match the close-up recording to the current angle. Angles without marks have none. */
   function aim() {
     const marks = angle && marked[angle.id];
@@ -336,6 +415,7 @@ export async function recordReplay(playerId: string, board: string, onError: (me
     releasePlayer(player);
     main.close();
     closeUps?.close();
+    sound?.close();
   }
   function fail(message: string) {
     if (closed) return;
@@ -427,8 +507,24 @@ export async function recordReplay(playerId: string, board: string, onError: (me
       corner = position;
       main.cut();
     },
-    /** Everything in the buffer, or roughly the last few seconds (cut at a keyframe, up to a second early). */
-    save: (seconds = Infinity) => main.save(seconds),
+    /** Record this microphone with the clips, or none. `onLost` is called when it stops working later. */
+    async listen(id: string, onLost: (error: Error) => void) {
+      const turn = ++listening;
+      sound?.close();
+      sound = undefined;
+      if (!id) return;
+      const opened = await soundBuffer(id, BUFFER_SECONDS, error => {
+        if (turn === listening) sound = undefined;
+        onLost(error);
+      });
+      if (closed || turn !== listening) opened.close();
+      else sound = opened;
+    },
+    level: () => sound?.level() ?? 0,
+    /** Roughly the last few seconds for Stage, always silent (cut at a keyframe, up to a second early). */
+    show: (seconds: number) => main.save(seconds),
+    /** The same to keep, with sound if a microphone is on. */
+    keep: (seconds: number): Pick<Clip, 'video' | 'sound'> => ({ video: main.save(seconds, undefined, undefined, sound), sound: !!sound }),
   };
 }
 

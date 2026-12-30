@@ -2,8 +2,8 @@ import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { ZOOM_MS, zoomTransform } from '../../services/replayZoom.ts';
 import { DART_RATE, replayTimeout, type Playback } from '../../services/replayPlayback.ts';
 
-/** Full-screen playback of one clip or a reel. Click or Escape ends all of it. */
-export function ReplayScreen({ playback, change }: { playback: Playback; change: Dispatch<SetStateAction<Playback | null>> }) {
+/** Full-screen playback of one clip or a reel. Click or Escape ends all of it. Silent unless `sound` is set, which Stage never does. */
+export function ReplayScreen({ playback, change, sound = false }: { playback: Playback; change: Dispatch<SetStateAction<Playback | null>>; sound?: boolean }) {
   const [src, setSrc] = useState('');
   const { clips, rate, overlay, slowUntil } = playback;
   const clip = clips[0]!;
@@ -34,7 +34,7 @@ export function ReplayScreen({ playback, change }: { playback: Playback; change:
   return <button aria-label="End replay" className="fixed inset-0 z-[100] flex flex-col bg-black" onClick={() => change(null)}>
     {/* A new URL per request remounts the video, so repeating a clip starts over. */}
     <span className="grid min-h-0 w-full flex-1 place-items-center overflow-hidden" style={{ containerType: 'size' }}>
-    <video key={src} src={src} className="aspect-video object-contain" style={{ width: 'min(100cqw, 177.78cqh)' }} autoPlay muted playsInline
+    <video key={src} src={src} className="aspect-video object-contain" style={{ width: 'min(100cqw, 177.78cqh)' }} autoPlay muted={!sound} playsInline
       onLoadedMetadata={e => {
         e.currentTarget.playbackRate = opening;
         if (zoom) e.currentTarget.animate([{ transform: 'none' }, { transform: zoomTransform(zoom) }], { duration: ZOOM_MS, easing: 'ease-in-out', fill: 'forwards' });

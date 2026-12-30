@@ -1,20 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { ArrayBufferTarget, Muxer } from 'webm-muxer';
 import type { Clip } from './replay.ts';
-import { clipsOf, joinClips, matchMovie, readFrames, reelClips, spareTrebles } from './replayReel.ts';
+import { clipsOf, joinClips, matchMovie, readFrames, reelClips, SOUND_FORMAT, soundTrack, spareTrebles } from './replayReel.ts';
 
 const clip = (id: string, at: number, title: string, extra: Partial<Clip> = {}): Clip =>
   ({ id, at, title, tournament: 't', match: 'm', video: new Blob([]), ...extra });
 const ids = (clips: Clip[]) => reelClips(clips).map(c => c.id);
-const muxer = () => new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'V_VP8', width: 1280, height: 720 }, firstTimestampBehavior: 'offset' });
+const muxer = (sound = false) => new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'V_VP8', width: 1280, height: 720 }, ...(sound && { audio: SOUND_FORMAT }), firstTimestampBehavior: 'offset' });
 
-/** Frames 40 ms apart, a keyframe each second. The first VP8 bit is 0 on keyframes. */
-function video(count: number, seed: number) {
-  const mux = muxer();
+/** Frames 40 ms apart, a keyframe each second. The first VP8 bit is 0 on keyframes. With `heard`, one sound packet at each of those times. */
+function video(count: number, seed: number, heard?: number[]) {
+  const mux = muxer(!!heard);
   for (let i = 0; i < count; i++) {
     const data = new Uint8Array(20 + i * 200).fill(seed);
     data[0] = i % 25 ? 1 : 0;
     mux.addVideoChunkRaw(data, i % 25 ? 'delta' : 'key', 5_000_000 + i * 40_000);
+  }
+  if (heard) {
+    const track = soundTrack(mux);
+    heard.forEach(ms => track.add(ms, new Uint8Array([seed])));
+    track.fill(count * 40);
   }
   mux.finalize();
   return new Blob([mux.target.buffer]);
@@ -74,6 +79,24 @@ describe('highlight reel', () => {
     expect(runs(await join(async () => video(20, 5)))).toEqual([7, 5, 9]);
     expect(runs(await join(() => Promise.reject(Error('no decoder'))))).toEqual([7, 9]);
     expect(runs(await join())).toEqual([7, 9]);
+  });
+
+  it('keeps sound in step with the picture, with silence where a clip has none', async () => {
+    const closeUp = { video: new Blob([]), x: 0.5, y: 0.5 };
+    const clips = [
+      clip('mute', 1, 'x', { video: video(10, 1) }),
+      // The microphone came on late, and the second packet overlaps the first.
+      clip('loud', 2, 'x', { video: video(10, 7, [100, 100, 120, 300]), sound: true, closeUp }),
+      clip('end', 3, 'x', { video: video(10, 9, [0]), sound: true }),
+    ];
+    const mux = muxer(true);
+    await joinClips(clips, mux, async () => video(5, 5));
+    const file = new Uint8Array(mux.target.buffer);
+    const sound = [...readFrames(file, 2)];
+    // 400 ms each, and the close-up of 200 ms.
+    expect(sound.map(p => p.ms)).toEqual(Array.from({ length: 70 }, (_, i) => i * 20));
+    expect(sound.filter(p => p.data.length === 1).map(p => [p.ms, p.data[0]])).toEqual([[500, 7], [520, 7], [700, 7], [1000, 9]]);
+    expect([...readFrames(file)].map(f => f.ms)).toEqual(Array.from({ length: 35 }, (_, i) => i * 40));
   });
 
   it('refuses a damaged clip', async () => {

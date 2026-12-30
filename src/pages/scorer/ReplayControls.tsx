@@ -7,7 +7,7 @@ import { useControl } from '../../hooks/ControlProvider.tsx';
 import { useHighlights } from '../../hooks/useHighlights.ts';
 import { describeControlError } from '../../services/control/index.ts';
 import { useTournamentState, useTransportContext } from '../../hooks/TransportProvider.tsx';
-import { Composition, PlayerFocus } from './ReplaySettings.tsx';
+import { Composition, MicLevel, PlayerFocus } from './ReplaySettings.tsx';
 import { layouts, type Layout, type Corner } from '../../services/replayLayout.ts';
 import { clipStore, phoneVideo, recordReplay, replayChannel, type Clip } from '../../services/replay.ts';
 import { canUseFolder, chooseFolder, fileClips, forgetFolder, savedFolder, saveReel, type ClipFolder } from '../../services/clipFolder.ts';
@@ -18,7 +18,7 @@ import { validMarks, type Point } from '../../services/replayZoom.ts';
 import { ZoomSetup } from './ZoomSetup.tsx';
 import { matchMovie, MOVIE_CLIPS, reelClips } from '../../services/replayReel.ts';
 import { ReplayScreen } from '../stage/ReplayScreen.tsx';
-import { closeUpOf, instantReplay, withCloseUps, DART_SECONDS, LENGTHS, RATES, PREFS_KEY, REACTION_SECONDS, savedPrefs, VISITS, type Playback, type ReplayPrefs } from '../../services/replayPlayback.ts';
+import { closeUpOf, instantReplay, withCloseUps, CHEER_SECONDS, CLIP_SECONDS, DART_SECONDS, LENGTHS, RATES, PREFS_KEY, REACTION_SECONDS, savedPrefs, VISITS, type Playback, type ReplayPrefs } from '../../services/replayPlayback.ts';
 
 const angles = ['0', '1', '2'];
 /** `marks`: the board's four points per angle, for zooming in on a dart. */
@@ -39,18 +39,21 @@ function readAngles(key: string, manual: boolean): AnglePreferences {
 }
 
 /** Cameras and layout, set up once per board on the laptop that records. */
-interface Setup { player: string; board: string; layout: Layout; corner: Corner; autoStart: boolean }
+interface Setup { player: string; board: string; layout: Layout; corner: Corner; autoStart: boolean; mic: string }
 function savedSetup(key: string): Setup | null {
   try {
     const s = JSON.parse(localStorage.getItem(key) ?? 'null');
     if (typeof s?.player !== 'string' || !['', ...angles].includes(s.board) || !(s.layout in layouts) || !/^[TB][LR]$/.test(s.corner)) return null;
-    return { player: s.player, board: s.board, layout: s.layout, corner: s.corner, autoStart: s.autoStart === true };
+    return { player: s.player, board: s.board, layout: s.layout, corner: s.corner, autoStart: s.autoStart === true, mic: typeof s.mic === 'string' ? s.mic : '' };
   } catch { return null; }
 }
-/** How soon to try the cameras again when they are not ready or drop out. */
+/** How soon to try the cameras or the microphone again when they are not ready or drop out. */
 const RETRY_MS = 15_000;
 
 type Recorder = Awaited<ReturnType<typeof recordReplay>>;
+
+/** Without Windows' "Default" and "Communications" entries, which repeat one of the others. */
+const microphones = (list: MediaDeviceInfo[]) => list.filter(d => d.kind === 'audioinput' && d.label && !['default', 'communications'].includes(d.deviceId));
 
 function showOnStage(tournament: string, list: Clip[], { rate, overlay, zoom }: ReplayPrefs, slowUntil?: number) {
   const clips = withCloseUps(list, zoom);
@@ -74,6 +77,9 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
   const [board, setBoard] = useState(saved?.board ?? anglesPref.preferred);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [player, setPlayer] = useState(saved?.player ?? '');
+  const [mic, setMic] = useState(saved?.mic ?? '');
+  const [mics, setMics] = useState<MediaDeviceInfo[]>([]);
+  const [hears, setHears] = useState(false);
   const [names, setNames] = useState<Record<string, string>>({});
   const [layout, setLayout] = useState<Layout>(saved?.layout ?? 'playerMain');
   const [corner, setCorner] = useState<Corner>(saved?.corner ?? 'BR');
@@ -146,7 +152,9 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
     const refresh = () => {
       setNames({});
       void media.enumerateDevices().then(list => {
-        if (active.current) setDevices(old => old.length ? list.filter(d => d.kind === 'videoinput') : old);
+        if (!active.current) return;
+        setDevices(old => old.length ? list.filter(d => d.kind === 'videoinput') : old);
+        setMics(old => old.length ? microphones(list) : old);
       }).catch(() => undefined);
     };
     media.addEventListener('devicechange', refresh);
@@ -196,9 +204,32 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
   // Remember the cameras to start by themselves only once they have worked.
   useEffect(() => {
     if (!rec && autoStart) return;
-    try { localStorage.setItem(setupKey, JSON.stringify({ player, board, layout, corner, autoStart } satisfies Setup)); }
+    try { localStorage.setItem(setupKey, JSON.stringify({ player, board, layout, corner, autoStart, mic } satisfies Setup)); }
     catch { setMessage('Camera setup only applies to this session. Browser storage unavailable.'); }
-  }, [rec, player, board, layout, corner, autoStart]);
+  }, [rec, player, board, layout, corner, autoStart, mic]);
+
+  // The microphone comes and goes by itself: clips are saved without sound meanwhile.
+  useEffect(() => {
+    if (!rec) return;
+    let done = false;
+    let failed = false;
+    let timer: number | undefined;
+    const lost = (e: Error) => {
+      if (done) return;
+      setHears(false);
+      if (!failed) setMessage('Clips have no sound. ' + e.message);
+      failed = true;
+      timer = window.setTimeout(listen, RETRY_MS);
+    };
+    const listen = () => void rec.listen(mic, lost).then(() => {
+      if (done) return;
+      setHears(!!mic);
+      if (failed) setMessage('The microphone is back.');
+      failed = false;
+    }, lost);
+    listen();
+    return () => { done = true; window.clearTimeout(timer); setHears(false); };
+  }, [rec, mic]);
 
   // Get recording by itself, and again after a camera drops out or AutoDarts starts late.
   useEffect(() => {
@@ -225,6 +256,17 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
     } catch (e) { setMessage('Camera access failed. ' + (e as Error).message); }
     finally { setFinding(false); }
   }
+  async function findMics() {
+    setFinding(true);
+    try {
+      if (!navigator.mediaDevices) throw Error('Open the scorer on localhost or HTTPS.');
+      const permission = await navigator.mediaDevices.getUserMedia({ audio: true });
+      permission.getTracks().forEach(t => t.stop());
+      setMics(microphones(await navigator.mediaDevices.enumerateDevices()));
+      setMessage('');
+    } catch (e) { setMessage('Microphone access failed. ' + (e as Error).message); }
+    finally { setFinding(false); }
+  }
   async function start() {
     setBusy(true);
     setMessage('');
@@ -249,24 +291,25 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
     } catch (e) { setMessage('Recording unavailable. ' + ((e as Error).message || 'The player camera was not found. Check it is connected, or choose another.')); }
     finally { setBusy(false); }
   }
-  async function save(title: string, match: string, { play = false, keep = true, dart = false, ...extra }: { play?: boolean; keep?: boolean; dart?: boolean } & Pick<Clip, 'info' | 'moment' | 'closeUp'>) {
+  /** `file: false`: a longer version follows, so do not copy this one to the clip folder. */
+  async function save(title: string, match: string, { play = false, keep = true, dart = false, file = true, seconds = CLIP_SECONDS, ...extra }: { play?: boolean; keep?: boolean; dart?: boolean; file?: boolean; seconds?: number } & Partial<Pick<Clip, 'id' | 'at' | 'info' | 'moment' | 'closeUp'>>) {
     if (!current.current) return;
     try {
       const { prefs } = options.current;
       if (dart) {
         // The dart close up and then the reaction, or without a close-up the dart and reaction in one.
         const close = !!extra.closeUp;
-        const clip: Clip = { id: crypto.randomUUID(), video: current.current.save(close ? REACTION_SECONDS : DART_SECONDS + REACTION_SECONDS), title, match, tournament, at: Date.now(), ...extra };
+        const clip: Clip = { id: crypto.randomUUID(), video: current.current.show(close ? REACTION_SECONDS : DART_SECONDS + REACTION_SECONDS), title, match, tournament, at: Date.now(), ...extra };
         showOnStage(tournament, [...closeUpOf(clip), { ...clip, closeUp: undefined }], prefs, close ? undefined : REACTION_SECONDS);
         return;
       }
-      const clip: Clip = { id: crypto.randomUUID(), video: current.current.save(), title, match, tournament, at: Date.now(), ...extra };
-      // Stage gets the short version. The saved clip keeps the whole buffer.
-      if (play) showOnStage(tournament, [{ ...clip, video: current.current.save(prefs.seconds) }], prefs);
+      const clip: Clip = { id: crypto.randomUUID(), ...current.current.keep(seconds), title, match, tournament, at: Date.now(), ...extra };
+      // Stage gets a short version without sound.
+      if (play) showOnStage(tournament, [{ ...clip, video: current.current.show(prefs.seconds), sound: false }], prefs);
       if (!keep) return;
       setClips(await clipStore('save', tournament, clip));
       setMessage('Saved · ' + title);
-      await toFolder();
+      if (file) await toFolder();
     } catch (e) { setMessage('Save failed. ' + (e as Error).message); }
   }
 
@@ -295,7 +338,17 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
         const extra = { info, moment: key, closeUp };
         const visit = play === 'visit';
         if (play === 'dart') void save(title, game, { dart: true, ...extra });
-        if (keep || visit) void save(!main && (big || (visit && !keep)) ? info.player + ' · ' + scored : title, game, { play: visit, keep, ...extra });
+        if (keep || visit) {
+          const name = !main && (big || (visit && !keep)) ? info.player + ' · ' + scored : title;
+          const clip = { id: crypto.randomUUID(), at: Date.now(), ...extra };
+          const cheer = main && keep;
+          void save(name, game, { ...clip, play: visit, keep, file: !cheer });
+          // Saved right away, so nothing that happens meanwhile can lose it, and then again with more of the reaction.
+          if (cheer) window.setTimeout(() => {
+            if (current.current === rec && dartStands(transport.getSnapshot()?.state, last)) void save(name, game, { ...clip, seconds: CLIP_SECONDS + CHEER_SECONDS - REACTION_SECONDS });
+            else void toFolder();
+          }, (CHEER_SECONDS - REACTION_SECONDS) * 1000);
+        }
       }
     }, REACTION_SECONDS * 1000);
     timers.current.set(last, timer);
@@ -353,7 +406,7 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
 
   const saveButton = <Button size="sm" variant="gold" onClick={() => manual('Highlight')}>Save last 20s</Button>;
   return <>
-    {rec && <><span className="text-accent-danger">● REC</span>{saveButton}
+    {rec && <><span className="text-accent-danger">● REC{hears ? ' with sound' : mic && ', no sound'}</span>{saveButton}
       <Button size="sm" onClick={() => manual('Instant replay', true)}>Replay now</Button></>}
     {message && !open && <span role="status">{message}</span>}
     {!setup && !open && folder && !folder.ready && <Button size="sm" variant="gold" onClick={() => void pickFolder(() => savedFolder(true))}>Allow clip folder</Button>}
@@ -411,6 +464,16 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
               {devices.length ? 'Refresh cameras' : 'Find player cameras'}
             </Button>
             {rec && track && <PlayerFocus key={track.id} track={track} />}
+            {!!mics.length && <label className="block font-bold">Microphone
+              <select className="mt-1 block w-full rounded-md bg-bg-elevated p-2" value={mic} onChange={e => setMic(e.target.value)}>
+                <option value="">Off</option>
+                {mic && !mics.some(d => d.deviceId === mic) && <option value={mic}>Not connected</option>}
+                {mics.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label}</option>)}
+              </select>
+            </label>}
+            <Button size="sm" busy={finding} onClick={() => void findMics()}>{mics.length ? 'Refresh microphones' : mic ? 'Change microphone' : 'Find microphones'}</Button>
+            {rec && hears && <MicLevel level={rec.level} />}
+            <p className="text-xs text-text-muted">Adds sound to saved clips. Stage replays and clips shared with guests stay silent. Tell people that you record sound.</p>
           </div>
           {rec ? <div className="space-y-2">
             <div ref={preview} className="overflow-hidden rounded-lg bg-black [&_canvas]:w-full" />
@@ -432,13 +495,13 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
         {board && player && <Composition layout={layout} corner={corner} change={compose} />}
         <p className="text-xs text-text-muted">Changes apply to new frames. Single-view layouts keep both feeds open for quick cuts. Choose Off to release a feed. Clips stay on this laptop until you share one with guests.</p>
         <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={autoStart} onChange={e => setAutoStart(e.target.checked)} />Start these cameras by themselves whenever the scorer opens on this laptop</label>
-        <label className="flex items-center gap-2"><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} />Save 180s and checkouts with 3.5 seconds of reaction</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} />Save 180s and checkouts with {CHEER_SECONDS} seconds of reaction</label>
         <label className="flex flex-wrap items-center gap-2 pl-6">Also save visits of
           <select className="rounded-md bg-bg-elevated p-2" disabled={!auto} value={prefs.visits} onChange={e => updatePrefs({ visits: Number(e.target.value) })}>
             <option value={0}>Off</option>
             {VISITS.map(n => <option key={n} value={n}>{n} or more</option>)}
           </select>
-          <span className="text-xs text-text-muted">Pick a lower score for beginners. Each clip takes about 8 MB on this laptop.</span>
+          <span className="text-xs text-text-muted">Pick a lower score for beginners. Each clip takes about 8 to 10 MB on this laptop.</span>
         </label>
         <label className="flex items-center gap-2 pl-6"><input type="checkbox" disabled={!auto} checked={prefs.trebles} onChange={e => updatePrefs({ trebles: e.target.checked })} />Also save last-dart trebles (T17 to T20)</label>
         <p className="text-xs text-text-muted">When a match ends, the scorer offers its highlights as one video: checkouts first, then the highest visits, up to {MOVIE_CLIPS} clips in the order they were thrown.</p>
@@ -513,6 +576,6 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
         }} />)}</div>
       </div>
     </Modal>}
-    {reelPreview && <ReplayScreen playback={reelPreview} change={setReelPreview} />}
+    {reelPreview && <ReplayScreen playback={reelPreview} change={setReelPreview} sound />}
   </>;
 }

@@ -37,8 +37,42 @@ export const spareTrebles = (clips: Clip[]): Clip[] => clips.filter(c => / · T(
 export const clipsOf = (clips: Clip[], event: string, match?: string): Clip[] =>
   clips.filter(c => (c.tournament === event || c.tournament === event + ':2') && (match === undefined || c.match === match));
 
-/** Read the VP8 frames out of a WebM written by our own recorder. Not a general WebM parser. */
-export function* readFrames(file: Uint8Array): Generator<{ ms: number; key: boolean; data: Uint8Array }> {
+/** Track numbers in the files our recorder writes. */
+const PICTURE = 1, SOUND = 2;
+
+export const SOUND_FORMAT = { codec: 'A_OPUS', numberOfChannels: 1, sampleRate: 48_000 };
+/** Length of one Opus packet (ms), as Chrome makes them. */
+export const PACKET_MS = 20;
+/** A packet of silence. */
+const SILENCE = new Uint8Array([0xf8, 0xff, 0xfe]);
+/** What a player needs to know up front: "OpusHead", version 1, mono, nothing to skip, 48 kHz. */
+const OPUS_HEADER = { decoderConfig: { codec: 'opus', numberOfChannels: 1, sampleRate: 48_000,
+  description: new Uint8Array([0x4f, 0x70, 0x75, 0x73, 0x48, 0x65, 0x61, 0x64, 1, 1, 0, 0, 0x80, 0xbb, 0, 0, 0, 0, 0]) } };
+
+/** Writes sound without gaps. Players count packets instead of reading their times, so a gap would put everything after it out of step. */
+export function soundTrack(mux: Pick<Muxer<any>, 'addAudioChunkRaw'>) {
+  let end = 0;
+  const write = (data: Uint8Array) => {
+    mux.addAudioChunkRaw(data, 'key', end * 1000, end ? undefined : OPUS_HEADER);
+    end += PACKET_MS;
+  };
+  /** Silence up to this moment (ms). */
+  const fill = (until: number) => { while (end + PACKET_MS <= until) write(SILENCE); };
+  return {
+    fill,
+    /** A packet heard at this moment. One that overlaps the last is left out. */
+    add(ms: number, data: Uint8Array) {
+      if (ms <= end - PACKET_MS) return;
+      fill(ms);
+      write(data);
+    },
+  };
+}
+
+export const hasSound = (clips: Clip[]): boolean => clips.some(clip => clip.sound);
+
+/** Read the VP8 frames (or the sound packets) out of a WebM written by our own recorder. Not a general WebM parser. */
+export function* readFrames(file: Uint8Array, track = PICTURE): Generator<{ ms: number; key: boolean; data: Uint8Array }> {
   const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
   let pos = 0;
   let cluster = 0;
@@ -57,7 +91,7 @@ export function* readFrames(file: Uint8Array): Generator<{ ms: number; key: bool
       cluster = 0;
       for (let i = pos; i < end; i++) cluster = cluster * 256 + file[i]!;
     }
-    if (id === 0xa3 || id === 0xa1) {
+    if ((id === 0xa3 || id === 0xa1) && (file[pos]! & 0x7f) === track) {
       const data = file.subarray(pos + 4, end);
       yield { ms: cluster + view.getInt16(pos + 1), key: (data[0]! & 1) === 0, data };
     }
@@ -66,15 +100,20 @@ export function* readFrames(file: Uint8Array): Generator<{ ms: number; key: bool
 }
 
 /** Append clips one after another without re-encoding, holding one clip in memory at a time. `closeUp` makes the video to add after a clip that has one. */
-export async function joinClips(clips: Clip[], mux: Pick<Muxer<any>, 'addVideoChunkRaw' | 'finalize'>, closeUp?: (of: NonNullable<Clip['closeUp']>) => Promise<Blob>) {
+export async function joinClips(clips: Clip[], mux: Pick<Muxer<any>, 'addVideoChunkRaw' | 'addAudioChunkRaw' | 'finalize'>, closeUp?: (of: NonNullable<Clip['closeUp']>) => Promise<Blob>) {
   let start = 0;
+  // With sound in one clip, the ones without it and the close-ups are silent.
+  const sound = hasSound(clips) ? soundTrack(mux) : undefined;
   const add = async (video: Blob) => {
+    const file = new Uint8Array(await video.arrayBuffer());
     let last = 0;
-    for (const { ms, key, data } of readFrames(new Uint8Array(await video.arrayBuffer()))) {
+    for (const { ms, key, data } of readFrames(file)) {
       mux.addVideoChunkRaw(data, key ? 'key' : 'delta', (start + ms) * 1000);
       last = ms;
     }
+    if (sound) for (const { ms, data } of readFrames(file, SOUND)) sound.add(start + ms, data);
     start += last + 40;
+    sound?.fill(start);
   };
   for (const clip of clips) {
     await add(clip.video);

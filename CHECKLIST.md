@@ -167,6 +167,7 @@ Passed the unit tests and browser tests (Playwright) with a simulated board and 
 - [ ] 10.19 A last dart in T17 to T20 is saved as a clip, and the clips of a finished match open from Admin's match history on the same laptop
 - [ ] 10.20 Replays > Instant replays on Stage: tick **Play automatically after**, set **Visits of** to 80 or more; a visit of 80+ replays on Stage about 4 seconds after its last dart
 - [ ] 10.21 Admin > Settings > Visibility > **Stage: dartboard in the middle**: play a 1v1 and a 2v2 with AutoDarts on the projector; the markers sit where the darts really are, the blue / yellow / pink checkout colours are easy to tell apart from the oche, and the last visits are readable
+- [ ] 10.22 Sound in clips: Replays > **Find microphones**, pick the webcam's one, score a checkout and shout for 8 seconds; the saved clip has the shouting in step with the picture, Stage plays the replay without it, and the clip shared to a phone is silent
 
 ## Done
 

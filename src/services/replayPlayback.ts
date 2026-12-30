@@ -7,6 +7,10 @@ export const LENGTHS = [5, 10, 15, 20];
 export const VISITS = [140, 120, 100, 80];
 /** Time kept after the scoring dart, for the reaction. */
 export const REACTION_SECONDS = 3.5;
+/** The same for a saved 180 or checkout. Stage does not wait for all of it. */
+export const CHEER_SECONDS = 8;
+/** Length of a saved clip. A 180 or checkout has the longer reaction on top. */
+export const CLIP_SECONDS = 20;
 /** A last-dart highlight starts this long before AutoDarts reported the dart, and slows down until then. */
 export const DART_SECONDS = 2;
 export const DART_RATE = 0.5;
@@ -40,7 +44,7 @@ export interface ReplayPrefs {
 
 export const replayRate = (value: unknown) => RATES.find(rate => rate === value) ?? 1;
 
-/** Give up on a stalled clip. The buffer never holds more than about 21 seconds of video. */
+/** Give up on a stalled clip. The buffer never holds more than about 26 seconds of video. */
 export const replayTimeout = (rate: number) => 30_000 / rate;
 
 /** The close-up of a clip as a clip of its own. */

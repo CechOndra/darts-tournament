@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { layouts, replayTiles, type Layout, type Corner } from '../../services/replayLayout.ts';
 
 type CompositionProps = {
@@ -35,6 +35,18 @@ export function Composition({ layout, corner, change }: CompositionProps) {
         </select>
       </label>}
   </div>;
+}
+
+/** Shows that the chosen microphone hears something. */
+export function MicLevel({ level }: { level: () => number }) {
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(level()), 100);
+    return () => clearInterval(timer);
+  }, [level]);
+  return <label className="flex items-center gap-2 text-xs">Microphone level
+    <meter className="flex-1" min={0} max={1} value={now} />
+  </label>;
 }
 
 interface FocusSettings { focusMode?: string; focusDistance?: number }

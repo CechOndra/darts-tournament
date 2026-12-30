@@ -76,7 +76,7 @@ function Clips({ clips, reload, event, match }: { clips: Clip[]; reload: Saved['
             }} />
         ))}
       </div>
-      {playback && <ReplayScreen playback={playback} change={setPlayback} />}
+      {playback && <ReplayScreen playback={playback} change={setPlayback} sound />}
     </div>
   );
 }

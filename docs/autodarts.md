@@ -67,13 +67,23 @@ Each side shows its score, players, averages and last visits, with the board, th
 
 In **Replays**, choose a board angle with detection running, a separate player webcam, or both. The board picture comes from Desktop's local MJPEG preview. Never pick one of the three scoring cameras as a player camera. On a manual board, leave the board angle off and use only a webcam.
 
-**Start buffer** records silent 720p WebM locally. **Save last 20s** saves up to about 20 seconds, starting at a keyframe. **Replay now** saves the same clip and plays its last seconds on the local Stage. Automatic saves for checkouts and 180s wait 3.5 seconds for reactions. Keep the scorer open and recording through that delay. Use **Play on Stage** for saved clips. Click the replay or press Escape to return early.
+**Start buffer** records 720p WebM locally, silent unless you choose a microphone. **Save last 20s** saves up to about 20 seconds, starting at a keyframe. **Replay now** saves the same clip and plays its last seconds on the local Stage. Automatic saves wait 3.5 seconds for reactions. A checkout or a 180 is then saved again with 8 seconds of it, so its clip is about 25 seconds long. Keep the scorer open and recording through that delay. Use **Play on Stage** for saved clips. Click the replay or press Escape to return early.
 
 Saved clips are grouped by tournament in IndexedDB. Download important clips before clearing site data, changing origins or running low on disk. Delete unwanted clips locally. No video is sent to Supabase or guest phones. Inform people before recording them.
 
-**Also save visits of** adds visits of 140, 120, 100 or 80 points and more, for matches where 180s are rare. It is off until you choose a score, and is remembered in this browser. This only saves them; to also play them on Stage, see **Visits of** below. **Also save last-dart trebles** (on by default) keeps visits that end on T17 to T20, whatever they scored. A visit is only ever one clip: with 100 points or more (or the score you chose) it is named after the score and is part of the highlights. The others are named after the treble and stay out of the highlights unless you tick **In reel**. **Delete treble clips** clears those out in one go, for the open event in **Replays** or for all matches in Admin's match history. A clip takes about 8 MB on the laptop.
+**Also save visits of** adds visits of 140, 120, 100 or 80 points and more, for matches where 180s are rare. It is off until you choose a score, and is remembered in this browser. This only saves them; to also play them on Stage, see **Visits of** below. **Also save last-dart trebles** (on by default) keeps visits that end on T17 to T20, whatever they scored. A visit is only ever one clip: with 100 points or more (or the score you chose) it is named after the score and is part of the highlights. The others are named after the treble and stay out of the highlights unless you tick **In reel**. **Delete treble clips** clears those out in one go, for the open event in **Replays** or for all matches in Admin's match history. A clip takes about 8 to 10 MB on the laptop.
 
 When a match or free-for-all ends, the scorer offers **Match highlights** under the board bar: **Watch**, **Play on Stage** or **Save as one video**. It holds up to 10 clips, checkouts first and then the highest visits, in the order they were thrown. Clips ticked **In reel** by hand are always in. The offer stays until the next match starts. Nothing is written to disk unless you save it, because the clips are already stored.
+
+### Sound in saved clips
+
+In **Replays** press **Find microphones**, allow access and pick one. The webcam's own microphone works. The level bar shows that it hears something, and the bar on the scorer says **REC with sound**. It is off until you choose one, and is remembered with the cameras.
+
+- Saved clips, files in the clip folder and highlight videos then have sound. Clips saved without a microphone and the slow close-ups are silent in between.
+- **Stage never plays it.** Clips shared with guests have no sound either.
+- **Watch**, **Preview reel** and the clips in the list do play sound on the laptop. If its speakers are the ones in the room, everybody hears it.
+- The microphone also picks up win songs, the caller and everything people say. Listen to a clip before you share the file, and tell people beforehand that sound is recorded.
+- If the microphone drops out, clips are saved without sound and the scorer tries it again every 15 seconds.
 
 ### Clips of finished matches
 
@@ -139,7 +149,7 @@ If the webcam and browser expose focus controls, **Player focus** lets you switc
 
 Needs Supabase, with the current `supabase/schema.sql` run in its SQL Editor (safe to run again).
 
-1. On the scorer laptop open **Replays** and press **Share with guests** on a saved clip. It is turned into an MP4 of about 4 MB, close-up included, and uploaded. Nothing is uploaded without that button.
+1. On the scorer laptop open **Replays** and press **Share with guests** on a saved clip. It is turned into an silent MP4 of about 5 MB, close-up included, and uploaded. Nothing is uploaded without that button.
 2. Guests see it under **Live** on the guest page and tap to play. Anyone who has the page can watch.
 3. A clip stays online for 14 days. **Shared with guests**, in the same dialog and in Admin under the screen links, changes that per clip or for all, removes clips and copies a link that still works after the event.
 

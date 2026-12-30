@@ -35,7 +35,7 @@ export function ClipRow({ clip, prefs, inReel, include, remove, onStage, share, 
     <strong>{clip.title}</strong>
     <p className="text-xs text-text-muted">{new Date(clip.at).toLocaleString()} · {clip.match}</p>
     {clip.info && <p className="text-xs">{clip.info.player}: {clip.info.score} · {clip.info.opponent}: {clip.info.opponentScore} · {clip.info.leg}</p>}
-    {url && <video ref={preview} src={url} className="w-full" controls muted playsInline preload="none" />}
+    {url && <video ref={preview} src={url} className="w-full" controls playsInline preload="none" />}
     <div className="flex flex-wrap items-center gap-3">
       {onStage && <Button size="sm" onClick={onStage}>Play on Stage</Button>}
       <Button size="sm" busy={making} onClick={() => void download()}>Download</Button>
