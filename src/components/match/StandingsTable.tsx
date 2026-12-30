@@ -1,3 +1,4 @@
+import { groupPlaces } from '../../engine/schedule.ts';
 import { groupLabel, teamName } from '../../engine/selectors.ts';
 import { checkoutPct, type StandingRow } from '../../engine/standings.ts';
 import type { TournamentState } from '../../engine/state.ts';
@@ -53,9 +54,9 @@ export function StandingsTable({ state, rows, groupIndex, qualify = 0, size = 'm
 
 const pctText = (p: number | null) => (p === null ? '-' : `${Math.round(p)}%`);
 
-/** Playoff places per group (for highlighting). */
-export function qualifiersPerGroup(state: TournamentState): number {
+/** Playoff places of a group (for highlighting). */
+export function qualifiersOf(state: TournamentState, groupIndex: number): number {
   const s = state.settings.structure;
   if (s.mode !== 'GROUPS_AND_PLAYOFFS') return 0;
-  return Math.ceil(s.playoff.bracketSize / Math.max(1, s.groupCount));
+  return groupPlaces(s, s.playoff.bracketSize).filter((p) => p.kind === 'GROUP_RANK' && p.groupIndex === groupIndex).length;
 }

@@ -18,7 +18,7 @@ interface RulesDraft {
   rules: GameRules;
 }
 
-const LABELS: Record<string, string> = { groupFormat: 'Group stage format', playoffFormats: 'Playoff format', rules: 'Rules', specialRules: 'Special rules', THIRD_PLACE: '3rd place' };
+const LABELS: Record<string, string> = { groupFormat: 'Group stage format', playoffFormats: 'Playoff format', rules: 'Rules', specialRules: 'Special rules', THIRD_PLACE: '3rd place', QUALIFIER: 'Qualification round', NOT_LAST: 'Who is not last' };
 import { useDispatch } from '../../../hooks/TransportProvider.tsx';
 
 export function RulesSection({ state }: { state: TournamentState }) {

@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_RULES, DEFAULT_STRUCTURE } from './defaults.ts';
 import { tournamentReducer } from './reducer.ts';
 import { isTimestampCell, parseRosterText } from './roster.ts';
-import { bracketSeedOrder, buildSchedule, countBackToBack, roundRobinRounds } from './schedule.ts';
+import { activePlayoffRounds, bracketSeedOrder, buildSchedule, countBackToBack, roundRobinRounds } from './schedule.ts';
 import { describeSlot, queuedMatches, upNextMatch } from './selectors.ts';
-import { createEmptyState, type TournamentState } from './state.ts';
+import { simulateMatches } from './simulate.ts';
+import { matchTeams } from './standings.ts';
+import { createEmptyState, migrateState, type TournamentState } from './state.ts';
 import { buildRoster, buildTournament, makeTournamentId, validateStructure } from './tournament.ts';
 import type { StructureSettings, TournamentSetup } from './types.ts';
 
@@ -102,6 +104,78 @@ describe('playoff bracket', () => {
     expect(rounds).toEqual(['QF', 'QF', 'SF', 'SF', 'FINAL']);
     const firstSemi = state.matches[2]!;
     expect(firstSemi.home).toEqual({ kind: 'TEAM', teamId: 'team_01' });
+  });
+});
+
+describe('qualification round and "who is not last"', () => {
+  const cup = (teamCount: number, groupCount: number, bracketSize: number, playoff: Partial<StructureSettings['playoff']> = {}) =>
+    structure({ teamCount, groupCount, playoff: { ...structuredClone(DEFAULT_STRUCTURE.playoff), bracketSize, thirdPlaceMatch: true, ...playoff } });
+  const playoffsOf = (s: StructureSettings) => {
+    const state = buildTournament(setup({ structure: s }));
+    return state.matches.filter((m) => m.stage === 'PLAYOFF').map((m) => `${m.playoffRound} ${describeSlot(state, m.home)} - ${describeSlot(state, m.away)}`);
+  };
+
+  it('lets the best teams skip the qualification round', () => {
+    expect(playoffsOf(cup(6, 1, 6))).toEqual([
+      'QUALIFIER 4th Place - 5th Place',
+      'QUALIFIER 3rd Place - 6th Place',
+      'SF 1st Place - Winner M16',
+      'SF 2nd Place - Winner M17',
+      'THIRD_PLACE Loser M18 - Loser M19',
+      'FINAL Winner M18 - Winner M19',
+    ]);
+    const nine = buildTournament(setup({ structure: cup(9, 1, 9) })).matches.filter((m) => m.stage === 'PLAYOFF');
+    expect(nine.map((m) => m.playoffRound)).toEqual(['QUALIFIER', 'QF', 'QF', 'QF', 'QF', 'SF', 'SF', 'THIRD_PLACE', 'FINAL']);
+    expect(nine[0]).toMatchObject({ home: { rank: 8 }, away: { rank: 9 }, format: 'BO1' });
+    expect(nine[1]).toMatchObject({ home: { rank: 1 }, away: { kind: 'MATCH_WINNER', matchId: nine[0]!.id } });
+  });
+
+  it('plays "who is not last" when the admin chose to', () => {
+    const rounds = (notLastMatch: StructureSettings['playoff']['notLastMatch'], thirdPlaceMatch = true) =>
+      playoffsOf(cup(6, 1, 4, { notLastMatch, thirdPlaceMatch })).map((m) => m.split(' ')[0]);
+    expect(rounds('START')).toEqual(['NOT_LAST', 'SF', 'SF', 'THIRD_PLACE', 'FINAL']);
+    expect(rounds('BEFORE_THIRD')).toEqual(['SF', 'SF', 'NOT_LAST', 'THIRD_PLACE', 'FINAL']);
+    expect(rounds('BEFORE_FINAL')).toEqual(['SF', 'SF', 'THIRD_PLACE', 'NOT_LAST', 'FINAL']);
+    expect(rounds('BEFORE_THIRD', false)).toEqual(['SF', 'SF', 'NOT_LAST', 'FINAL']);
+    expect(playoffsOf(cup(6, 1, 4, { notLastMatch: 'START' }))[0]).toBe('NOT_LAST 5th Place - 6th Place');
+    expect(playoffsOf(cup(9, 2, 7, { notLastMatch: 'START' }))[0]).toBe('NOT_LAST Group B 4th - Group A 5th');
+  });
+
+  it('plays through for 6 to 9 teams, and every team gets its group matches plus one', () => {
+    for (const teams of [6, 7, 8, 9]) for (const groups of [1, 2]) for (const everyone of [true, false]) {
+      const s = cup(teams, groups, everyone ? teams : teams - 2, everyone ? {} : { notLastMatch: 'BEFORE_THIRD' });
+      s.playersPerTeam = 1;
+      const start = tournamentReducer(buildTournament(setup({ structure: s, isTest: true })), { type: 'UPDATE_RULES', patch: { checkoutMode: 'STRAIGHT_OUT' } });
+      const end = simulateMatches(start, Infinity, { average: 90, variance: 5 });
+      expect(end.matches.every((m) => m.status === 'COMPLETED')).toBe(true);
+      const played = end.matches.map((m) => ({ stage: m.stage, ...matchTeams(end, m) }));
+      for (const t of end.teams) expect(played.some((m) => m.stage === 'PLAYOFF' && (m.home === t.id || m.away === t.id))).toBe(true);
+      for (const m of played) expect(m.home).not.toBe(m.away);
+    }
+  });
+
+  it('refuses "who is not last" without two teams left out', () => {
+    expect(validateStructure(cup(6, 1, 4, { notLastMatch: 'START' }))).toEqual([]);
+    expect(validateStructure(cup(6, 1, 5, { notLastMatch: 'START' }))).toHaveLength(1);
+    expect(validateStructure(cup(7, 2, 7))).toEqual([]);
+    expect(validateStructure(cup(6, 1, 8))).toHaveLength(1);
+  });
+
+  it('offers a format only for rounds that exist', () => {
+    expect(activePlayoffRounds(cup(6, 1, 6))).toEqual(['QUALIFIER', 'SF', 'THIRD_PLACE', 'FINAL']);
+    expect(activePlayoffRounds(cup(8, 2, 8))).toEqual(['QF', 'SF', 'THIRD_PLACE', 'FINAL']);
+    expect(activePlayoffRounds(cup(6, 1, 4, { notLastMatch: 'START' }))).toEqual(['SF', 'NOT_LAST', 'THIRD_PLACE', 'FINAL']);
+    expect(activePlayoffRounds(structure({ mode: 'PLAYOFFS_ONLY', teamCount: 6 }))).toEqual(['QF', 'SF', 'FINAL']);
+    expect(activePlayoffRounds(structure({ mode: 'GROUPS_ONLY' }))).toEqual([]);
+  });
+
+  it('adds the new formats to tournaments saved before them and keeps the chosen ones', () => {
+    const old = buildTournament(setup());
+    const { QUALIFIER: _q, NOT_LAST: _n, ...formats } = { ...old.settings.structure.playoff.formats, SF: 'BO7' as const };
+    old.settings.structure.playoff.formats = formats as StructureSettings['playoff']['formats'];
+    const s = migrateState(old);
+    expect(s.settings.structure.playoff.formats).toMatchObject({ QUALIFIER: 'BO1', NOT_LAST: 'BO1', SF: 'BO7' });
+    expect(migrateState(s)).toBe(s);
   });
 });
 

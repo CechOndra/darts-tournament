@@ -1,4 +1,4 @@
-import type { Match, MatchFormat, PlayoffRound, StructureSettings, Team, TeamSlot } from './types.ts';
+import { PLAYOFF_ROUNDS, type Match, type MatchFormat, type PlayoffRound, type StructureSettings, type Team, type TeamSlot } from './types.ts';
 
 export const matchId = (n: number) => `match_${String(n).padStart(2, '0')}`;
 
@@ -123,28 +123,25 @@ export function nextPowerOfTwo(n: number): number {
   return p;
 }
 
-/** Seed slots entering the bracket (index 0 = seed 1). */
+/** The best `count` group places in order: A1, B1, A2, B2... (the first groups are never the smaller ones, so every place exists). */
+export function groupPlaces(structure: StructureSettings, count: number): TeamSlot[] {
+  return Array.from({ length: count }, (_, i) => ({
+    kind: 'GROUP_RANK',
+    groupIndex: i % structure.groupCount,
+    rank: Math.floor(i / structure.groupCount) + 1,
+  }));
+}
+
+/** Seed slots entering the bracket (index 0 = seed 1), filled up with byes (null). */
 export function playoffSeedSlots(structure: StructureSettings, teams: Team[]): (TeamSlot | null)[] {
-  if (structure.mode === 'PLAYOFFS_ONLY') {
-    const size = nextPowerOfTwo(teams.length);
-    return Array.from({ length: size }, (_, i) => {
-      const t = teams[i];
-      return t ? ({ kind: 'TEAM', teamId: t.id } as TeamSlot) : null; // null = bye
-    });
-  }
-  const size = structure.playoff.bracketSize;
-  const slots: TeamSlot[] = [];
-  for (let rank = 1; slots.length < size; rank++) {
-    for (let g = 0; g < structure.groupCount && slots.length < size; g++) {
-      slots.push({ kind: 'GROUP_RANK', groupIndex: g, rank });
-    }
-  }
-  return slots;
+  const slots: TeamSlot[] =
+    structure.mode === 'PLAYOFFS_ONLY' ? teams.map((t) => ({ kind: 'TEAM', teamId: t.id })) : groupPlaces(structure, structure.playoff.bracketSize);
+  return Array.from({ length: nextPowerOfTwo(slots.length) }, (_, i) => slots[i] ?? null);
 }
 
 /**
- * Builds playoff drafts (QF -> SF -> 3rd place -> Final). Byes (null seeds) advance
- * the opponent directly without creating a match. Returns drafts with temporary
+ * Builds playoff drafts (qualification -> QF -> SF -> 3rd place -> Final, plus "who is not last").
+ * Byes (null seeds) advance the opponent directly without creating a match. Returns drafts with temporary
  * ids `tmp_N`, rewritten to real match ids by the caller.
  */
 export function buildPlayoffDrafts(structure: StructureSettings, teams: Team[]): (Draft & { tmpId: string })[] {
@@ -156,7 +153,8 @@ export function buildPlayoffDrafts(structure: StructureSettings, teams: Team[]):
   let semiIds: string[] = [];
 
   while (entrants.length >= 2) {
-    const round = ROUND_BY_ENTRANTS[entrants.length] ?? 'QF';
+    const qualifier = structure.mode !== 'PLAYOFFS_ONLY' && entrants.includes(null);
+    const round = (!qualifier && ROUND_BY_ENTRANTS[entrants.length]) || 'QUALIFIER';
     const next: (TeamSlot | null)[] = [];
     const roundIds: string[] = [];
     for (let i = 0; i < entrants.length; i += 2) {
@@ -193,7 +191,26 @@ export function buildPlayoffDrafts(structure: StructureSettings, teams: Team[]):
     });
     out.push(final);
   }
+
+  const { notLastMatch } = structure.playoff;
+  if (structure.mode === 'GROUPS_AND_PLAYOFFS' && notLastMatch) {
+    const [home, away] = groupPlaces(structure, structure.teamCount).slice(-2);
+    const beforeFinal = out.length - 1;
+    const at = notLastMatch === 'START' ? 0 : notLastMatch === 'BEFORE_THIRD' && out[beforeFinal - 1]?.playoffRound === 'THIRD_PLACE' ? beforeFinal - 1 : beforeFinal;
+    out.splice(at, 0, {
+      ...draft({ stage: 'PLAYOFF', playoffRound: 'NOT_LAST', home: home!, away: away!, format: structure.playoff.formats.NOT_LAST }),
+      tmpId: `tmp_${++tmp}`,
+    });
+  }
   return out;
+}
+
+/** Playoff rounds that exist for a structure, in playing order. */
+export function activePlayoffRounds(structure: StructureSettings): PlayoffRound[] {
+  if (structure.mode === 'GROUPS_ONLY') return [];
+  const teams = Array.from({ length: structure.teamCount }, (_, i) => ({ id: String(i) }) as Team);
+  const drafts = buildPlayoffDrafts(structure, teams);
+  return PLAYOFF_ROUNDS.filter((r) => drafts.some((d) => d.playoffRound === r));
 }
 
 /** Full schedule with real ids, in play order. */

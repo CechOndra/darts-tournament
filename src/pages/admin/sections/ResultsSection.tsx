@@ -2,7 +2,7 @@ import { ArrowLeftRight, PencilLine, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { PlayerOrderTool } from '../../../components/match/PlayerOrderTool.tsx';
 import { Button, Modal, Notice } from '../../../components/ui.tsx';
-import { qualifiersPerGroup, StandingsTable } from '../../../components/match/StandingsTable.tsx';
+import { qualifiersOf, StandingsTable } from '../../../components/match/StandingsTable.tsx';
 import { replayStoredMatch } from '../../../engine/match.ts';
 import { isOneOff } from '../../../engine/oneOff.ts';
 import { matchLabel, matchNumber, teamName } from '../../../engine/selectors.ts';
@@ -111,7 +111,7 @@ export function ResultsSection({ state }: { state: TournamentState }) {
       <div className="space-y-3">
         <h3 className="font-display text-sm tracking-widest text-text-muted uppercase">Standings</h3>
         {tables.length ? (
-          tables.map((rows, g) => <StandingsTable key={g} state={state} rows={rows} groupIndex={g} qualify={qualifiersPerGroup(state)} />)
+          tables.map((rows, g) => <StandingsTable key={g} state={state} rows={rows} groupIndex={g} qualify={qualifiersOf(state, g)} />)
         ) : (
           <p className="text-sm text-text-muted">No group stage in this format. The playoff bracket view arrives in Milestone 5.</p>
         )}

@@ -16,6 +16,7 @@ import { DEFAULT_RULES, DEFAULT_STRUCTURE } from '../src/engine/defaults.ts';
 import { DEFAULT_TIME, loadsOf, percentile, runTimeline, type MatchLoad } from '../src/engine/durationModel.ts';
 import { simulateMatches } from '../src/engine/simulate.ts';
 import { buildTournament } from '../src/engine/tournament.ts';
+import { PLAYOFF_ROUNDS, type NotLastTiming } from '../src/engine/types.ts';
 
 const { values: v } = parseArgs({
   options: {
@@ -23,7 +24,8 @@ const { values: v } = parseArgs({
     backup: { type: 'string' },
     teams: { type: 'string' }, groups: { type: 'string' }, players: { type: 'string' }, playoff: { type: 'string' },
     score: { type: 'string' }, checkout: { type: 'string' },
-    'group-format': { type: 'string' }, 'playoff-format': { type: 'string' }, 'final-format': { type: 'string' }, 'third-place': { type: 'boolean' },
+    'not-last': { type: 'string' },
+    'group-format': { type: 'string' }, 'qualifier-format': { type: 'string' }, 'playoff-format': { type: 'string' }, 'final-format': { type: 'string' }, 'third-place': { type: 'boolean' },
     start: { type: 'string', default: '18:00' },
     runs: { type: 'string', default: '200' },
     avg: { type: 'string', default: '40' }, sd: { type: 'string', default: '8' },
@@ -45,6 +47,8 @@ if (v.help) {
   console.log(`Options (all optional):
   Tournament   --teams 8 --groups 2 --players 2 --playoff 4   or   --backup file.json (rules + format)
   Format       --group-format BO1 --playoff-format BO3 (quarter + semi) --final-format BO5 --third-place
+               --qualifier-format BO1 (only when --playoff is not 2, 4 or 8, e.g. --playoff 6)
+               --not-last START|BEFORE_THIRD|BEFORE_FINAL   the two lowest teams play one BO1
                --score 301|501 --checkout STRAIGHT_OUT|SINGLE_DOUBLE_OUT|DOUBLE_OUT|MASTER_OUT|HYBRID_SUB_50
                (the rules are one setting for the whole tournament: groups and playoffs always share them)
                Example, 8 teams in one big group, all into the playoffs:  --groups 1 --playoff 8
@@ -80,6 +84,7 @@ let rules = structuredClone(DEFAULT_RULES);
 if (v.backup) {
   const saved = JSON.parse(readFileSync(v.backup, 'utf8'));
   structure = saved.settings.structure;
+  structure.playoff.formats = { ...DEFAULT_STRUCTURE.playoff.formats, ...structure.playoff.formats };
   rules = saved.settings.rules;
   const c = saved.settings.cards;
   if (c) {
@@ -94,13 +99,15 @@ if (v['winner-draws']) winnerDraws = num('winner-draws');
 if (v['group-format']) structure.groupFormat = v['group-format'] as typeof structure.groupFormat;
 if (v['playoff-format']) structure.playoff.formats.QF = structure.playoff.formats.SF = v['playoff-format'] as typeof structure.groupFormat;
 if (v['final-format']) structure.playoff.formats.FINAL = v['final-format'] as typeof structure.groupFormat;
+if (v['qualifier-format']) structure.playoff.formats.QUALIFIER = v['qualifier-format'] as typeof structure.groupFormat;
+if (v['not-last']) structure.playoff.notLastMatch = v['not-last'] as NotLastTiming;
 if (v['third-place']) structure.playoff.thirdPlaceMatch = true;
 if (v.score) rules.startingScore = num('score') as typeof rules.startingScore;
 if (v.checkout) rules.checkoutMode = v.checkout as typeof rules.checkoutMode;
 if (v.teams) structure.teamCount = num('teams');
 if (v.groups) structure.groupCount = num('groups');
 if (v.players) structure.playersPerTeam = num('players');
-if (v.playoff) structure.playoff.bracketSize = num('playoff') as 2 | 4 | 8;
+if (v.playoff) structure.playoff.bracketSize = num('playoff');
 
 const base = buildTournament({ id: 'est', name: 'est', createdAt: 0, structure, rules, roster: [], isTest: true });
 const skill = { average: num('avg'), variance: num('sd') };
@@ -122,10 +129,10 @@ const time = {
 };
 
 const count = (pred: (m: (typeof base.matches)[number]) => boolean) => base.matches.filter(pred).length;
-const ROUND = { QF: 'Quarterfinals', SF: 'Semifinals', THIRD_PLACE: '3rd place', FINAL: 'Final' } as const;
+const ROUND = { QUALIFIER: 'Qualification', QF: 'Quarterfinals', SF: 'Semifinals', NOT_LAST: 'Who is not last', THIRD_PLACE: '3rd place', FINAL: 'Final' };
 console.log(`FORMAT   ${structure.teamCount} teams (${structure.playersPerTeam} per team), ${structure.groupCount} group${structure.groupCount > 1 ? 's' : ''}, ${loadSets[0]!.length} matches`);
 if (structure.mode !== 'PLAYOFFS_ONLY') console.log(`  Group stage: ${count((m) => m.stage === 'GROUP')} matches, ${structure.groupFormat}`);
-for (const r of ['QF', 'SF', 'THIRD_PLACE', 'FINAL'] as const) {
+for (const r of PLAYOFF_ROUNDS) {
   const n = count((m) => m.playoffRound === r);
   if (n) console.log(`  ${ROUND[r]}: ${n} match${n > 1 ? 'es' : ''}, ${structure.playoff.formats[r]}`);
 }

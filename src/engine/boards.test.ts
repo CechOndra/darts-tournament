@@ -46,7 +46,13 @@ describe('two boards in one tournament', () => {
     expect(upNextMatch({ ...cutoff, viewingBoard: 2 })).toBeNull();
     expect(reduce(cutoff, { type: 'START_MATCH', board: 2, matchId: second.id, at: 2 })).toBe(cutoff);
     expect(allowedOnSecond(cutoff, { ...second, playoffRound: 'QF' })).toBe(true);
+    expect(allowedOnSecond(cutoff, { ...second, playoffRound: 'QUALIFIER' })).toBe(true);
     expect(allowedOnSecond(cutoff, { ...second, playoffRound: 'THIRD_PLACE' })).toBe(false);
+    // "Who is not last" belongs to the semifinals onward unless it opens the playoffs.
+    expect(allowedOnSecond(cutoff, { ...second, playoffRound: 'NOT_LAST' })).toBe(false);
+    const { structure } = cutoff.settings;
+    const opening = { ...cutoff, settings: { ...cutoff.settings, structure: { ...structure, playoff: { ...structure.playoff, notLastMatch: 'START' as const } } } };
+    expect(allowedOnSecond(opening, { ...second, playoffRound: 'NOT_LAST' })).toBe(true);
     expect(allowedOnSecond({ ...cutoff, boardOneOnlyFrom: 'PLAYOFFS' }, { ...second, playoffRound: 'QF' })).toBe(false);
     const open = reduce(cutoff, { type: 'SET_BOARD_CUTOFF', from: 'FINAL' });
     const running = start(open, 2);

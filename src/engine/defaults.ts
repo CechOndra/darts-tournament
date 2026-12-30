@@ -34,7 +34,7 @@ export const DEFAULT_STRUCTURE: StructureSettings = {
   playoff: {
     bracketSize: 4,
     thirdPlaceMatch: false,
-    formats: { QF: 'BO3', SF: 'BO3', THIRD_PLACE: 'BO1', FINAL: 'BO5' },
+    formats: { QUALIFIER: 'BO1', QF: 'BO3', SF: 'BO3', NOT_LAST: 'BO1', THIRD_PLACE: 'BO1', FINAL: 'BO5' },
   },
 };
 

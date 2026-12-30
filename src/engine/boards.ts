@@ -37,7 +37,8 @@ export function allowedOnSecond(state: TournamentState, match: Match) {
   if (match.stage !== 'PLAYOFF') return true;
   switch (state.boardOneOnlyFrom) {
     case 'PLAYOFFS': return false;
-    case 'SF': return match.playoffRound === 'QF';
+    case 'SF': return match.playoffRound === 'QF' || match.playoffRound === 'QUALIFIER' ||
+      (match.playoffRound === 'NOT_LAST' && state.settings.structure.playoff.notLastMatch === 'START');
     case 'FINAL': return match.playoffRound !== 'FINAL';
     default: return true;
   }

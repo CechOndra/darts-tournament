@@ -9,7 +9,7 @@ import { GuestHighlights } from '../components/match/GuestHighlights.tsx';
 import { DutyBanner } from '../components/match/DutyBanner.tsx';
 import { MatchSummary } from '../components/match/MatchSummary.tsx';
 import { Scoreboard } from '../components/match/Scoreboard.tsx';
-import { qualifiersPerGroup, StandingsTable } from '../components/match/StandingsTable.tsx';
+import { qualifiersOf, StandingsTable } from '../components/match/StandingsTable.tsx';
 import { Matchup } from '../components/Matchup.tsx';
 import { NoTournament } from '../components/NoTournament.tsx';
 import { ConnectionBadge } from '../components/StatusIndicators.tsx';
@@ -535,7 +535,7 @@ function GuestView() {
         {tab === 'standings' && (
           <div className="space-y-3">
             {tables.map((rows, g) => (
-              <StandingsTable key={g} state={state} rows={rows} groupIndex={g} qualify={qualifiersPerGroup(state)} />
+              <StandingsTable key={g} state={state} rows={rows} groupIndex={g} qualify={qualifiersOf(state, g)} />
             ))}
             <PlayoffList state={state} />
           </div>

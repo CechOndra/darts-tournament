@@ -4,6 +4,7 @@ import type {
   FirstThrowRule,
   FirstThrowTiebreak,
   KeypadLayout,
+  NotLastTiming,
   ScorerDutyRule,
   EndMatchLabel,
   PlayoffRound,
@@ -43,10 +44,18 @@ export const TIEBREAK_LABEL: Record<FirstThrowTiebreak, string> = {
 };
 
 export const ROUND_LABEL: Record<PlayoffRound, string> = {
+  QUALIFIER: 'Qualification round',
   QF: 'Quarterfinals',
   SF: 'Semifinals',
+  NOT_LAST: 'Who Is Not Last',
   THIRD_PLACE: '3rd Place Match',
   FINAL: 'Grand Final',
+};
+
+export const NOT_LAST_LABEL: Record<NotLastTiming, string> = {
+  START: 'At the start of the playoffs',
+  BEFORE_THIRD: 'Before the 3rd place match',
+  BEFORE_FINAL: 'Right before the final',
 };
 
 export const CHECKOUT_BASIS_LABEL: Record<CheckoutPctBasis, string> = {

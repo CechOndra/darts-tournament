@@ -1,6 +1,6 @@
 import { configsFromCopies } from './cardConfig.ts';
 import { emptyCards, syncInstances } from './cardPool.ts';
-import { createDefaultSettings, DEFAULT_CARDS, DEFAULT_TABLE, DEFAULT_VISIBILITY } from './defaults.ts';
+import { createDefaultSettings, DEFAULT_CARDS, DEFAULT_STRUCTURE, DEFAULT_TABLE, DEFAULT_VISIBILITY } from './defaults.ts';
 import type { FfaGame } from './ffa.ts';
 import type {
   CardsState,
@@ -81,9 +81,10 @@ export function createEmptyState(): TournamentState {
  * v2 -> v3 adds live match fields; v3 -> v4 adds table settings, new visibility flags and team logos;
  * v4 -> v5 adds the Power Card pool (hands move from Team.hand to cards.instances);
  * v5 -> v6 replaces card copies with per-card configs (rarity, pool, playoffs).
+ * Without a version bump: formats for the qualification round and the "who is not last" match.
  */
 export function migrateState(state: TournamentState): TournamentState {
-  if (state.schemaVersion === STATE_SCHEMA_VERSION && 'live' in state && state.settings?.table && state.cards && state.settings.cards?.config) return state;
+  if (state.schemaVersion === STATE_SCHEMA_VERSION && 'live' in state && state.settings?.table && state.cards && state.settings.cards?.config && state.settings.structure.playoff.formats.NOT_LAST) return state;
   if (state.schemaVersion > STATE_SCHEMA_VERSION) throw new Error(`State version ${state.schemaVersion} is newer than this app`);
   const legacy = state.settings.cards as (typeof state.settings.cards & { copies?: Record<string, number> }) | undefined;
   const { copies: legacyCopies, ...restCards } = legacy ?? {};
@@ -93,11 +94,13 @@ export function migrateState(state: TournamentState): TournamentState {
     config: { ...(legacy?.config ?? configsFromCopies(legacyCopies)) },
     params: { ...DEFAULT_CARDS.params, ...legacy?.params },
   };
+  const { structure } = state.settings;
   return {
     ...state,
     schemaVersion: STATE_SCHEMA_VERSION,
     settings: {
       ...state.settings,
+      structure: { ...structure, playoff: { ...structure.playoff, formats: { ...DEFAULT_STRUCTURE.playoff.formats, ...structure.playoff.formats } } },
       visibility: { ...DEFAULT_VISIBILITY, ...state.settings.visibility },
       table: { ...DEFAULT_TABLE, ...state.settings.table },
       cards: cardSettings,

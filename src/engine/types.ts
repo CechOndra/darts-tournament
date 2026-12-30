@@ -12,9 +12,11 @@ export type MatchFormat = 'BO1' | 'BO3' | 'BO5' | 'BO7' | 'BO9' | 'BO11' | 'BO13
 export const MATCH_FORMATS: MatchFormat[] = ['BO1', 'BO3', 'BO5', 'BO7'];
 
 export type TournamentMode = 'GROUPS_AND_PLAYOFFS' | 'GROUPS_ONLY' | 'PLAYOFFS_ONLY';
-export type PlayoffRound = 'QF' | 'SF' | 'THIRD_PLACE' | 'FINAL';
-export const PLAYOFF_ROUNDS: PlayoffRound[] = ['QF', 'SF', 'THIRD_PLACE', 'FINAL'];
-export type BracketSize = 2 | 4 | 8;
+/** QUALIFIER = the first round when some teams skip it; NOT_LAST = the two lowest teams, outside the bracket. */
+export type PlayoffRound = 'QUALIFIER' | 'QF' | 'SF' | 'NOT_LAST' | 'THIRD_PLACE' | 'FINAL';
+export const PLAYOFF_ROUNDS: PlayoffRound[] = ['QUALIFIER', 'QF', 'SF', 'NOT_LAST', 'THIRD_PLACE', 'FINAL'];
+/** When the "who is not last" match is played. Without a 3rd place match, BEFORE_THIRD is right before the final. */
+export type NotLastTiming = 'START' | 'BEFORE_THIRD' | 'BEFORE_FINAL';
 
 /** 701 only for practice matches against the bot. */
 export type StartingScore = 301 | 501 | 701;
@@ -296,8 +298,11 @@ export interface StructureSettings {
   groupCount: number; // 1–4
   groupFormat: MatchFormat;
   playoff: {
-    bracketSize: BracketSize;
+    /** Teams in the playoffs after the groups. Not a full bracket (2, 4, 8, 16) = the lower ones start in a qualification round. */
+    bracketSize: number;
     thirdPlaceMatch: boolean;
+    /** The two lowest teams play each other; missing = no such match. */
+    notLastMatch?: NotLastTiming;
     formats: Record<PlayoffRound, MatchFormat>;
   };
 }

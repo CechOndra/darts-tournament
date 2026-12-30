@@ -11,7 +11,7 @@ import { FfaWheelPanel, useRecent } from '../components/match/FfaWheel.tsx';
 import { ffaHandicaps, ffaView, wheelSeconds } from '../engine/ffa.ts';
 import { MatchSummary } from '../components/match/MatchSummary.tsx';
 import { Scoreboard, VisitSlots } from '../components/match/Scoreboard.tsx';
-import { qualifiersPerGroup, StandingsTable } from '../components/match/StandingsTable.tsx';
+import { qualifiersOf, StandingsTable } from '../components/match/StandingsTable.tsx';
 import { PlayerNamesScreen } from '../hooks/PlayerNames.tsx';
 import { Matchup } from '../components/Matchup.tsx';
 import { NoTournament } from '../components/NoTournament.tsx';
@@ -229,7 +229,7 @@ function UpNextStage({ state }: { state: TournamentState }) {
         <p className="text-center font-display text-3xl tracking-[0.4em] text-text-muted uppercase">Standings</p>
         <div className={`grid flex-1 content-start gap-6 ${tables.length > 1 ? 'grid-cols-2' : 'mx-auto w-full max-w-4xl'}`}>
           {tables.map((rows, g) => (
-            <StandingsTable key={g} state={state} rows={rows} groupIndex={g} qualify={qualifiersPerGroup(state)} size="xl" />
+            <StandingsTable key={g} state={state} rows={rows} groupIndex={g} qualify={qualifiersOf(state, g)} size="xl" />
           ))}
         </div>
       </div>

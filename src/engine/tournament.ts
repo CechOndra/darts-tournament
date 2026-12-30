@@ -30,10 +30,8 @@ export function validateStructure(s: StructureSettings, minTeams: number = LIMIT
   if (mode === 'GROUPS_AND_PLAYOFFS') {
     const size = s.playoff.bracketSize;
     if (size > teamCount) errors.push(`Playoff bracket (Top ${size}) is larger than the number of teams.`);
-    const minGroupSize = Math.floor(teamCount / Math.max(1, groupCount));
-    const qualifiersPerGroup = Math.ceil(size / Math.max(1, groupCount));
-    if (qualifiersPerGroup > minGroupSize) {
-      errors.push(`Top ${size} needs ${qualifiersPerGroup} qualifiers per group, but the smallest group has ${minGroupSize} teams.`);
+    else if (s.playoff.notLastMatch && size > teamCount - 2) {
+      errors.push(`The "Who is not last" match needs two teams outside the playoffs: pick Top ${teamCount - 2} or fewer, or switch it off.`);
     }
   }
   if (mode === 'PLAYOFFS_ONLY' && nextPowerOfTwo(teamCount) > 8) {

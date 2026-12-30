@@ -1,22 +1,10 @@
 import { LIMITS } from '../../engine/defaults.ts';
-import { nextPowerOfTwo } from '../../engine/schedule.ts';
-import { MATCH_FORMATS, PLAYOFF_ROUNDS, type BracketSize, type MatchFormat, type PlayoffRound, type StructureSettings, type TournamentMode } from '../../engine/types.ts';
+import { activePlayoffRounds, nextPowerOfTwo } from '../../engine/schedule.ts';
+import { MATCH_FORMATS, type MatchFormat, type NotLastTiming, type PlayoffRound, type StructureSettings, type TournamentMode } from '../../engine/types.ts';
 import { Field, SegmentedControl, Select, Toggle } from '../ui.tsx';
-import { MODE_LABEL, ROUND_LABEL } from './labels.ts';
+import { MODE_LABEL, NOT_LAST_LABEL, ROUND_LABEL } from './labels.ts';
 
 const formatOptions = MATCH_FORMATS.map((f) => ({ value: f, label: f }));
-
-/** Rounds that exist for a given structure. */
-export function activePlayoffRounds(s: StructureSettings): PlayoffRound[] {
-  if (s.mode === 'GROUPS_ONLY') return [];
-  const size = s.mode === 'PLAYOFFS_ONLY' ? nextPowerOfTwo(s.teamCount) : s.playoff.bracketSize;
-  return PLAYOFF_ROUNDS.filter((r) => {
-    if (r === 'QF') return size >= 8;
-    if (r === 'SF') return size >= 4;
-    if (r === 'THIRD_PLACE') return size >= 4 && s.playoff.thirdPlaceMatch;
-    return true;
-  });
-}
 
 export function RoundFormatPicker({
   structure,
@@ -59,6 +47,10 @@ export function RoundFormatPicker({
 export function StructureForm({ value, onChange }: { value: StructureSettings; onChange: (next: StructureSettings) => void }) {
   const set = (patch: Partial<StructureSettings>) => onChange({ ...value, ...patch });
   const setPlayoff = (patch: Partial<StructureSettings['playoff']>) => set({ playoff: { ...value.playoff, ...patch } });
+  const { bracketSize, thirdPlaceMatch, notLastMatch } = value.playoff;
+  const byes = nextPowerOfTwo(bracketSize) - bracketSize;
+  // Keeps showing a size that no longer fits after lowering the team count (the error below says so).
+  const sizeOptions = Array.from({ length: Math.max(value.teamCount, bracketSize) - 1 }, (_, i) => i + 2);
   const teamOptions = Array.from({ length: LIMITS.teamCount.max - LIMITS.teamCount.min + 1 }, (_, i) => i + LIMITS.teamCount.min);
 
   return (
@@ -110,14 +102,16 @@ export function StructureForm({ value, onChange }: { value: StructureSettings; o
           </Field>
         )}
         {value.mode === 'GROUPS_AND_PLAYOFFS' && (
-          <Field label="Playoff bracket">
-            {() => (
-              <SegmentedControl
-                ariaLabel="Playoff bracket size"
-                value={value.playoff.bracketSize}
-                options={([2, 4, 8] as BracketSize[]).map((n) => ({ value: n, label: `Top ${n}` }))}
-                onChange={(bracketSize) => setPlayoff({ bracketSize })}
-              />
+          <Field
+            label="Teams in the playoffs"
+            hint={byes ? `The best ${byes} skip the first round, the other ${bracketSize - byes} play the qualification round.` : undefined}
+          >
+            {(id) => (
+              <Select id={id} value={bracketSize} onChange={(e) => setPlayoff({ bracketSize: Number(e.target.value) })}>
+                {sizeOptions.map((n) => (
+                  <option key={n} value={n}>{n === value.teamCount ? `All ${n} teams` : `Top ${n}`}</option>
+                ))}
+              </Select>
             )}
           </Field>
         )}
@@ -127,9 +121,35 @@ export function StructureForm({ value, onChange }: { value: StructureSettings; o
         <Toggle
           label="3rd Place Match"
           description="Semifinal losers play for bronze before the Grand Final."
-          checked={value.playoff.thirdPlaceMatch}
-          onChange={(thirdPlaceMatch) => setPlayoff({ thirdPlaceMatch })}
+          checked={thirdPlaceMatch}
+          onChange={(on) => setPlayoff({ thirdPlaceMatch: on })}
         />
+      )}
+
+      {value.mode === 'GROUPS_AND_PLAYOFFS' && (
+        <Toggle
+          label="Who Is Not Last match"
+          description="The two lowest teams after the groups play each other, so they get one more match."
+          checked={!!notLastMatch}
+          onChange={(on) => setPlayoff({ notLastMatch: on ? 'BEFORE_THIRD' : undefined })}
+        />
+      )}
+      {value.mode === 'GROUPS_AND_PLAYOFFS' && notLastMatch && (
+        <Field label="Who Is Not Last is played" hint="You can still move it later in the schedule.">
+          {(id) => (
+            <Select
+              id={id}
+              value={notLastMatch === 'BEFORE_THIRD' && !thirdPlaceMatch ? 'BEFORE_FINAL' : notLastMatch}
+              onChange={(e) => setPlayoff({ notLastMatch: e.target.value as NotLastTiming })}
+            >
+              {(Object.keys(NOT_LAST_LABEL) as NotLastTiming[])
+                .filter((t) => t !== 'BEFORE_THIRD' || thirdPlaceMatch)
+                .map((t) => (
+                  <option key={t} value={t}>{NOT_LAST_LABEL[t]}</option>
+                ))}
+            </Select>
+          )}
+        </Field>
       )}
 
       <RoundFormatPicker

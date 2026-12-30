@@ -6,8 +6,10 @@ import type { Match, PlayoffRound, TeamSlot } from './types.ts';
 export const groupLabel = (groupIndex: number) => `Group ${String.fromCharCode(65 + groupIndex)}`;
 
 export const PLAYOFF_ROUND_LABEL: Record<PlayoffRound, string> = {
+  QUALIFIER: 'Qualification',
   QF: 'Quarterfinal',
   SF: 'Semifinal',
+  NOT_LAST: 'Who Is Not Last',
   THIRD_PLACE: '3rd Place Match',
   FINAL: 'Grand Final',
 };

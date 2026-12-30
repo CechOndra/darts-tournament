@@ -57,6 +57,7 @@ Measured values (fill in, then I rerun `npm run estimate` with them):
 - [ ] 3.20 Score keeper text (stage, scorer, phones): "Score keeper: Team" (reason in brackets only with Admin > Settings > Scorer Tablet > "Say why a team keeps score"), with "Next game: X vs Y" only where the matchup is not already shown; check an Admin duty too. After a match, press the end-of-match button on the scorer (try each of the four texts under "End of match button"; the long ones must fit the tablet): the stage starts switching between next match and standings
 - [ ] 3.21 Standings (stage, phones, admin Results) show a Chk% column. Admin > Visibility: switch it off, and try the three bases (Darts at a double, Visits from 170 or less, Legs played). Percentages need a completed match; "-" before any chance
 - [ ] 3.22 Admin > Rules > Checkout: pick "Single or double out" and switch on the double checkout bonus; a treble that would finish is a bust, a double finish earns the extra points
+- [ ] 3.25 New tournament, 6 teams, 1 group: "Teams in the playoffs" = All 6 teams (places 3-6 play a Qualification round), and Top 4 with "Who Is Not Last match" on (try all three times it can be played, and moving it in the schedule); check both on the stage and a phone
 
 ## 3b. Theme readability (default is now Pop + light blue; I only looked at the scorer keypad, admin and a dark background)
 
