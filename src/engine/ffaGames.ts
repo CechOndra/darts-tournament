@@ -100,9 +100,10 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
           if (i === p || score[i]! < LUDO_SAFE || score[i]! % 100 !== score[p]! % 100) continue;
           score[i] = 0;
           hits.set(i, 1);
-          // Without the double the player still goes back, but the last point does not count.
-          if (!config.lastOnDouble || sent[p]! < LUDO_POINTS - 1 || isDoubleDart(d)) sent[p]!++;
           visit.sentBack = visit.darts.length;
+          // The player goes back either way, but it is no point from the house (if set so), nor the last one without the double.
+          if (config.houseNoPoint && score[p]! < LUDO_SAFE) continue;
+          if (!config.lastOnDouble || sent[p]! < LUDO_POINTS - 1 || isDoubleDart(d)) sent[p]!++;
         }
         if (sent[p]! >= LUDO_POINTS) legWinner = p;
       }

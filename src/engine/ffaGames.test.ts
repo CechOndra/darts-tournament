@@ -90,6 +90,13 @@ describe('ludo', () => {
     expect(scores(play(out, S(20)))).toEqual([0, 40, 0]);
   });
 
+  it('kills from the house without a point: the player goes back, points only count from 30', () => {
+    const g = play(newFfa({ ...ludo, houseNoPoint: true }), S(20, 3), S(20, 2), S(7), S(7)); // A 107, B lands on 7
+    expect([scores(g), ffaView(g).badges![1]!.text]).toEqual([[0, 7, 0], '0/7']);
+    const out = play(newFfa({ ...ludo, houseNoPoint: true }), S(20, 2), M, M, S(20, 2));
+    expect([scores(out), ffaView(out).badges![1]!.text]).toEqual([[0, 40, 0], '1/7']);
+  });
+
   it('last kill on a double: any other dart sends the player back but leaves 6 points', () => {
     const visit = [S(20, 2), M, M];
     const six = play(newFfa({ ...ludo, names: ['A', 'B'], lastOnDouble: true }), ...Array.from({ length: 13 }, () => visit).flat()); // 6/7 each, A 40, B to throw
