@@ -1,6 +1,7 @@
 import { stageName } from './selectors.ts';
 import { bestCheckout } from './checkout.ts';
 import type { FfaGame, FfaVisit } from './ffa.ts';
+import { TENNIS_SAYS } from './ffaGames.ts';
 import { ffaLabels, ordinal, ffaOut, ffaView } from './ffa.ts';
 import { rulesFor, type MatchView, type VisitView } from './match.ts';
 import type { TournamentState } from './state.ts';
@@ -53,8 +54,9 @@ export function ffaCallerLines(state: TournamentState, game: FfaGame, visit: Ffa
   const view = ffaView(game);
   if (visit.place && visit.place > 1) return [`Game shot! ${ffaLabels(game.config)[visit.player]}, ${ordinal(visit.place)} place`];
   if (visit.checkout) return [visit.matchShot ? 'Game shot, and the match!' : 'Game shot, and the leg!'];
-  if (visit.ends) return [visit.call!];
-  const lines = visit.call !== undefined ? [visit.call].filter(Boolean) : [visit.bust || visit.scored === 0 ? 'No score' : visit.scored === 180 ? 'One hundred and eighty!' : String(visit.scored)];
+  const says = visit.tennis ? TENNIS_SAYS[visit.tennis] : '';
+  if (visit.ends) return [says, visit.call!].filter(Boolean);
+  const lines = visit.call !== undefined ? [says, visit.call].filter(Boolean) : [visit.bust || visit.scored === 0 ? 'No score' : visit.scored === 180 ? 'One hundred and eighty!' : String(visit.scored)];
   const next = view.current;
   const left = view.remaining[next]!;
   if (state.settings.visibility.callRequire !== false && view.winner === null && view.visit.length === 0 && left <= 170 && bestCheckout(left, 3, ffaOut(game.config, next))) {

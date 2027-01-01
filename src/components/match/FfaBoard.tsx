@@ -14,11 +14,13 @@ import { legName } from '../../engine/ffaGames.ts';
 import { dartLabel, type Multiplier } from '../../engine/scoring.ts';
 import { useKeypadPrefs } from '../../hooks/useKeypadPrefs.ts';
 import { DartKeypad } from './DartKeypad.tsx';
+import { TennisBall } from './TennisBall.tsx';
 
 /** One dot per leg needed to win, filled for the legs won. Nothing for a single-leg game. */
 function LegDots({ game, won, vertical = false, active = false }: { game: FfaGame; won: number; vertical?: boolean; active?: boolean }) {
   const need = game.config.legsToWin;
-  if (need < 2) return null;
+  // Tennis writes its games and sets out.
+  if (need < 2 || game.config.game === 'TENNIS') return null;
   return (
     <span className={`flex gap-1 ${vertical ? 'flex-col' : ''}`} role="img" aria-label={`${won} of ${need} legs`}>
       {Array.from({ length: need }, (_, k) => (
@@ -28,8 +30,13 @@ function LegDots({ game, won, vertical = false, active = false }: { game: FfaGam
   );
 }
 
-/** Killer: the player's number, red with a skull once they are a killer. Ludo: points for sending others back. As big as the text around it. */
+/** What stands under the score: games and sets in tennis, where averages say nothing. */
+const underScore = (game: FfaGame, view: FfaView, i: number): string =>
+  game.config.game === 'TENNIS' ? `${view.sets ? `Sets ${view.sets[i]} · ` : ''}Games ${view.legsWon[i]}` : `Avg ${view.stats[i]!.average.toFixed(1)}`;
+
+/** Tennis: the ball beside the server. Killer: the player's number, red with a skull once they are a killer. Ludo: points for sending others back. As big as the text around it. */
 export function PlayerBadge({ view, i }: { view: FfaView; i: number }) {
+  if (view.server === i) return <TennisBall label="Serves" />;
   const b = view.badges?.[i];
   if (!b) return null;
   return (
@@ -69,6 +76,7 @@ export function FfaBoard({ game, size = 'md', routes }: { game: FfaGame; size?: 
   const xl = size === 'xl';
   const done = view.winner !== null;
   const n = ffaLabels(game.config).length;
+  const tennis = game.config.game === 'TENNIS';
   // Past 4 players the stage goes to two rows with smaller cards.
   const many = n > 4;
   return (
@@ -91,8 +99,8 @@ export function FfaBoard({ game, size = 'md', routes }: { game: FfaGame; size?: 
             <p className={`truncate font-display tracking-wide uppercase ${xl ? (many ? 'py-1 text-3xl' : 'py-1 text-4xl') : 'text-sm'}`}><PlayerBadge view={view} i={i} /> {name}</p>
             <p className={`font-display leading-none font-bold tabular-nums ${xl ? (many ? 'text-[7rem]' : 'text-[10rem]') : 'text-6xl'}`}>{ffaScore(view, i)}</p>
             <p className={`${active ? '' : 'text-text-muted'} ${xl ? (many ? 'text-xl' : 'text-2xl') : 'text-xs'}`}>
-              {game.config.legsToWin < 2 && <>{legName(game.config)}s {view.legsWon[i]} · </>}Avg {view.stats[i]!.average.toFixed(1)}
-              {last && <> · last {last.bust ? 'BUST' : last.scored}</>}
+              {game.config.legsToWin < 2 && !tennis && <>{legName(game.config)}s {view.legsWon[i]} · </>}{underScore(game, view, i)}
+              {last && !tennis && <> · last {last.bust ? 'BUST' : last.scored}</>}
             </p>
             {active && (
               <>
@@ -124,6 +132,7 @@ export function FfaBoard({ game, size = 'md', routes }: { game: FfaGame; size?: 
 export function FfaResults({ game, size = 'md', children }: { game: FfaGame; size?: 'md' | 'xl'; children?: ReactNode }) {
   const view = ffaView(game);
   if (view.winner === null) return null;
+  const tennis = game.config.game === 'TENNIS';
   const xl = size === 'xl';
   return (
     <div className={`surface space-y-3 p-4 ${xl ? `mx-auto w-full max-w-5xl p-8 ${ffaLabels(game.config).length > 4 ? 'space-y-3 text-xl' : 'space-y-6 text-3xl'}` : ''}`}>
@@ -132,15 +141,15 @@ export function FfaResults({ game, size = 'md', children }: { game: FfaGame; siz
       </p>
       <table className={`w-full ${xl ? '' : 'text-sm'}`}>
         <thead className={`text-left text-text-muted uppercase ${xl ? 'text-xl' : 'text-xs'}`}>
-          <tr><th>Player</th><th>{legName(game.config)}s</th><th>Average</th><th>Best visit</th><th>Darts</th></tr>
+          <tr><th>Player</th>{view.sets && <th>Sets</th>}<th>{legName(game.config)}s</th>{!tennis && <><th>Average</th><th>Best visit</th></>}<th>Darts</th></tr>
         </thead>
         <tbody>
           {ffaRanking(view).map((i, k) => (
             <tr key={i}>
               <td>{k + 1}. {ffaLabels(game.config)[i]}</td>
+              {view.sets && <td>{view.sets[i]}</td>}
               <td>{view.stats[i]!.legs}</td>
-              <td>{view.stats[i]!.average.toFixed(1)}</td>
-              <td>{view.stats[i]!.highestVisit}</td>
+              {!tennis && <><td>{view.stats[i]!.average.toFixed(1)}</td><td>{view.stats[i]!.highestVisit}</td></>}
               <td>{view.stats[i]!.darts}</td>
             </tr>
           ))}
@@ -264,7 +273,7 @@ function FfaCompact({ game, routes, onDart, pad }: { game: FfaGame; routes?: rea
               </div>
               <p className={`w-full truncate font-display tracking-wide uppercase ${n > 5 ? 'text-xs' : 'text-sm'}`}><PlayerBadge view={view} i={i} /> {name}</p>
               <p className={`font-display leading-none font-bold tabular-nums ${n > 5 ? 'text-3xl' : 'text-5xl'}`}>{ffaScore(view, i)}</p>
-              {view.targets?.[i] ? <p className="h-5 text-sm"><TargetTag view={view} i={i} /></p> : <p className={`w-full truncate ${view.targets ? 'h-5' : ''} ${active ? '' : 'text-text-muted'} ${n > 5 ? 'text-[0.65rem]' : 'text-xs'}`}>Avg {view.stats[i]!.average.toFixed(1)}</p>}
+              {view.targets?.[i] ? <p className="h-5 text-sm"><TargetTag view={view} i={i} /></p> : <p className={`w-full truncate ${view.targets ? 'h-5' : ''} ${active ? '' : 'text-text-muted'} ${n > 5 ? 'text-[0.65rem]' : 'text-xs'}`}>{underScore(game, view, i)}</p>}
             </div>
           );
         })}
@@ -298,7 +307,7 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
               <p className="truncate font-display text-base tracking-wide uppercase"><PlayerBadge view={view} i={i} /> {labels[i]}</p>
               {/* Three hearts or three digits do not fit a narrow phone column at full size. */}
               <p className={`font-display text-4xl font-bold tabular-nums ${game.config.game === 'KILLER' && others.length > 3 ? 'max-sm:text-[0.7rem]' : others.length > 4 ? 'max-sm:text-lg' : ''}`}>{ffaScore(view, i)}</p>
-              {view.targets?.[i] ? <p className="h-6 text-lg max-sm:text-xs"><TargetTag view={view} i={i} /></p> : <p className={`truncate text-sm text-text-muted ${view.targets ? 'h-6' : ''}`}>Avg {view.stats[i]!.average.toFixed(1)}{view.lastVisit[i] && <> · {view.lastVisit[i]!.bust ? 'BUST' : view.lastVisit[i]!.scored}</>}</p>}
+              {view.targets?.[i] ? <p className="h-6 text-lg max-sm:text-xs"><TargetTag view={view} i={i} /></p> : <p className={`truncate text-sm text-text-muted ${view.targets ? 'h-6' : ''}`}>{underScore(game, view, i)}{view.lastVisit[i] && game.config.game !== 'TENNIS' && <> · {view.lastVisit[i]!.bust ? 'BUST' : view.lastVisit[i]!.scored}</>}</p>}
             </div>
           </div>
         ))}
@@ -319,13 +328,14 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
               </span>
             ))}
           </div>
+          {game.config.game === 'TENNIS' && <p className="text-xl">{underScore(game, view, me)}</p>}
           <p className="text-xl font-semibold">{view.hint ?? `Avg ${view.stats[me]!.average.toFixed(1)} · Leg ${view.leg + 1}`}</p>
           {mine.length > 0 && (
             <ul className="min-h-0 w-full flex-1 space-y-1 overflow-y-auto text-xl">
               {mine.map((v) => (
                 <li key={v.visitIndex} className="flex justify-between gap-2 rounded-md bg-white/70 px-3 py-1.5">
                   <span className="truncate font-mono">{v.darts.map((d) => dartLabel(d)).join(' ')}</span>
-                  <span className="font-bold">{v.bust ? 'BUST' : v.scored}</span>
+                  <span className="font-bold">{v.tennis ? (v.tennis === 'HIT' ? 'Hit' : 'Miss') : v.bust ? 'BUST' : v.scored}</span>
                 </li>
               ))}
             </ul>

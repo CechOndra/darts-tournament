@@ -8,7 +8,8 @@ import { FfaStageBoard } from '../components/match/FfaStageBoard.tsx';
 import { MatchStageBoard } from '../components/match/MatchStageBoard.tsx';
 import { FfaBullPanel } from '../components/match/FfaBull.tsx';
 import { FfaWheelPanel, useRecent } from '../components/match/FfaWheel.tsx';
-import { ffaTitle, legName } from '../engine/ffaGames.ts';
+import { ffaLength, ffaTitle } from '../engine/ffaGames.ts';
+import { memeSettings } from '../engine/memes.ts';
 import { ffaHandicaps, ffaView, wheelSeconds } from '../engine/ffa.ts';
 import { MatchSummary } from '../components/match/MatchSummary.tsx';
 import { Scoreboard, VisitSlots } from '../components/match/Scoreboard.tsx';
@@ -34,6 +35,7 @@ import { setMuted, unlockAudio } from '../services/audio/sound.ts';
 import { HelpBanner, useHelpAlert } from '../components/HelpBanner.tsx';
 import { CardEventsOverlay } from './stage/CardEventsOverlay.tsx';
 import { MemeOverlay } from './stage/MemeOverlay.tsx';
+import { TennisOverlay } from './stage/TennisOverlay.tsx';
 import { StageReplay } from './stage/StageReplay.tsx';
 import { DartSounds } from './stage/DartSounds.tsx';
 import { ScoreCaller } from './stage/ScoreCaller.tsx';
@@ -183,7 +185,7 @@ function FfaStage({ state, status }: { state: TournamentState; status: string })
           <Target size={40} className="shrink-0 text-accent-primary" aria-hidden />
           <h1 className="shrink-0 font-display text-3xl font-bold tracking-wider uppercase">Free-for-all</h1>
           <span className="truncate font-display text-2xl tracking-widest text-text-muted uppercase">
-            · {ffaTitle(game.config)} · first to {game.config.legsToWin} {legName(game.config).toLowerCase()}{game.config.legsToWin > 1 ? 's' : ''} · {legName(game.config)} {ffaView(game).leg + 1}{ffaHandicaps(game.config) && ` · ${ffaHandicaps(game.config)}`}
+            · {ffaTitle(game.config)} · {ffaLength(game.config, ffaView(game))}{ffaHandicaps(game.config) && ` · ${ffaHandicaps(game.config)}`}
           </span>
         </div>
         <Clock />
@@ -201,6 +203,7 @@ function FfaStage({ state, status }: { state: TournamentState; status: string })
             <FfaResults game={game} size="xl" />
           </>
         )}
+        {game.config.game === 'TENNIS' && memeSettings(state).enabled && <TennisOverlay game={game} />}
         <MemeOverlay state={state} view={null} />
         <ScoreCaller state={state} view={null} />
         <DartSounds state={state} view={null} />

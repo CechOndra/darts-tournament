@@ -265,6 +265,140 @@
   .pack-idle { animation: none !important; }
 }
 
+/* Tennis: how a point ended, across the whole stage (TennisOverlay). */
+.tennis-point {
+  --tennis-c: #ff4b4b;
+  background: rgb(8 20 12 / 0.82);
+  animation: tennis-fade 2.8s both;
+}
+.tennis-point[data-result='ACE'] {
+  --tennis-c: #d4ee3a;
+}
+.tennis-point[data-result='OUT'] {
+  --tennis-c: #f97316;
+}
+.tennis-words {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2vh;
+  text-align: center;
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  color: #fff;
+}
+.tennis-who,
+.tennis-call {
+  font-size: 7vh;
+  font-weight: 700;
+  line-height: 1.1;
+  text-shadow: 0 0.5vh 2vh #000;
+  animation: tennis-rise 0.4s 0.75s both;
+}
+.tennis-big {
+  font-size: min(30vh, 15vw);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 0.95;
+  color: var(--tennis-c);
+  text-shadow: 0 1vh 0 rgb(0 0 0 / 0.55), 0 0 8vh var(--tennis-c);
+  animation: tennis-slam 0.55s 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.tennis-point[data-result='ACE'] .tennis-big {
+  font-size: 46vh;
+}
+.tennis-ball {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 16vh;
+  height: 16vh;
+  animation: tennis-ace 0.5s ease-in both;
+}
+.tennis-point[data-result='FAULT'] .tennis-ball,
+.tennis-point[data-result='NET'] .tennis-ball {
+  animation: tennis-into-net 1.7s both;
+}
+.tennis-point[data-result='OUT'] .tennis-ball {
+  animation: tennis-out 1.7s both;
+}
+.tennis-rays {
+  position: absolute;
+  inset: -60vmax;
+  background: repeating-conic-gradient(rgb(212 238 58 / 0.3) 0 6deg, transparent 6deg 15deg);
+  animation: tennis-rays 2.8s linear both;
+}
+.tennis-net {
+  position: absolute;
+  top: 48vh;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  border-top: 2.5vh solid #fff;
+  background:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.4) 0 0.4vh, transparent 0.4vh 5vh),
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.4) 0 0.4vh, transparent 0.4vh 5vh);
+  transform-origin: bottom;
+  animation: tennis-net 0.9s 0.42s both;
+}
+.tennis-line {
+  position: absolute;
+  top: -10vh;
+  bottom: -10vh;
+  left: 72vw;
+  width: 2.5vh;
+  background: #fff;
+  transform: rotate(8deg);
+}
+@keyframes tennis-fade {
+  0%, 100% { opacity: 0; }
+  6%, 90% { opacity: 1; }
+}
+@keyframes tennis-slam {
+  from { opacity: 0; transform: scale(3.5) rotate(-8deg); }
+  to { opacity: 1; transform: scale(1) rotate(-3deg); }
+}
+@keyframes tennis-rise {
+  from { opacity: 0; transform: translateY(4vh); }
+}
+@keyframes tennis-rays {
+  from { transform: rotate(0deg) scale(0.3); }
+  12% { transform: rotate(8deg) scale(1); }
+  to { transform: rotate(40deg) scale(1); }
+}
+/* Straight at the room: small and far, then past the camera. */
+@keyframes tennis-ace {
+  from { transform: translate(8vw, 4vh) scale(0.2); }
+  99% { opacity: 1; }
+  to { opacity: 0; transform: translate(46vw, 42vh) scale(14) rotate(500deg); }
+}
+@keyframes tennis-into-net {
+  0% { transform: translate(-16vh, 20vh); }
+  26% { transform: translate(calc(50vw - 8vh), 52vh) rotate(500deg); animation-timing-function: ease-in; }
+  55% { transform: translate(calc(50vw - 12vh), 84vh) rotate(440deg); animation-timing-function: ease-out; }
+  72% { transform: translate(calc(50vw - 20vh), 74vh) rotate(380deg); animation-timing-function: ease-in; }
+  100% { transform: translate(calc(50vw - 30vh), 84vh) rotate(300deg); }
+}
+@keyframes tennis-out {
+  0% { transform: translate(-16vh, 0) scale(0.6); animation-timing-function: ease-in; }
+  30% { transform: translate(82vw, 76vh) scale(1.2, 0.8); animation-timing-function: ease-out; }
+  60% { transform: translate(92vw, 50vh) scale(1); animation-timing-function: ease-in; }
+  100% { transform: translate(110vw, 90vh); }
+}
+@keyframes tennis-net {
+  0%, 100% { transform: none; }
+  20% { transform: skewX(4deg) scaleY(0.94); }
+  45% { transform: skewX(-2.5deg) scaleY(1.03); }
+  70% { transform: skewX(1deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tennis-point * { animation: none !important; }
+  .tennis-ball { display: none; }
+}
+
 /* Printable deck: exact A4 sheets, colors kept, one sheet per page. */
 @media print {
   @page {

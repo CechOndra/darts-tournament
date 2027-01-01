@@ -4,7 +4,7 @@ import { ffaView } from '../../engine/ffa.ts';
 import { detectMeme, memeSettings, type MemeVisit } from '../../engine/memes.ts';
 import type { MatchView } from '../../engine/match.ts';
 import type { TournamentState } from '../../engine/state.ts';
-import { playDartSound } from '../../services/audio/darts.ts';
+import { playDartSound, playTennisSound } from '../../services/audio/darts.ts';
 import { playMemeAudio } from '../../services/memeAssets.ts';
 
 /** A short sound for each dart the scorer enters (which kinds: admin's choice). Not on undo, not on first load. */
@@ -29,8 +29,11 @@ export function DartSounds({ state, view }: { state: TournamentState; view: Matc
       void playMemeAudio('sent-back', '', false);
       return;
     }
-    // Tennis: only the number counts, so a triple or a double is nothing to cheer.
-    if (state.ffa?.config.game === 'TENNIS') return;
+    // Tennis: only the number counts, so a triple or a double is nothing to cheer: the ball and the net are heard instead.
+    if (state.ffa?.config.game === 'TENNIS') {
+      if (count > before.count && f?.visit.tennis && state.settings.visibility.dartSounds?.length) playTennisSound(f.visit.tennis);
+      return;
+    }
     const kind = dartSoundKind(dart);
     if (!added || !kind || !state.settings.visibility.dartSounds?.includes(kind)) return;
     // The last dart of a visit that brings a meme: the meme (and the caller) go first, so this one stays silent.

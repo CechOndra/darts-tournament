@@ -3,6 +3,7 @@ import { replayMoment } from '../services/replayMoment.ts';
 import { boardTurn } from '../services/boardTurn.ts';
 import { calloutKey, ffaCallerLines } from './caller.ts';
 import { ffaRanking, ffaReorder, ffaRestart, ffaScore, ffaThrow, ffaUndo, ffaView, newFfa, type FfaConfig, type FfaGame } from './ffa.ts';
+import { ffaLength } from './ffaGames.ts';
 import { summarizeFfa } from './ffaHistory.ts';
 import type { DartInput, Multiplier } from './scoring.ts';
 import { createEmptyState } from './state.ts';
@@ -196,6 +197,51 @@ describe('tennis', () => {
     const v = ffaView(play(newFfa({ ...tennis, legsToWin: 2 }), ...ace, ...ace, ...ace, ...ace));
     expect(v).toMatchObject({ legsWon: [1, 0], leg: 1, current: 1, scores: ['0', '0'] });
     expect(v.lastCompleted!.visit).toMatchObject({ player: 1, checkout: false, ends: true, song: false, call: 'Game A' });
+  });
+
+  it('a double or triple has to be answered with the same ring for the first darts', () => {
+    const rules = (respectDarts: number) => newFfa({ ...tennis, respectDarts });
+    const triple = play(rules(2), S(16), S(16), S(17, 3));
+    expect(ffaView(triple)).toMatchObject({ current: 1, hint: 'Hit triple 18 to return, any 18 after 2 darts', aims: [{ segment: 18, ring: 3 }] });
+    const early = play(triple, S(18), S(18, 2)); // neither counts
+    expect(ffaView(early)).toMatchObject({ current: 1, hint: 'Hit 18 to return', aims: [{ segment: 18, ring: 0 }] });
+    expect(ffaView(play(early, S(18)))).toMatchObject({ current: 0, hint: 'Hit 19 to return' });
+    expect(ffaView(play(triple, S(18, 3))).hint).toBe('Hit triple 19 to return, any 19 after 2 darts');
+    // 3 darts: a single never counts, also against a serve. 0 darts: the ring never matters.
+    const hard = play(rules(3), S(20, 2));
+    expect(ffaView(hard).hint).toBe('Hit double 20 to return');
+    expect(ffaView(play(hard, S(20), S(20), S(20)))).toMatchObject({ scores: ['15', '0'], current: 0 });
+    expect(ffaView(play(rules(0), S(20, 2), S(20)))).toMatchObject({ current: 0, hint: 'Hit bull to return' });
+    // No triple on the bull: the 50.
+    const bull = play(rules(1), S(20), S(20, 3));
+    expect(ffaView(bull)).toMatchObject({ hint: 'Hit double bull to return, any bull after this dart', aims: [{ segment: 50, ring: 1 }] });
+    expect([ffaView(play(bull, S(25))).current, ffaView(play(bull, S(25), S(25))).current]).toEqual([0, 1]);
+    expect(ffaView(play(bull, S(50))).hint).toBe('Hit double 15 to return, any 15 after this dart');
+  });
+
+  it('says how the point was lost: ace, failed serve, or net or out', () => {
+    const how = (...darts: DartInput[]) => ffaView(play(newFfa(tennis), ...darts)).lastCompleted!.visit.tennis;
+    expect([how(S(17)), how(...ace), how(...fault)]).toEqual(['HIT', 'ACE', 'FAULT']);
+    const late = Array.from({ length: 20 }, (_, k) => how(S(17), S(17), S(k + 1, 2), S(1), M));
+    expect(new Set(late.filter((r) => r !== 'HIT'))).toEqual(new Set(['NET', 'OUT']));
+    const g = play(newFfa(tennis), ...ace);
+    expect(ffaCallerLines(live(g), g, ffaView(g).lastCompleted!.visit)).toEqual(['Ace', '15 love', 'A, your throw']);
+  });
+
+  it('plays sets: the games start again in each, and the serve keeps changing', () => {
+    const cfg = { ...tennis, legsToWin: 2, setsToWin: 2 };
+    const held = [...ace, ...ace, ...ace, ...ace]; // the server wins the game
+    const broken = [...fault, ...fault, ...fault, ...fault];
+    const set = play(newFfa(cfg), ...held, ...broken); // A 2 games
+    expect(ffaView(set)).toMatchObject({ sets: [1, 0], legsWon: [0, 0], server: 0, current: 0, winner: null });
+    expect(call(set)).toBe('Game and set A');
+    expect(ffaLength(cfg, ffaView(set))).toBe('first to 2 sets of 2 games · Set 2');
+    const match = ffaView(play(set, ...held, ...broken));
+    expect(match).toMatchObject({ sets: [2, 0], winner: 0, server: undefined });
+    expect(match.stats.map((x) => x.legs)).toEqual([4, 0]);
+    expect(ffaLength(cfg, match)).toMatch(/Set 2$/);
+    // Without sets it is as before.
+    expect(ffaView(play(newFfa(tennis), ...held))).toMatchObject({ winner: 0, sets: undefined });
   });
 });
 

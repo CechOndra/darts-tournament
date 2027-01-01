@@ -1,5 +1,5 @@
 import { ffaLabels, ffaView, type FfaGame } from '../engine/ffa.ts';
-import { legName } from '../engine/ffaGames.ts';
+import { legName, type TennisResult } from '../engine/ffaGames.ts';
 import { computeMatchView } from '../engine/match.ts';
 import { detectMeme, memeSettings, type MemeVisit } from '../engine/memes.ts';
 import { dartLabel } from '../engine/scoring.ts';
@@ -37,7 +37,9 @@ function lastTreble(visit: MemeVisit): boolean {
   return visit.complete && !visit.bust && !visit.checkout && dart?.multiplier === 3 && dart.segment >= 17;
 }
 
-function highlight(state: TournamentState, visits: MemeVisit[], visit: MemeVisit): MomentKind | null {
+function highlight(state: TournamentState, visits: MemeVisit[], visit: MemeVisit & { tennis?: TennisResult }): MomentKind | null {
+  // Tennis: points mean nothing, only a triple that hit the ball is worth a look.
+  if (visit.tennis) return visit.tennis === 'HIT' && lastTreble(visit) ? 'treble' : null;
   if (visit.checkout) return 'checkout';
   if (!visit.complete || visit.bust) return null;
   if (visit.scored === 180) return 'max';
@@ -77,7 +79,8 @@ export function replayMoment(state: TournamentState) {
         opponentScore: String(earlier.scores[next]),
         leg: legLabel,
       };
-      return { kind, info, scored: visitPoints(visit), treble: lastTreble(visit), title: title(player, kind, dartLabel(dart)), key };
+      const tennis = config.game === 'TENNIS';
+      return { kind, info, scored: tennis ? 0 : visitPoints(visit), treble: tennis ? kind === 'treble' : lastTreble(visit), title: title(player, kind, dartLabel(dart)), key };
     }
     const before = earlier.remaining;
     const rival = names.map((_, i) => i).filter(i => i !== visit.player && !earlier.finished.includes(i)).sort((a, b) => before[a]! - before[b]!)[0]!;

@@ -67,7 +67,7 @@ export function StageDartboard({ lines, darts, aims }: { lines: CheckoutLine[]; 
   );
 }
 
-/** This visit's darts and what they add up to. */
+/** This visit's darts and what they add up to (`total` null = that means nothing in this game). */
 export function VisitWindow({ darts, slots = 3, total }: { darts: FfaDart[]; slots?: number; total: ReactNode }) {
   return (
     <div className="surface flex shrink-0 items-stretch text-text-primary" style={{ height: px(124), padding: px(14), gap: px(12) }}>
@@ -80,10 +80,10 @@ export function VisitWindow({ darts, slots = 3, total }: { darts: FfaDart[]; slo
           </div>
         );
       })}
-      <div className="self-center text-center" style={{ width: px(130) }}>
+      {total !== null && <div className="self-center text-center" style={{ width: px(130) }}>
         <p className="font-semibold text-text-muted uppercase" style={{ fontSize: px(22) }}>Visit</p>
         <p className="font-display leading-none font-bold tabular-nums" style={{ fontSize: px(50) }}>{total}</p>
-      </div>
+      </div>}
     </div>
   );
 }

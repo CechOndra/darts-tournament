@@ -1,6 +1,7 @@
+import type { TennisResult } from '../../engine/ffaGames.ts';
 import type { DartSoundKind } from '../../engine/types.ts';
 import { overrideUrl } from './overrides.ts';
-import { audio, isAudioUnlocked, isMuted } from './sound.ts';
+import { audio, isAudioUnlocked, isMuted, playCrowdSound } from './sound.ts';
 
 /** Dart sounds are kept quiet so they never drown the caller or a meme. */
 const VOLUME = 0.5;
@@ -78,6 +79,14 @@ if (typeof fetch !== 'undefined') {
       .then((r) => r.ok && (r.headers.get('content-type') ?? '').startsWith('audio') && fileUrl.set(k, url))
       .catch(() => undefined);
   }
+}
+
+/** Tennis: the racket, the net, and the crowd for an ace and a ball that is out. */
+export function playTennisSound(result: TennisResult): void {
+  if (isMuted() || !isAudioUnlocked()) return;
+  if (result === 'ACE') return playCrowdSound('APPLAUSE');
+  if (result === 'OUT') return playCrowdSound('OOOH');
+  void new Audio(`${import.meta.env.BASE_URL}tennis/${result === 'HIT' ? 'hit' : 'net'}.mp3`).play().catch(() => undefined);
 }
 
 /** Order: a file uploaded in this browser (slot dart:<kind>), then the project file, then the generated sound. */

@@ -19,7 +19,13 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
     ? checkoutLines(view.remaining[me]!, 3 - darts.length, ffaOut(game.config, me), MATCH_RULES.specialRules, routes) : [];
   const last = (i: number) => (view.lastVisit[i] ? (view.lastVisit[i]!.bust ? 'BUST' : view.lastVisit[i]!.scored) : '–');
 
-  const dots = (i: number, size: number) => <LegDots won={view.legsWon[i]!} need={game.config.legsToWin} size={size} />;
+  const tennis = game.config.game === 'TENNIS';
+  /** Averages say nothing in tennis: games and sets stand there. */
+  const stats = (i: number, size: number) => tennis
+    ? <>{view.sets && <Stat label="Sets" value={view.sets[i]} size={size} />}<Stat label="Games" value={view.legsWon[i]} size={size} /></>
+    : <><Stat label="Avg" value={view.stats[i]!.average.toFixed(1)} size={size} /><Stat label="Last" value={last(i)} size={size} /></>;
+
+  const dots = (i: number, size: number) => <LegDots won={view.legsWon[i]!} need={tennis ? 1 : game.config.legsToWin} size={size} />;
   const photo = (i: number, size: number) => game.config.photos && (game.config.ids?.[i] || game.config.avatars?.[i]) && <Photo name={names[i]!} src={game.config.avatars?.[i] ?? null} size={size} />;
 
   /** `score`: size of the number; everything else in the card follows it. `narrow`: seven across the bottom, so no picture. */
@@ -41,8 +47,7 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
           {/* What sends this player back, or that they are safe, is worth more than the averages. Sized to fit beside a three-digit score. */}
           {view.targets?.[i] && (!held || view.targets[i] === 'SAFE') ? <span style={{ fontSize: px(narrow ? 28 : tall ? 110 : score > 150 ? 42 : score * 0.55) }}><TargetTag view={view} i={i} /></span> : (
             <div className={tall || (score < 100 && !narrow) ? 'flex' : ''} style={{ gap: px(tall ? 60 : 22) }}>
-              <Stat label="Avg" value={view.stats[i]!.average.toFixed(1)} size={stat} />
-              <Stat label="Last" value={last(i)} size={stat} />
+              {stats(i, stat)}
             </div>
           )}
         </div>
@@ -51,7 +56,7 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
   };
 
   const board = <StageDartboard lines={lines} darts={darts} aims={held ? undefined : view.aims} />;
-  const visitWindow = <VisitWindow darts={darts} total={held ? (held.bust ? 'BUST' : held.scored) : darts.reduce((sum, d) => sum + dartPoints(d), 0)} />;
+  const visitWindow = <VisitWindow darts={darts} total={tennis ? null : held ? (held.bust ? 'BUST' : held.scored) : darts.reduce((sum, d) => sum + dartPoints(d), 0)} />;
   const finish = (
     <FinishPanel lines={lines}>
       {held?.call ? held.call : !held && view.hint ? view.hint : held?.checkout ? (held.place! > 1 || view.finished.length ? `${names[held.player]} finishes ${ordinal(held.place!)}` : 'Leg won') : routes?.length === 0 ? `${legName(game.config)} ${view.leg + 1}` : held ? 'Next: ' + names[view.current] : 'No checkout yet'}
@@ -78,7 +83,7 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
               </div>
               <div className="flex items-end justify-between">
                 <p className="font-display leading-none font-bold tabular-nums" style={{ fontSize: px(280) }}>{view.scores?.[me] ?? view.remaining[me]}</p>
-                <div className="flex flex-col" style={{ gap: px(12) }}><Stat label="Avg" value={view.stats[me]!.average.toFixed(1)} size={56} /><Stat label="Last" value={last(me)} size={56} /></div>
+                <div className="flex flex-col" style={{ gap: px(12) }}>{stats(me, 56)}</div>
               </div>
               <div className="flex flex-col" style={{ gap: px(12) }}>{visitWindow}{finish}</div>
             </div>

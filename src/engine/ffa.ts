@@ -1,6 +1,6 @@
 import { bullOrder, dartSpot, type BullDart } from './bullOff.ts';
 import type { Aim } from './drills.ts';
-import { partyView, type FfaGameType } from './ffaGames.ts';
+import { partyView, type FfaGameType, type TennisResult } from './ffaGames.ts';
 import { evaluateDart, type DartInput } from './scoring.ts';
 import type { CheckoutMode } from './types.ts';
 
@@ -24,6 +24,10 @@ export interface FfaConfig {
   /** Ludo: points for sending somebody back with a double or a triple (missing = 1). */
   doublePoints?: number;
   triplePoints?: number;
+  /** Tennis: how many darts of a turn only count on the same ring as the double or triple before (missing = 0). */
+  respectDarts?: number;
+  /** Tennis: sets to win the match (missing = 1); `legsToWin` is then the games to win a set. */
+  setsToWin?: number;
   names: string[];
   /** Ludo: the score to reach. */
   startingScore: number;
@@ -113,6 +117,8 @@ export interface FfaVisit {
   call?: string;
   /** Ludo: the latest dart (1-3) that sent somebody back to 0. */
   sentBack?: number;
+  /** Tennis, finished visits: the ball was hit, or how the point was lost. */
+  tennis?: TennisResult;
 }
 
 export interface FfaPlayerStats {
@@ -161,6 +167,9 @@ export interface FfaView {
   /** Ludo: what sends each player back to 0, or that they are safe. Null for the thrower, and when getting there would win anyway. */
   targets?: ({ points: number; oneDart: boolean } | 'SAFE' | null)[];
   aims?: Aim[];
+  /** Tennis: who serves, and the sets won when there is more than one to win (`legsWon` is then the games of this set). */
+  server?: number;
+  sets?: number[];
   /** The most recent finished visit with its leg (what memes and the caller react to). */
   lastCompleted: { visit: FfaVisit; leg: FfaVisit[] } | null;
 }
