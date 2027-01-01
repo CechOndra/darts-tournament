@@ -41,7 +41,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
   const [seats, setSeats] = useState<Seat[]>([{ id: GUEST, guest: '' }, { id: GUEST, guest: '' }, { id: GUEST, guest: '' }]);
   const [game, setGame] = useState<'X01' | FfaGameType>('X01');
   const [doublesOnly, setDoublesOnly] = useState(false);
-  const [noHouse, setNoHouse] = useState(false);
+  const [houseKills, setHouseKills] = useState(true);
   const [lastOnDouble, setLastOnDouble] = useState(false);
   const x01 = game === 'X01';
   const maxPlayers = game === 'TENNIS' ? 2 : FFA_MAX_PLAYERS;
@@ -93,7 +93,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
       const id = `match-${createId().slice(0, 8).toLowerCase()}`;
       const pin = randomPin();
       const base = createEmptyState();
-      const ffa = newFfa({ ...(!x01 && { game }), ...(game === 'KILLER' && { numbers: shuffled(20).slice(0, names.length).map((k) => k + 1), doublesOnly }), ...(game === 'LUDO' && { noHouse, lastOnDouble }), names, startingScore: game === 'LUDO' ? ludoTarget : startingScore, mode, legsToWin: legs, places: x01 ? places : undefined, ...(x01 && handicaps && { starts: seats.map((s) => s.start ?? null), outs: seats.map((s) => s.out ?? null) }), ids: chosen.map((p) => p?.id ?? ''), nicknames: chosen.map((p) => p?.nickname ?? ''), avatars: chosen.map((p) => p?.avatarDataUrl ?? null), photos, bullStart: starts === 'BULL' || undefined, wheel: starts === 'WHEEL' || undefined, wheelSeconds: starts === 'WHEEL' ? Math.min(30, Math.max(2, Number(spinSeconds) || 5)) : undefined });
+      const ffa = newFfa({ ...(!x01 && { game }), ...(game === 'KILLER' && { numbers: shuffled(20).slice(0, names.length).map((k) => k + 1), doublesOnly }), ...(game === 'LUDO' && { killFrom30: !houseKills, lastOnDouble }), names, startingScore: game === 'LUDO' ? ludoTarget : startingScore, mode, legsToWin: legs, places: x01 ? places : undefined, ...(x01 && handicaps && { starts: seats.map((s) => s.start ?? null), outs: seats.map((s) => s.out ?? null) }), ids: chosen.map((p) => p?.id ?? ''), nicknames: chosen.map((p) => p?.nickname ?? ''), avatars: chosen.map((p) => p?.avatarDataUrl ?? null), photos, bullStart: starts === 'BULL' || undefined, wheel: starts === 'WHEEL' || undefined, wheelSeconds: starts === 'WHEEL' ? Math.min(30, Math.max(2, Number(spinSeconds) || 5)) : undefined });
       const state = {
         ...base,
         meta: { id, name: names.join(', '), createdAt: Date.now(), kind: 'FFA' as const, ranked: x01 && ranked, remote: remote || undefined },
@@ -163,7 +163,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
       {game === 'LUDO' && <Field label="Play to">{() => <SegmentedControl ariaLabel="Play to" value={ludoTarget} options={[300, 400, 500, 600, 700].map((n) => ({ value: n, label: String(n) }))} onChange={setLudoTarget} />}</Field>}
       {game === 'LUDO' && (
         <div className="space-y-1">
-          <Toggle label="Kill in the house" description={`Off = players on 0-${LUDO_SAFE - 1} are safe (green house). On = they can be sent back to 0 too.`} checked={noHouse} onChange={setNoHouse} />
+          <Toggle label="Kill from the house" description={`Players on 0-${LUDO_SAFE - 1} are in the house (green) and always safe. On = they can still send others back, for example 7 hits 407. Off = only after they reach ${LUDO_SAFE}.`} checked={houseKills} onChange={setHouseKills} />
           <Toggle label="Last kill on a double" description={`The ${LUDO_POINTS}th point only counts when the dart is a double or the 50 bull. With any other dart the player still goes back to 0, but you stay on ${LUDO_POINTS - 1}.`} checked={lastOnDouble} onChange={setLastOnDouble} />
         </div>
       )}

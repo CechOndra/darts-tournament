@@ -80,13 +80,14 @@ describe('ludo', () => {
     expect(points(ffaUndo(won))).toEqual(['6/7', '6/7']);
   });
 
-  it('kills in the house: 1-29 can be sent back too, 0 cannot, and nobody gets a house', () => {
-    const g = play(newFfa({ ...ludo, noHouse: true }), S(20), M, M);
-    expect(ffaView(g).targets).toEqual([one(20), null, null]);
-    const hit = play(g, S(20));
-    expect([scores(hit), ffaView(hit).badges![1]!.text]).toEqual([[0, 20, 0], '1/7']);
-    // Landing on 100 while the others are on 0 is no kill.
-    expect(ffaView(play(newFfa({ ...ludo, noHouse: true }), S(20, 3), S(20), S(20))).badges![0]!.text).toBe('0/7');
+  it('no kills from the house: a thrower sends nobody back before reaching 30', () => {
+    const g = play(newFfa({ ...ludo, killFrom30: true }), S(20, 3), S(20, 2), S(7)); // A 107
+    expect(ffaView(g)).toMatchObject({ targets: [more(107), 'SAFE', 'SAFE'], aims: [] });
+    expect(scores(play(g, S(7)))).toEqual([107, 7, 0]);
+    // From 30 on it works, also with the dart that leaves the house.
+    const out = play(newFfa({ ...ludo, killFrom30: true }), S(20, 2), M, M, S(20));
+    expect(ffaView(out).targets).toEqual([one(20), 'SAFE', 'SAFE']);
+    expect(scores(play(out, S(20)))).toEqual([0, 40, 0]);
   });
 
   it('last kill on a double: any other dart sends the player back but leaves 6 points', () => {

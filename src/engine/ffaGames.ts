@@ -13,11 +13,9 @@ import { dartPoints, isDoubleDart } from './scoring.ts';
  */
 export type FfaGameType = 'KILLER' | 'LUDO' | 'TENNIS';
 export const KILLER_LIVES = 3;
-/** Only the player being hit is safe under this; a thrower on 7 still sends 407 back. */
+/** A player under this is safe, but can send others back (7 hits 407) unless killFrom30 is set. */
 export const LUDO_SAFE = 30;
 export const LUDO_POINTS = 7;
-/** Nobody can be sent back from 0. */
-const ludoSafe = (c: FfaConfig, score: number) => score < (c.noHouse ? 1 : LUDO_SAFE);
 /** Tennis: what can be served, in rally order (25 = the whole bull). */
 const BALLS = [15, 16, 17, 18, 19, 20, 25];
 const ballName = (ball: number) => (ball === 25 ? 'bull' : String(ball));
@@ -97,9 +95,9 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
     } else if (game === 'LUDO') {
       score[p]! += points;
       if (score[p]! >= config.startingScore) legWinner = p;
-      else if (points) {
+      else if (points && (!config.killFrom30 || score[p]! >= LUDO_SAFE)) {
         for (let i = 0; i < n; i++) {
-          if (i === p || ludoSafe(config, score[i]!) || score[i]! % 100 !== score[p]! % 100) continue;
+          if (i === p || score[i]! < LUDO_SAFE || score[i]! % 100 !== score[p]! % 100) continue;
           score[i] = 0;
           hits.set(i, 1);
           // Without the double the player still goes back, but the last point does not count.
@@ -188,9 +186,11 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
     const me = score[current]!;
     const last = sent[current] === LUDO_POINTS - 1;
     targets = score.map((other, i) => {
-      if (ludoSafe(config, other)) return config.noHouse ? null : 'SAFE';
+      if (other < LUDO_SAFE) return 'SAFE';
       // The same last two digits again are a full 100 away.
-      const points = (other - me + 1000) % 100 || 100;
+      let points = (other - me + 1000) % 100 || 100;
+      // Landing there would still be in the house: it takes the next time round.
+      if (config.killFrom30 && me + points < LUDO_SAFE) points += 100;
       if (i === current || me + points >= config.startingScore) return null;
       const dart = ((last && config.lastOnDouble && bestCheckout(points, 1, 'DOUBLE_OUT')) || bestCheckout(points, 1, 'STRAIGHT_OUT'))?.darts[0];
       if (dart) aims!.push(exact(dart));
