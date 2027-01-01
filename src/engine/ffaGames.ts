@@ -16,6 +16,8 @@ export const KILLER_LIVES = 3;
 /** Only the player being hit is safe under this; a thrower on 7 still sends 407 back. */
 export const LUDO_SAFE = 30;
 export const LUDO_POINTS = 7;
+/** Nobody can be sent back from 0. */
+const ludoSafe = (c: FfaConfig, score: number) => score < (c.noHouse ? 1 : LUDO_SAFE);
 /** Tennis: what can be served, in rally order (25 = the whole bull). */
 const BALLS = [15, 16, 17, 18, 19, 20, 25];
 const ballName = (ball: number) => (ball === 25 ? 'bull' : String(ball));
@@ -97,10 +99,11 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
       if (score[p]! >= config.startingScore) legWinner = p;
       else if (points) {
         for (let i = 0; i < n; i++) {
-          if (i === p || score[i]! < LUDO_SAFE || score[i]! % 100 !== score[p]! % 100) continue;
+          if (i === p || ludoSafe(config, score[i]!) || score[i]! % 100 !== score[p]! % 100) continue;
           score[i] = 0;
           hits.set(i, 1);
-          sent[p]!++;
+          // Without the double the player still goes back, but the last point does not count.
+          if (!config.lastOnDouble || sent[p]! < LUDO_POINTS - 1 || isDoubleDart(d)) sent[p]!++;
           visit.sentBack = visit.darts.length;
         }
         if (sent[p]! >= LUDO_POINTS) legWinner = p;
@@ -183,16 +186,17 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
     aims = (killer[current] ? numbers.filter((_, i) => i !== current && score[i]! > 0) : [mine]).map((segment) => ({ segment, ring }));
   } else if (game === 'LUDO') {
     const me = score[current]!;
+    const last = sent[current] === LUDO_POINTS - 1;
     targets = score.map((other, i) => {
-      if (other < LUDO_SAFE) return 'SAFE';
+      if (ludoSafe(config, other)) return config.noHouse ? null : 'SAFE';
       // The same last two digits again are a full 100 away.
       const points = (other - me + 1000) % 100 || 100;
       if (i === current || me + points >= config.startingScore) return null;
-      const dart = bestCheckout(points, 1, 'STRAIGHT_OUT')?.darts[0];
+      const dart = ((last && config.lastOnDouble && bestCheckout(points, 1, 'DOUBLE_OUT')) || bestCheckout(points, 1, 'STRAIGHT_OUT'))?.darts[0];
       if (dart) aims!.push(exact(dart));
       return { points, oneDart: !!dart };
     });
-    hint = `${config.startingScore - me} to win${sent[current] === LUDO_POINTS - 1 ? ', or send anyone back' : ''}`;
+    hint = `${config.startingScore - me} to win${last ? `, or send anyone back${config.lastOnDouble ? ' with a double' : ''}` : ''}`;
   } else {
     hint = ball === null ? 'Serve: hit 15 to 20 or bull' : `Hit ${ballName(ball)} to return`;
     aims = (ball === null ? BALLS : [ball]).map((segment) => ({ segment, ring: 0 }));

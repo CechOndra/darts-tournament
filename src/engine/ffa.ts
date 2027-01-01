@@ -17,6 +17,9 @@ export interface FfaConfig {
   /** Killer: each player's number, and whether only doubles count. */
   numbers?: number[];
   doublesOnly?: boolean;
+  /** Ludo: players on 1-29 can be sent back too, and the 7th point has to be a double. */
+  noHouse?: boolean;
+  lastOnDouble?: boolean;
   names: string[];
   /** Ludo: the score to reach. */
   startingScore: number;

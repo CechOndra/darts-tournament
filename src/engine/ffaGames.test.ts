@@ -80,6 +80,27 @@ describe('ludo', () => {
     expect(points(ffaUndo(won))).toEqual(['6/7', '6/7']);
   });
 
+  it('kills in the house: 1-29 can be sent back too, 0 cannot, and nobody gets a house', () => {
+    const g = play(newFfa({ ...ludo, noHouse: true }), S(20), M, M);
+    expect(ffaView(g).targets).toEqual([one(20), null, null]);
+    const hit = play(g, S(20));
+    expect([scores(hit), ffaView(hit).badges![1]!.text]).toEqual([[0, 20, 0], '1/7']);
+    // Landing on 100 while the others are on 0 is no kill.
+    expect(ffaView(play(newFfa({ ...ludo, noHouse: true }), S(20, 3), S(20), S(20))).badges![0]!.text).toBe('0/7');
+  });
+
+  it('last kill on a double: any other dart sends the player back but leaves 6 points', () => {
+    const visit = [S(20, 2), M, M];
+    const six = play(newFfa({ ...ludo, names: ['A', 'B'], lastOnDouble: true }), ...Array.from({ length: 13 }, () => visit).flat()); // 6/7 each, A 40, B to throw
+    expect(ffaView(six)).toMatchObject({ hint: '301 to win, or send anyone back with a double', aims: [{ segment: 20, ring: 2 }] });
+    const single = play(six, S(20), S(20));
+    expect(ffaView(single)).toMatchObject({ winner: null, scores: [0, 40] });
+    expect(ffaView(single).badges![1]!.text).toBe('6/7');
+    expect(ffaView(play(six, S(20, 2))).winner).toBe(1);
+    // 20 away: the board shows the double, not the single.
+    expect(ffaView(play(six, S(20))).aims).toMatchObject([{ segment: 10, ring: 2 }]);
+  });
+
   it('a miss captures nobody, everyone shows what sends them back or that they are safe, and going over the target wins', () => {
     const g = play(newFfa(ludo), S(20, 2), M, M, S(19), S(11), M);
     expect(scores(g)).toEqual([40, 30, 0]);
