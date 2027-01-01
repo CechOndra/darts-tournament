@@ -25,25 +25,33 @@ function split(total: number, n: number): DartInput[] | null {
 }
 
 export interface VisitPlan {
-  /** Counts of darts thrown at a double that fit the total. One entry = nothing to ask. */
-  doubles: number[];
-  /** The visit's darts when `atDouble` of them were thrown at a double (a finishing dart counts). */
-  darts: (atDouble: number) => DartInput[];
+  /** The ways the visit can have gone. One entry = nothing to ask. `short` is for the button, so the question fits on a phone. */
+  options: { label: string; short: string; darts: DartInput[] }[];
 }
+
+const dartsLabel = (n: number) => `${n} dart${n > 1 ? 's' : ''}`;
 
 /**
  * Darts for a visit typed as just its sum, so the normal dart engine keeps working (null: impossible, or it would bust;
- * a bust is entered as 0). The player is asked how many darts went at a double when that decides the checkout %:
- * on a finish, or when the visit ends on a double and the double was missed.
+ * a bust is entered as 0). The player is asked what decides the checkout %: on a finish, how many darts the visit took
+ * and how many went at the double (darts before reaching it are wasted misses); when the visit ends on a double that was
+ * missed, how many darts went at it.
  * shortcut: the split is highest-first, not what was really thrown, so only the sum and the darts at a double are real.
  */
 export function visitPlan(total: number, remaining: number, mode: CheckoutMode): VisitPlan | null {
   if (!Number.isInteger(total) || total < 0 || total > 180 || total > remaining) return null;
   if (total === remaining) {
-    const route = bestCheckout(total, 3, mode)?.darts;
+    const route = [1, 2, 3].map((n) => bestCheckout(total, n, mode)).find(Boolean)?.darts; // fewest darts, not the cheapest route
     if (!route) return null;
     const m = route.length;
-    return { doubles: Array.from({ length: 4 - m }, (_, i) => i + 1), darts: (k) => [...route.slice(0, -1), ...misses(k - 1), route[m - 1]!] };
+    const options: VisitPlan['options'] = [];
+    for (let n = m; n <= 3; n++)
+      for (let k = 1; k <= n - m + 1; k++) {
+        const wasted = n - m + 1 - k;
+        if (wasted && oneDartFinish(remaining, mode)) continue; // already on a double: every dart is at it
+        options.push({ label: `${dartsLabel(n)} · ${k} at double`, short: `${n} / ${k}`, darts: [...misses(wasted), ...route.slice(0, -1), ...misses(k - 1), route[m - 1]!] });
+      }
+    return { options };
   }
   const s = [0, 1, 2, 3].find((n) => split(total, n));
   if (s === undefined) return null; // e.g. 179: no 3 darts make it
@@ -55,5 +63,5 @@ export function visitPlan(total: number, remaining: number, mode: CheckoutMode):
     if (e.outcome === 'BUST') return null; // leaves a dead score: the player enters 0 for a bust instead
     r = e.remaining;
   }
-  return { doubles: ask ? Array.from({ length: 4 - s }, (_, i) => i) : [0], darts };
+  return { options: ask ? Array.from({ length: 4 - s }, (_, k) => ({ label: `${k} at double`, short: `${k}`, darts: darts(k) })) : [{ label: '', short: '', darts: darts(0) }] };
 }

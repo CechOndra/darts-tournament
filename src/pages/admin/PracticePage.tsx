@@ -244,7 +244,7 @@ export function PracticePage({ onStarted }: { onStarted?: (id: string, pin: stri
           <Button size="sm" icon={RotateCcw} aria-label="Restart" onClick={start}><span className="hidden sm:inline short:hidden">Restart</span></Button>
           <Button size="sm" onClick={() => setSession(null)}>Back</Button>
           {/* AutoDarts runs on the laptop, so phones do not get the button. */}
-          <div className="max-sm:w-full max-sm:pointer-coarse:hidden">
+          <div className="max-sm:w-full max-sm:pointer-coarse:hidden short:pointer-coarse:hidden">
             {/* Drills count darts one by one; only legs and scoring need every visit to have three. */}
             <PracticeBoard
               turn={(clear) => (view.done ? null : clear && view.thrown.length && ['LEG', 'SCORING'].includes(session.config.kind) ? 'incomplete' : 'drill')}

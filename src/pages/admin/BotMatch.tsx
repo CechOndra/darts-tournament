@@ -108,7 +108,7 @@ export function BotMatch({
         <Button size="sm" onClick={onBack}>Back</Button>
         <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:pointer-coarse:w-auto">
           {/* AutoDarts runs on the laptop, so phones do not get the button. */}
-          <div className="max-sm:pointer-coarse:hidden">
+          <div className="max-sm:pointer-coarse:hidden short:pointer-coarse:hidden">
             <PracticeBoard
               turn={(clear) => (view.done || view.turn !== 0 ? null : clear && view.current.length ? 'incomplete' : `${view.leg}/${view.owners.length - view.current.length}`)}
               score={(dart) => flushSync(() => setGame((g) => g && playerThrow(g, dart)))}

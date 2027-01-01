@@ -19,15 +19,15 @@ export function VisitTotalInput({ remaining, mode, disabled, onDarts }: { remain
     const p = value === '' ? null : visitPlan(Number(value), remaining, mode);
     setBad(!p && value !== '');
     if (!p) return;
-    if (p.doubles.length === 1) finish(p.darts(p.doubles[0]!));
+    if (p.options.length === 1) finish(p.options[0]!.darts);
     else setPlan(p);
   };
   // The question takes the place of the input, so the keypad below does not move away.
   if (plan) return (
     <div role="group" aria-label="Darts at a double" className="flex flex-wrap items-center justify-center gap-2">
-      <span className="text-sm">Darts at a double{Number(value) === remaining ? ' (the finishing one counts)' : ''}?</span>
-      {plan.doubles.map((k) => (
-        <Button key={k} size="sm" className="min-w-11" onClick={() => finish(plan.darts(k))}>{k}</Button>
+      <span className="text-sm">{Number(value) === remaining ? 'Darts thrown / at the double?' : 'Darts at a double?'}</span>
+      {plan.options.map((o) => (
+        <Button key={o.label} size="sm" className="min-w-11" aria-label={o.label} onClick={() => finish(o.darts)}>{o.short}</Button>
       ))}
       <Button size="sm" variant="ghost" onClick={() => setPlan(null)}>Cancel</Button>
     </div>
