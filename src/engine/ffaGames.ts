@@ -16,8 +16,6 @@ export const KILLER_LIVES = 3;
 /** Only the player being hit is safe under this; a thrower on 7 still sends 407 back. */
 export const LUDO_SAFE = 30;
 export const LUDO_POINTS = 7;
-/** The screens show what sends a player back from this many points away. */
-const LUDO_REACH = 60;
 /** Tennis: what can be served, in rally order (25 = the whole bull). */
 const BALLS = [15, 16, 17, 18, 19, 20, 25];
 const ballName = (ball: number) => (ball === 25 ? 'bull' : String(ball));
@@ -177,7 +175,7 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
 
   let hint = '';
   let aims: FfaView['aims'] = [];
-  let reach: FfaView['reach'];
+  let targets: FfaView['targets'];
   if (game === 'KILLER') {
     const ring = config.doublesOnly ? 2 : 0;
     const mine = numbers[current]!;
@@ -185,13 +183,15 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
     aims = (killer[current] ? numbers.filter((_, i) => i !== current && score[i]! > 0) : [mine]).map((segment) => ({ segment, ring }));
   } else if (game === 'LUDO') {
     const me = score[current]!;
-    // What sends each opponent back, if it is not more than one dart can score.
-    reach = score.map((other, i) => {
-      const gap = (other - me + 1000) % 100;
-      return i !== current && other >= LUDO_SAFE && gap > 0 && gap <= LUDO_REACH && me + gap < config.startingScore ? gap : null;
+    targets = score.map((other, i) => {
+      if (other < LUDO_SAFE) return 'SAFE';
+      // The same last two digits again are a full 100 away.
+      const points = (other - me + 1000) % 100 || 100;
+      if (i === current || me + points >= config.startingScore) return null;
+      const dart = bestCheckout(points, 1, 'STRAIGHT_OUT')?.darts[0];
+      if (dart) aims!.push(exact(dart));
+      return { points, oneDart: !!dart };
     });
-    // The board lights the ones a single dart can do.
-    aims = reach.flatMap((gap) => (gap && bestCheckout(gap, 1, 'STRAIGHT_OUT')?.darts.slice(0, 1).map(exact)) || []);
     hint = `${config.startingScore - me} to win${sent[current] === LUDO_POINTS - 1 ? ', or send anyone back' : ''}`;
   } else {
     hint = ball === null ? 'Serve: hit 15 to 20 or bull' : `Hit ${ballName(ball)} to return`;
@@ -221,6 +221,6 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
       : game === 'LUDO' ? sent.map((k) => ({ text: `${k}/${LUDO_POINTS}`, skull: k > 0, label: `Sent back ${k} of ${LUDO_POINTS}` })) : undefined,
     hint: winner === null ? hint : undefined,
     aims,
-    reach: winner === null ? reach : undefined,
+    targets: winner === null ? targets : undefined,
   };
 }

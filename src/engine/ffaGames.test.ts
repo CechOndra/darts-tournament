@@ -48,6 +48,8 @@ describe('killer', () => {
 });
 
 describe('ludo', () => {
+  const one = (points: number) => ({ points, oneDart: true });
+  const more = (points: number) => ({ points, oneDart: false });
   const ludo: FfaConfig = { ...base, game: 'LUDO' };
 
   it('the same last two digits send a player back to 0, but not under 30', () => {
@@ -59,7 +61,7 @@ describe('ludo', () => {
     expect(scores(low)).toEqual([20, 20, 0]);
     // Only 0-29 is safe: 107 goes back when somebody lands on 7.
     const high = play(newFfa(ludo), S(20, 3), S(20, 2), S(7));
-    expect(ffaView(high)).toMatchObject({ current: 1, reach: [7, null, null], aims: [{ segment: 7 }] });
+    expect(ffaView(high)).toMatchObject({ current: 1, targets: [one(7), 'SAFE', 'SAFE'], aims: [{ segment: 7 }] });
     expect(scores(play(high, S(7)))).toEqual([0, 7, 0]);
   });
 
@@ -78,19 +80,23 @@ describe('ludo', () => {
     expect(points(ffaUndo(won))).toEqual(['6/7', '6/7']);
   });
 
-  it('a miss captures nobody, everyone within 60 shows what sends them back, and going over the target wins', () => {
+  it('a miss captures nobody, everyone shows what sends them back or that they are safe, and going over the target wins', () => {
     const g = play(newFfa(ludo), S(20, 2), M, M, S(19), S(11), M);
     expect(scores(g)).toEqual([40, 30, 0]);
     const c = play(g, S(20), M, M); // C 20, then A is up on 40
     expect(ffaView(c).hint).toBe('261 to win');
-    expect(ffaView(c).reach).toEqual([null, null, null]); // B is 90 behind A on the last two digits, C is safe
+    expect(ffaView(c).targets).toEqual([null, more(90), 'SAFE']); // A 40, B 30, C 20
     const b = play(c, M, M, M);
-    expect(ffaView(b)).toMatchObject({ current: 1, reach: [10, null, null], hint: '271 to win', aims: [{ segment: 10 }] });
-    // Too far for one dart still shows, but the board does not light. Each dart updates it, and past 60 it is gone.
+    expect(ffaView(b)).toMatchObject({ current: 1, targets: [one(10), null, 'SAFE'], hint: '271 to win', aims: [{ segment: 10 }] });
+    // Too far for one dart still shows, but the board does not light. Each dart updates it.
     const far = play(newFfa(ludo), S(20, 3), S(19), M, S(20), S(16), M, M, M, M, M, M, M); // A 79, B 36 to throw
-    expect(ffaView(far)).toMatchObject({ current: 1, reach: [43, null, null], aims: [] });
-    expect(ffaView(play(far, S(3))).reach).toEqual([40, null, null]);
-    expect(ffaView(play(newFfa(ludo), S(20, 3), S(1), M, M)).reach).toEqual([null, null, null]); // 61 away
+    expect(ffaView(far)).toMatchObject({ current: 1, targets: [more(43), null, 'SAFE'], aims: [] });
+    expect(ffaView(play(far, S(3))).targets).toEqual([one(40), null, 'SAFE']);
+    // The thrower is safe too; the same last two digits again are 100 away; no number when getting there would win.
+    const level = play(newFfa({ ...ludo, startingScore: 201 }), S(20, 3), S(20, 2), M);
+    expect(ffaView(level).targets).toEqual([more(100), 'SAFE', 'SAFE']);
+    const end = play(newFfa({ ...ludo, startingScore: 200 }), S(20, 3), S(20, 3), S(10), S(20, 3), S(20), S(20), M, M, M);
+    expect(ffaView(end).targets).toEqual([null, null, 'SAFE']); // A 130 needs 70 for B's 100, and 200 wins
     const over = play(newFfa({ ...ludo, startingScore: 101 }), S(20, 3), S(20, 3));
     expect(ffaView(over)).toMatchObject({ winner: 0, scores: [120, 0, 0] });
   });

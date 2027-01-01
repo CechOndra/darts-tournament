@@ -4,7 +4,7 @@ import { ffaLabels, ffaOut, ffaScore, ordinal, ffaView, type FfaGame } from '../
 import { MATCH_RULES } from '../../engine/oneOff.ts';
 import { dartPoints } from '../../engine/scoring.ts';
 import type { FinishType } from '../../engine/types.ts';
-import { PlayerBadge, ReachTag } from './FfaBoard.tsx';
+import { PlayerBadge, TargetTag } from './FfaBoard.tsx';
 import { FinishPanel, LegDots, Photo, px, StageDartboard, Stat, useHeld, VisitWindow } from './StageBoardParts.tsx';
 
 /** Free-for-all stage around a drawn dartboard: everyone at the sides (BOARD), or the thrower large and the rest below (SPOTLIGHT). */
@@ -38,8 +38,8 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
         </div>
         <div className={`flex ${tall ? 'flex-col items-center' : 'items-end justify-between'}`} style={{ gap: px(14) }}>
           <p className="font-display leading-none font-bold tabular-nums" style={{ fontSize: px(score) }}>{ffaScore(view, i)}</p>
-          {/* In reach of the thrower: what sends this player back is worth more than the averages. Sized to fit beside a three-digit score. */}
-          {!held && view.reach?.[i] ? <span style={{ fontSize: px(narrow ? 32 : tall ? 110 : score > 150 ? 42 : score * 0.55) }}><ReachTag view={view} i={i} /></span> : (
+          {/* What sends this player back, or that they are safe, is worth more than the averages. Sized to fit beside a three-digit score. */}
+          {view.targets?.[i] && (!held || view.targets[i] === 'SAFE') ? <span style={{ fontSize: px(narrow ? 28 : tall ? 110 : score > 150 ? 42 : score * 0.55) }}><TargetTag view={view} i={i} /></span> : (
             <div className={tall || (score < 100 && !narrow) ? 'flex' : ''} style={{ gap: px(tall ? 60 : 22) }}>
               <Stat label="Avg" value={view.stats[i]!.average.toFixed(1)} size={stat} />
               <Stat label="Last" value={last(i)} size={stat} />
@@ -73,6 +73,7 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
                 {photo(me, 96)}
                 <p className="min-w-0 flex-1 truncate font-display font-bold uppercase" style={{ fontSize: px(64) }}>{names[me]}</p>
                 <span style={{ fontSize: px(64) }}><PlayerBadge view={view} i={me} /></span>
+                {view.targets?.[me] === 'SAFE' && <span style={{ fontSize: px(64) }}><TargetTag view={view} i={me} /></span>}
                 {dots(me, 24)}
               </div>
               <div className="flex items-end justify-between">
