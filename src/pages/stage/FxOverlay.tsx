@@ -26,6 +26,8 @@ const LOOK: Record<FxKind, { color: string; icon: string; move: string; bits?: b
   SLAIN: { color: '#facc15', icon: 'thunder-skull', move: 'burst', rays: true, bits: true },
   DOOR: { color: '#fb923c', icon: 'wooden-door', move: 'zoom' },
   LOST: { color: '#ef4444', icon: 'thunder-skull', move: 'lunge', rays: true },
+  RARE: { color: '#e879f9', icon: 'gems', move: 'pop', rays: true, bits: true },
+  EPIC: { color: '#fde047', icon: 'jewel-crown', move: 'pop', rays: true, bits: true },
 };
 
 /** Killer and the monster game: the big moments of the latest dart, one after the other across the whole stage. */
@@ -51,13 +53,14 @@ export function FxOverlay({ game }: { game: FfaGame }) {
   if (!now) return null;
   const { event } = now;
   const look = LOOK[event.kind];
-  const chest = event.kind === 'CHEST';
+  const weapon = event.kind === 'CHEST';
+  const chest = weapon || event.kind === 'RARE' || event.kind === 'EPIC';
   return (
     <div key={now.key} role="status" className="fx" style={{ '--fx': look.color, '--fx-ms': `${FX_MS}ms` } as CSSProperties}>
       {look.rays && <div className="fx-rays" />}
       <div className="fx-art">
         {chest && <span className="fx-chest"><GameIcon name="locked-chest" className="size-full" /></span>}
-        <span className={`fx-icon fx-${look.move}`}><GameIcon name={chest ? GEAR_ICON[event.icon as Weapon] : (event.icon ?? look.icon)} className="size-full" /></span>
+        <span className={`fx-icon fx-${look.move}`}><GameIcon name={weapon ? GEAR_ICON[event.icon as Weapon] : (event.icon ?? look.icon)} className="size-full" /></span>
         {look.bits && Array.from({ length: 18 }, (_, k) => <i key={k} className="fx-bit" style={{ '--a': `${k * 20}deg`, '--d': `${30 + ((k * 7) % 5) * 7}vh` } as CSSProperties} />)}
       </div>
       <div className="fx-words">

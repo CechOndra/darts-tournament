@@ -4,8 +4,8 @@ import type { Aim } from './drills.ts';
  * What Killer and the monster game share: things lying on numbers of the board, weapons from the chest, and the moments
  * the stage plays big (FxOverlay). All randomness comes from the game's seed, so every screen and every undo agree.
  */
-export type ItemKind = 'CHEST' | 'HEART' | 'SHIELD' | 'TRAP' | 'WEAK';
-export interface BoardItem { kind: ItemKind; segment: number }
+export type ItemKind = 'CHEST' | 'HEART' | 'SHIELD' | 'TRAP' | 'WEAK' | 'RARE' | 'ALTAR';
+export interface BoardItem { kind: ItemKind; segment: number; /** Only there for this turn (lucky clover). */ extra?: true }
 export type Weapon = 'SWORD' | 'BOMB' | 'FANGS';
 export type Gear = Weapon | 'SHIELD';
 export const WEAPONS: Weapon[] = ['SWORD', 'BOMB', 'FANGS'];
@@ -13,7 +13,7 @@ export const WEAPON_NAME: Record<Weapon, string> = { SWORD: 'Magic sword', BOMB:
 
 export type FxKind =
   | 'KILLER' | 'HIT' | 'OUT' | 'HEAL' | 'CHEST' | 'SHIELD' | 'BLOCK' | 'DODGE' | 'TRAP' | 'BACK' | 'STORM'
-  | 'CRIT' | 'HURT' | 'RAGE' | 'DOWN' | 'SLAIN' | 'DOOR' | 'LOST';
+  | 'CRIT' | 'HURT' | 'RAGE' | 'DOWN' | 'SLAIN' | 'DOOR' | 'LOST' | 'RARE' | 'EPIC';
 /** One big moment: who it is about, the big word, what it means, and the sentence for the caller. */
 export interface FxEvent { kind: FxKind; who: string; big: string; text: string; say: string; icon?: string }
 
@@ -25,6 +25,8 @@ export const ITEM: Record<ItemKind, { icon: string; color: string; label: string
   SHIELD: { icon: 'shield', color: '#818cf8', label: 'Shield' },
   TRAP: { icon: 'thunder-skull', color: '#a855f7', label: 'Trap' },
   WEAK: { icon: 'targeted', color: '#facc15', label: 'Weak spot' },
+  RARE: { icon: 'gems', color: '#d946ef', label: 'Rare chest' },
+  ALTAR: { icon: 'star-altar', color: '#a855f7', label: 'Altar' },
 };
 export const GEAR_ICON: Record<Gear, string> = { SWORD: 'broadsword', BOMB: 'unlit-bomb', FANGS: 'pretty-fangs', SHIELD: 'shield' };
 export const GEAR_LABEL: Record<Gear, string> = { ...WEAPON_NAME, SHIELD: 'Shield' };

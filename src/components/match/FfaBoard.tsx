@@ -12,7 +12,7 @@ import type { ReactNode } from 'react';
 import { ffaHandicaps, ffaLabels, ffaOut, ffaRanking, ffaScore, ffaView, wheelSeconds, type FfaGame, type FfaView } from '../../engine/ffa.ts';
 import { ffaWhere, legName } from '../../engine/ffaGames.ts';
 import { BossStrip } from './BossBoard.tsx';
-import { GearIcons, ItemLegend } from './GameIcon.tsx';
+import { GearIcons, ItemLegend, RelicIcons, RelicList } from './GameIcon.tsx';
 import { dartLabel, type Multiplier } from '../../engine/scoring.ts';
 import { useKeypadPrefs } from '../../hooks/useKeypadPrefs.ts';
 import { DartKeypad } from './DartKeypad.tsx';
@@ -106,6 +106,7 @@ export function FfaBoard({ game, size = 'md', routes }: { game: FfaGame; size?: 
               {game.config.legsToWin < 2 && plain && <>{legName(game.config)}s {view.legsWon[i]} · </>}{underScore(game, view, i)}
               {last && plain && <> · last {last.bust ? 'BUST' : last.scored}</>}
             </p>
+            {!!view.boss?.relics?.[i]!.length && <p className={xl ? 'text-4xl' : 'text-xl'}><RelicIcons own={view.boss.relics[i]} className="justify-center" /></p>}
             {active && (
               <>
               <div className="flex justify-center gap-1 pt-1">
@@ -129,6 +130,7 @@ export function FfaBoard({ game, size = 'md', routes }: { game: FfaGame; size?: 
         );
       })}
       <div className="col-span-full empty:hidden"><ItemLegend view={view} className={xl ? 'text-3xl' : 'text-sm'} /></div>
+      {!xl && <div className="col-span-full empty:hidden"><RelicList relics={view.boss?.relics?.flat() ?? []} title="What the items do" /></div>}
     </div>
   );
 }
@@ -269,7 +271,7 @@ function FfaCompact({ game, routes, onDart, pad }: { game: FfaGame; routes?: rea
         <VisitSlotsRow game={game} />
       </div>
       {/* Beside the monster, so the keypad keeps its room. */}
-      {view.boss ? <div className="flex items-center gap-2 max-sm:flex-col"><div className="min-w-0 flex-1 max-sm:w-full"><BossStrip boss={view.boss} /></div><ItemLegend view={view} className="text-sm sm:max-w-[45%]" /></div> : <ItemLegend view={view} />}
+      {view.boss ? <div className="flex items-center gap-2 max-sm:flex-col"><div className="min-w-0 flex-1 max-sm:w-full"><BossStrip boss={view.boss} /></div><ItemLegend view={view} className="text-sm sm:max-w-[45%]" short={view.items!.length > 4 ? 'always' : undefined} /></div> : <ItemLegend view={view} />}
       <div className="grid shrink-0 overflow-hidden rounded-md border border-border-subtle" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
         {ffaLabels(game.config).map((name, i) => {
           const active = view.current === i;
@@ -339,10 +341,10 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
             ))}
           </div>
           {game.config.game === 'TENNIS' && <p className="text-xl">{underScore(game, view, me)}</p>}
-          <ItemLegend view={view} short />
+          <ItemLegend view={view} short="phone" />
           <p className="text-xl font-semibold">{view.hint ?? `Avg ${view.stats[me]!.average.toFixed(1)} · Leg ${view.leg + 1}`}</p>
           {mine.length > 0 && (
-            <ul className="min-h-0 w-full flex-1 space-y-1 overflow-y-auto text-xl">
+            <ul className={`min-h-0 w-full flex-1 space-y-1 overflow-y-auto text-xl ${view.gear ? 'max-lg:hidden' : ''}`}>
               {mine.map((v) => (
                 <li key={v.visitIndex} className="flex justify-between gap-2 rounded-md bg-white/70 px-3 py-1.5">
                   <span className="truncate font-mono">{v.darts.map((d) => dartLabel(d)).join(' ')}</span>

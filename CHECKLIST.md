@@ -119,6 +119,7 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 - [ ] 7.13 **Tennis** extras on the real stage: the ace, failed serve, net and out animations look and sound right with the caller on, the ball stands beside the server, and a game with sets and "Respect doubles and triples" works
 - [ ] 7.14 **Killer** with Style: Chaos (Admin > Free-for-all > Killer): the numbers for chest, heart, shield and trap are readable from the oche, the animations and their sounds are not too long or too loud, and a game with your group does not drag on
 - [ ] 7.15 **Monster (co-op)**, one monster fight and one dungeon on the real board: it is clear which number dodges, the doors (left or right half of the board) work with AutoDarts, and Normal feels neither too easy nor too hard
+- [ ] 7.16 **Dungeon with floors and rare items**: play a run of 2 floors; the animations of rare and epic finds look and sound right, everybody understands their items (guest phones: What the items do), and Normal is hard enough
 
 ## 8. Remote play (two phones at two boards, real Supabase)
 

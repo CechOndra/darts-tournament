@@ -2,7 +2,7 @@
 
 Pictures (`.svg`): [game-icons.net](https://game-icons.net), CC BY 3.0, see CREDITS.md. They are white, the app colours them.
 
-Sounds (`.mp3`): all from freesound.org, CC0 (public domain), cut to at most 2.4 seconds. The number is the page: `https://freesound.org/s/<number>`.
+Sounds (`.mp3`): all from freesound.org, CC0 (public domain), cut to a few seconds. The number is the page: `https://freesound.org/s/<number>`.
 
 | File | Plays when | Number |
 | --- | --- | --- |
@@ -24,3 +24,5 @@ Sounds (`.mp3`): all from freesound.org, CC0 (public domain), cut to at most 2.4
 | `door` | The next room | 125957 |
 | `down` | A player is down | 159408 |
 | `lost` | The team loses | 178876 |
+| `rare` | A rare item | 659677 |
+| `epic` | An epic item | 878617 |
