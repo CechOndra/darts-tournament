@@ -151,6 +151,8 @@ export interface FfaView {
   scores?: (string | number)[];
   badges?: { text: string; skull: boolean; label: string }[];
   hint?: string;
+  /** Ludo: the points that send each player back to 0, null when out of reach. */
+  reach?: (number | null)[];
   aims?: Aim[];
   /** The most recent finished visit with its leg (what memes and the caller react to). */
   lastCompleted: { visit: FfaVisit; leg: FfaVisit[] } | null;

@@ -1,5 +1,5 @@
 import { useIsPhone } from '../../pages/scorer/PhoneScorer.tsx';
-import { Skull, Trophy } from 'lucide-react';
+import { Crosshair, Skull, Trophy } from 'lucide-react';
 import { checkoutLines } from '../../engine/checkout.ts';
 import { DEFAULT_RULES } from '../../engine/defaults.ts';
 import type { FinishType } from '../../engine/types.ts';
@@ -39,6 +39,17 @@ export function PlayerBadge({ view, i }: { view: FfaView; i: number }) {
   );
 }
 
+/** Ludo: the points that send this player back to 0, while in reach of the thrower. As big as the text around it. */
+export function ReachTag({ view, i }: { view: FfaView; i: number }) {
+  const points = view.reach?.[i];
+  if (!points) return null;
+  return (
+    <span role="img" aria-label={`${points} sends this player back to 0`} className="inline-flex shrink-0 items-center gap-[0.2em] rounded-md bg-amber-400 px-[0.3em] font-display leading-tight font-bold text-slate-900 tabular-nums">
+      <Crosshair className="size-[0.85em]" aria-hidden />{points}
+    </span>
+  );
+}
+
 /** Players with their own start or finish. Nothing without handicaps. */
 export function FfaHandicaps({ game }: { game: FfaGame }) {
   const text = ffaHandicaps(game.config);
@@ -64,6 +75,8 @@ export function FfaBoard({ game, size = 'md', routes }: { game: FfaGame; size?: 
         const last = view.lastVisit[i];
         return (
           <div key={i} aria-current={active} className={`surface space-y-1 p-3 text-center ${xl ? (many ? 'space-y-2 p-5' : 'space-y-3 p-8') : ''} ${active ? '!bg-sky-100 text-slate-900 ring-2 ring-sky-300' : ''} ${done && view.winner === i ? 'ring-4 ring-accent-success' : ''}`}>
+            {/* The line is always there, so the cards do not jump. */}
+            {view.reach && <div className={`flex items-center justify-center ${xl ? 'h-16 text-5xl' : 'h-7 text-xl'}`}><ReachTag view={view} i={i} /></div>}
             <div className="flex items-center justify-center gap-2">
               {game.config.photos && (game.config.ids?.[i] || game.config.avatars?.[i]) && <Avatar name={name} src={game.config.avatars?.[i] ?? null} size={xl ? (many ? 72 : 120) : 44} />}
               <LegDots game={game} won={view.legsWon[i]!} vertical active={active} />
@@ -244,7 +257,7 @@ function FfaCompact({ game, routes, onDart, pad }: { game: FfaGame; routes?: rea
               </div>
               <p className={`w-full truncate font-display tracking-wide uppercase ${n > 5 ? 'text-xs' : 'text-sm'}`}><PlayerBadge view={view} i={i} /> {name}</p>
               <p className={`font-display leading-none font-bold tabular-nums ${n > 5 ? 'text-3xl' : 'text-5xl'}`}>{ffaScore(view, i)}</p>
-              <p className={`w-full truncate ${active ? '' : 'text-text-muted'} ${n > 5 ? 'text-[0.65rem]' : 'text-xs'}`}>Avg {view.stats[i]!.average.toFixed(1)}</p>
+              {view.reach?.[i] ? <p className="h-5 text-sm"><ReachTag view={view} i={i} /></p> : <p className={`w-full truncate ${view.reach ? 'h-5' : ''} ${active ? '' : 'text-text-muted'} ${n > 5 ? 'text-[0.65rem]' : 'text-xs'}`}>Avg {view.stats[i]!.average.toFixed(1)}</p>}
             </div>
           );
         })}
@@ -276,9 +289,9 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
             <LegDots game={game} won={view.legsWon[i]!} vertical />
             <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate font-display text-base tracking-wide uppercase"><PlayerBadge view={view} i={i} /> {labels[i]}</p>
-              {/* Three hearts do not fit a narrow phone column at full size. */}
-              <p className={`font-display text-4xl font-bold tabular-nums ${game.config.game === 'KILLER' && others.length > 3 ? 'max-sm:text-[0.7rem]' : ''}`}>{ffaScore(view, i)}</p>
-              <p className="truncate text-sm text-text-muted">Avg {view.stats[i]!.average.toFixed(1)}{view.lastVisit[i] && <> · {view.lastVisit[i]!.bust ? 'BUST' : view.lastVisit[i]!.scored}</>}</p>
+              {/* Three hearts or three digits do not fit a narrow phone column at full size. */}
+              <p className={`font-display text-4xl font-bold tabular-nums ${game.config.game === 'KILLER' && others.length > 3 ? 'max-sm:text-[0.7rem]' : others.length > 4 ? 'max-sm:text-lg' : ''}`}>{ffaScore(view, i)}</p>
+              {view.reach?.[i] ? <p className="h-6 text-lg max-sm:text-xs"><ReachTag view={view} i={i} /></p> : <p className={`truncate text-sm text-text-muted ${view.reach ? 'h-6' : ''}`}>Avg {view.stats[i]!.average.toFixed(1)}{view.lastVisit[i] && <> · {view.lastVisit[i]!.bust ? 'BUST' : view.lastVisit[i]!.scored}</>}</p>}
             </div>
           </div>
         ))}

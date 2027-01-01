@@ -67,19 +67,26 @@ describe('ludo', () => {
     const game = newFfa({ ...ludo, names: ['A', 'B'], startingScore: 700, legsToWin: 2 });
     expect(points(play(game, ...visits(2)))).toEqual(['0/7', '1/7']);
     const six = play(game, ...visits(13));
-    expect([points(six), scores(six), ffaView(six).hint]).toEqual([['6/7', '6/7'], [40, 0], '40 sends A back and wins']);
+    expect([points(six), scores(six), ffaView(six).hint]).toEqual([['6/7', '6/7'], [40, 0], '700 to win, or send anyone back']);
     const won = play(six, S(20, 2)); // the 7th point ends the leg at once
     expect(ffaView(won)).toMatchObject({ legsWon: [0, 1], leg: 1, scores: [0, 0] });
     expect([points(won), call(won), ffaView(won).lastCompleted!.visit.sentBack]).toEqual([['0/7', '0/7'], 'Leg B', 1]);
     expect(points(ffaUndo(won))).toEqual(['6/7', '6/7']);
   });
 
-  it('a miss captures nobody, the hint names who is one dart away, and going over the target wins', () => {
+  it('a miss captures nobody, everyone within 60 shows what sends them back, and going over the target wins', () => {
     const g = play(newFfa(ludo), S(20, 2), M, M, S(19), S(11), M);
     expect(scores(g)).toEqual([40, 30, 0]);
     const c = play(g, S(20), M, M); // C 20, then A is up on 40
     expect(ffaView(c).hint).toBe('261 to win');
-    expect(ffaView(play(c, M, M, M)).hint).toBe('10 sends A back');
+    expect(ffaView(c).reach).toEqual([null, null, null]); // B is 90 behind A on the last two digits, C is safe
+    const b = play(c, M, M, M);
+    expect(ffaView(b)).toMatchObject({ current: 1, reach: [10, null, null], hint: '271 to win', aims: [{ segment: 10 }] });
+    // Too far for one dart still shows, but the board does not light. Each dart updates it, and past 60 it is gone.
+    const far = play(newFfa(ludo), S(20, 3), S(19), M, S(20), S(16), M, M, M, M, M, M, M); // A 79, B 36 to throw
+    expect(ffaView(far)).toMatchObject({ current: 1, reach: [43, null, null], aims: [] });
+    expect(ffaView(play(far, S(3))).reach).toEqual([40, null, null]);
+    expect(ffaView(play(newFfa(ludo), S(20, 3), S(1), M, M)).reach).toEqual([null, null, null]); // 61 away
     const over = play(newFfa({ ...ludo, startingScore: 101 }), S(20, 3), S(20, 3));
     expect(ffaView(over)).toMatchObject({ winner: 0, scores: [120, 0, 0] });
   });
