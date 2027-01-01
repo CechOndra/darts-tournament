@@ -511,7 +511,7 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
             {folder && !folder.ready && <Button size="sm" variant="gold" onClick={() => void pickFolder(() => savedFolder(true))}>Allow clip folder</Button>}
             <Button size="sm" onClick={() => void pickFolder(chooseFolder)}>{folder ? 'Choose another folder' : 'Choose folder'}</Button>
             {folder && <Button size="sm" variant="ghost" onClick={() => void forgetFolder().then(() => setFolder(null)).catch(() => setMessage('Local storage unavailable.'))}>Stop using it</Button>}
-          </div> : <p>Needs Chrome or Edge on this laptop.</p>}
+          </div> : <p>Needs Chrome or Edge on this laptop. In Brave, open <span className="select-all break-all font-mono text-sm">brave://flags/#file-system-access-api</span>, choose Enabled, then Relaunch.</p>}
           <p className="text-xs text-text-muted">{folder
             ? folder.ready ? 'Every saved clip is also copied here, in a folder per event and match. Deleting a clip in the app leaves the file.' : 'The browser wants your permission again. Clips saved until then are copied when you allow it.'
             : 'Choose a folder once, such as a new folder Darts in Videos, and every saved clip is also copied there as a file.'}</p>
