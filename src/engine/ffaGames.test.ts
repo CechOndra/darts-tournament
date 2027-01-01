@@ -57,6 +57,10 @@ describe('ludo', () => {
     expect(ffaView(g).lastCompleted!.visit.sentBack).toBe(3);
     const low = play(newFfa(ludo), S(20), M, M, S(20), M, M);
     expect(scores(low)).toEqual([20, 20, 0]);
+    // Only 0-29 is safe: 107 goes back when somebody lands on 7.
+    const high = play(newFfa(ludo), S(20, 3), S(20, 2), S(7));
+    expect(ffaView(high)).toMatchObject({ current: 1, reach: [7, null, null], aims: [{ segment: 7 }] });
+    expect(scores(play(high, S(7)))).toEqual([0, 7, 0]);
   });
 
   it('every player sent back is a point, 7 points win the leg, and a new leg starts from 0', () => {

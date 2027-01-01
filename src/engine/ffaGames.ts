@@ -13,6 +13,7 @@ import { dartPoints, isDoubleDart } from './scoring.ts';
  */
 export type FfaGameType = 'KILLER' | 'LUDO' | 'TENNIS';
 export const KILLER_LIVES = 3;
+/** Only the player being hit is safe under this; a thrower on 7 still sends 407 back. */
 export const LUDO_SAFE = 30;
 export const LUDO_POINTS = 7;
 /** The screens show what sends a player back from this many points away. */
@@ -96,7 +97,7 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
     } else if (game === 'LUDO') {
       score[p]! += points;
       if (score[p]! >= config.startingScore) legWinner = p;
-      else if (points && score[p]! >= LUDO_SAFE) {
+      else if (points) {
         for (let i = 0; i < n; i++) {
           if (i === p || score[i]! < LUDO_SAFE || score[i]! % 100 !== score[p]! % 100) continue;
           score[i] = 0;
@@ -187,7 +188,7 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
     // What sends each opponent back, if it is not more than one dart can score.
     reach = score.map((other, i) => {
       const gap = (other - me + 1000) % 100;
-      return i !== current && other >= LUDO_SAFE && gap > 0 && gap <= LUDO_REACH && me + gap >= LUDO_SAFE && me + gap < config.startingScore ? gap : null;
+      return i !== current && other >= LUDO_SAFE && gap > 0 && gap <= LUDO_REACH && me + gap < config.startingScore ? gap : null;
     });
     // The board lights the ones a single dart can do.
     aims = reach.flatMap((gap) => (gap && bestCheckout(gap, 1, 'STRAIGHT_OUT')?.darts.slice(0, 1).map(exact)) || []);
