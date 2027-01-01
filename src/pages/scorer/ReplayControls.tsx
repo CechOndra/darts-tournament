@@ -562,10 +562,9 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
             <Button size="sm" disabled={!reel.length} onClick={() => setReelPreview({ clips: withCloseUps(reel, prefs.zoom), rate: prefs.rate, overlay: prefs.overlay })}>Preview reel</Button>
             <Button size="sm" disabled={!reel.length} onClick={() => showOnStage(tournament, reel, prefs)}>Play reel on Stage</Button>
             <Button size="sm" variant="ghost" onClick={() => showOnStage(tournament, [], prefs)}>Stop Stage playback</Button>
-            <Button size="sm" disabled={!reel.length || !!rec} busy={exporting} onClick={() => void exportFile(reel, state.meta?.kind ? 'Match highlights' : 'Tournament highlights')}>Export as one file</Button>
+            <Button size="sm" disabled={!reel.length} busy={exporting} onClick={() => void exportFile(reel, state.meta?.kind ? 'Match highlights' : 'Tournament highlights')}>Export as one file</Button>
           </div>
-          <p className="text-xs text-text-muted">180s, checkouts and big visits from this tournament, oldest first. Tick In reel to add any other clip, such as a treble, or to remove one.
-            {rec ? ' Stop the buffer to export.' : ' The file has the close-ups, but not the player and score bar.'}</p>
+          <p className="text-xs text-text-muted">180s, checkouts and big visits from this tournament, oldest first. Tick In reel to add any other clip, such as a treble, or to remove one. The file has the close-ups, but not the player and score bar.</p>
         </section>
         <SharedClips shared={shared} />
         <h3 className="font-display uppercase">Tournament clips · {clips.length}</h3>

@@ -84,9 +84,13 @@ async function closeUpVideo({ video, ...point }: NonNullable<Clip['closeUp']>): 
 
 /** One clip as a file to keep, with its close-up at the end. */
 export async function clipFile(clip: Clip, zoom: boolean): Promise<Blob> {
-  if (!zoom || !clip.closeUp) return clip.video;
-  const mux = new Muxer({ target: new ArrayBufferTarget(), ...format([clip]) });
-  await joinClips([clip], mux, closeUpVideo);
+  return zoom && clip.closeUp ? reelFile([clip], zoom) : clip.video;
+}
+
+/** Clips joined into one WebM in memory. */
+export async function reelFile(clips: Clip[], zoom: boolean): Promise<Blob> {
+  const mux = new Muxer({ target: new ArrayBufferTarget(), ...format(clips) });
+  await joinClips(clips, mux, zoom ? closeUpVideo : undefined);
   return new Blob([mux.target.buffer], { type: 'video/webm' });
 }
 

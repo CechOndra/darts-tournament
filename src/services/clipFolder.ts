@@ -1,6 +1,6 @@
 import type { TournamentState } from '../engine/state.ts';
 import { clipName, eventFolder, matchFolder } from './clipNames.ts';
-import { clipFile, clipStore, exportReel, type Clip } from './replay.ts';
+import { clipFile, clipStore, exportReel, reelFile, type Clip } from './replay.ts';
 
 /** Chrome and Edge only; TypeScript does not know these yet. */
 type Folder = FileSystemDirectoryHandle & Record<'queryPermission' | 'requestPermission', (o: { mode: 'readwrite' }) => Promise<PermissionState>>;
@@ -110,12 +110,20 @@ export const fileClips = (tournament: string, state: TournamentState, zoom: bool
 const fileReel = (clips: Clip[], state: TournamentState, zoom: boolean, name: string, matchId?: string) => inTurn(async () =>
   write(await folderFor(state, clips[0]!.at, matchId), name, stream => exportReel(clips, stream, zoom)));
 
-/** Save clips as one video: into the clip folder, or where the host picks. Returns what to tell the host. */
+/** Save clips as one video: into the clip folder, where the host picks, or as a normal download. Returns what to tell the host. */
 export async function saveReel(clips: Clip[], state: TournamentState, zoom: boolean, name: string, matchId?: string): Promise<string> {
   if ((await savedFolder())?.ready) return fileReel(clips, state, zoom, name, matchId);
   const pick = (window as { showSaveFilePicker?: (options: object) => Promise<FileSystemFileHandle> }).showSaveFilePicker;
-  if (!pick) throw Error('Use Chrome or Edge to save the video.');
-  const file = await pick({ suggestedName: eventFolder(state, clips[0]!.at) + ' - ' + name + '.webm', types: [{ accept: { 'video/webm': ['.webm'] } }] });
+  const full = eventFolder(state, clips[0]!.at) + ' - ' + name + '.webm';
+  if (!pick) {
+    // Brave and Firefox cannot write to disk bit by bit.
+    // shortcut: the whole video is in memory first, stream it if reels of an hour or more are wanted.
+    const url = URL.createObjectURL(await reelFile(clips, zoom));
+    Object.assign(document.createElement('a'), { href: url, download: full }).click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return full + ' is in your downloads';
+  }
+  const file = await pick({ suggestedName: full, types: [{ accept: { 'video/webm': ['.webm'] } }] });
   await exportReel(clips, await file.createWritable(), zoom);
   return clips.length + (clips.length === 1 ? ' clip' : ' clips');
 }
