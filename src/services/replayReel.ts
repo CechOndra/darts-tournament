@@ -38,7 +38,8 @@ export const clipsOf = (clips: Clip[], event: string, match?: string): Clip[] =>
   clips.filter(c => (c.tournament === event || c.tournament === event + ':2') && (match === undefined || c.match === match));
 
 /** Track numbers in the files our recorder writes. */
-const PICTURE = 1, SOUND = 2;
+const PICTURE = 1;
+export const SOUND = 2;
 
 export const SOUND_FORMAT = { codec: 'A_OPUS', numberOfChannels: 1, sampleRate: 48_000 };
 /** Length of one Opus packet (ms), as Chrome makes them. */

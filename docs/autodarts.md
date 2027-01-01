@@ -97,12 +97,12 @@ Clips live in the browser's own storage. In **Replays > Clip folder**, press **C
 Darts/
   2026-12-24 Christmas Cup/
     Semifinal - Tom vs Eva/
-      20-41-07 Tom - 140.webm
-      20-46-52 Eva - Checkout 76.webm
-      Match highlights.webm
-    Tournament highlights.webm
+      20-41-07 Tom - 140.mp4
+      20-46-52 Eva - Checkout 76.mp4
+      Match highlights.mp4
+    Tournament highlights.mp4
   2026-12-24 Marek vs Lucie/
-    21-15-30 Marek - 180.webm
+    21-15-30 Marek - 180.mp4
 ```
 
 A single match or a free-for-all has one folder. A name that is taken gets a number, so nothing is overwritten. Highlight videos go to the same place without asking where. After a restart the browser can want permission again: press **Allow clip folder** in the bar, and the clips saved meanwhile are copied. Deleting a clip in the app leaves its file.

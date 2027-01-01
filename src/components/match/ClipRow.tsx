@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { clipName, dayOf } from '../../services/clipNames.ts';
-import { clipFile, type Clip } from '../../services/replay.ts';
+import { keptFile, type Clip } from '../../services/replay.ts';
 import type { ReplayPrefs } from '../../services/replayPlayback.ts';
 import { Button } from '../ui.tsx';
 
@@ -13,12 +13,11 @@ export function ClipRow({ clip, prefs, inReel, include, remove, onStage, share, 
   const [sharing, setSharing] = useState(false);
   async function download() {
     setMaking(true);
-    // Whatever goes wrong with the close-up, the clip itself can always be kept.
-    const file = await clipFile(clip, prefs.zoom).catch(() => clip.video);
+    const { video, ending } = await keptFile(clip, prefs);
     setMaking(false);
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(file);
-    link.download = dayOf(clip.at) + ' ' + clipName(clip) + '.webm';
+    link.href = URL.createObjectURL(video);
+    link.download = dayOf(clip.at) + ' ' + clipName(clip) + ending;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
   }

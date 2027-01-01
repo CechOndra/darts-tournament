@@ -1,6 +1,6 @@
 import type { TournamentState } from '../engine/state.ts';
 import { clipName, eventFolder, matchFolder } from './clipNames.ts';
-import { clipFile, clipStore, exportReel, reelFile, type Clip } from './replay.ts';
+import { clipStore, exportReel, keptFile, reelFile, reelMp4, type Clip } from './replay.ts';
 
 /** Chrome and Edge only; TypeScript does not know these yet. */
 type Folder = FileSystemDirectoryHandle & Record<'queryPermission' | 'requestPermission', (o: { mode: 'readwrite' }) => Promise<PermissionState>>;
@@ -76,8 +76,8 @@ async function folderFor(state: TournamentState, at: number, matchId?: string): 
 }
 
 /** Make a new file. One that fails is taken away again. Returns its name. */
-async function write(dir: FileSystemDirectoryHandle, name: string, fill: (stream: FileSystemWritableFileStream) => Promise<void>) {
-  const full = await freeName(dir, name, '.webm');
+async function write(dir: FileSystemDirectoryHandle, name: string, ending: string, fill: (stream: FileSystemWritableFileStream) => Promise<void>) {
+  const full = await freeName(dir, name, ending);
   const file = await dir.getFileHandle(full, { create: true });
   try { await fill(await file.createWritable()); }
   catch (e) {
@@ -90,40 +90,43 @@ async function write(dir: FileSystemDirectoryHandle, name: string, fill: (stream
 // One at a time, also between scorer tabs: names are checked before they are used.
 const inTurn = <T>(work: () => Promise<T>): Promise<T> => navigator.locks.request('darts-go-files', work) as Promise<T>;
 
+async function put(stream: FileSystemWritableFileStream, video: Blob) {
+  try { await stream.write(video); await stream.close(); }
+  catch (e) { await stream.abort().catch(() => undefined); throw e; }
+}
+
+/** How files are saved: with the close-ups, and as MP4 or as the WebM it was recorded in. */
+export interface FileStyle { zoom: boolean; mp4: boolean }
+
 /** Copy every clip of this event that is not in the folder yet. Ones that failed earlier get another try. */
-export const fileClips = (tournament: string, state: TournamentState, zoom: boolean) => inTurn(async () => {
+export const fileClips = (tournament: string, state: TournamentState, style: FileStyle) => inTurn(async () => {
   const waiting = (await clipStore('list', tournament)).filter(c => !c.filed).reverse();
   for (const clip of waiting) {
     const dir = await folderFor(state, clip.at, clip.match);
-    // Whatever goes wrong with the close-up, the clip itself can always be kept.
-    const video = await clipFile(clip, zoom).catch(() => clip.video);
-    await write(dir, clipName(clip), async stream => {
-      try { await stream.write(video); await stream.close(); }
-      catch (e) { await stream.abort().catch(() => undefined); throw e; }
-    });
+    const { video, ending } = await keptFile(clip, style);
+    await write(dir, clipName(clip), ending, stream => put(stream, video));
     await clipStore('filed', tournament, clip);
   }
   return waiting.length;
 });
 
-/** Write a highlight video into the event's folder, or into the match's. */
-const fileReel = (clips: Clip[], state: TournamentState, zoom: boolean, name: string, matchId?: string) => inTurn(async () =>
-  write(await folderFor(state, clips[0]!.at, matchId), name, stream => exportReel(clips, stream, zoom)));
-
 /** Save clips as one video: into the clip folder, where the host picks, or as a normal download. Returns what to tell the host. */
-export async function saveReel(clips: Clip[], state: TournamentState, zoom: boolean, name: string, matchId?: string): Promise<string> {
-  if ((await savedFolder())?.ready) return fileReel(clips, state, zoom, name, matchId);
+export async function saveReel(clips: Clip[], state: TournamentState, { zoom, mp4 }: FileStyle, name: string, matchId?: string): Promise<string> {
+  const ending = mp4 ? '.mp4' : '.webm';
+  // shortcut: an MP4 or a download is in memory as a whole first, stream it if reels of an hour or more are wanted.
+  const make = () => (mp4 ? reelMp4 : reelFile)(clips, zoom);
+  const fill = async (stream: FileSystemWritableFileStream) => mp4 ? put(stream, await make()) : exportReel(clips, stream, zoom);
+  if ((await savedFolder())?.ready) return inTurn(async () => write(await folderFor(state, clips[0]!.at, matchId), name, ending, fill));
   const pick = (window as { showSaveFilePicker?: (options: object) => Promise<FileSystemFileHandle> }).showSaveFilePicker;
-  const full = eventFolder(state, clips[0]!.at) + ' - ' + name + '.webm';
+  const full = eventFolder(state, clips[0]!.at) + ' - ' + name + ending;
   if (!pick) {
     // Brave and Firefox cannot write to disk bit by bit.
-    // shortcut: the whole video is in memory first, stream it if reels of an hour or more are wanted.
-    const url = URL.createObjectURL(await reelFile(clips, zoom));
+    const url = URL.createObjectURL(await make());
     Object.assign(document.createElement('a'), { href: url, download: full }).click();
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     return full + ' is in your downloads';
   }
-  const file = await pick({ suggestedName: full, types: [{ accept: { 'video/webm': ['.webm'] } }] });
-  await exportReel(clips, await file.createWritable(), zoom);
+  const file = await pick({ suggestedName: full, types: [{ accept: { [mp4 ? 'video/mp4' : 'video/webm']: [ending] } }] });
+  await fill(await file.createWritable());
   return clips.length + (clips.length === 1 ? ' clip' : ' clips');
 }

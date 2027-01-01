@@ -373,7 +373,7 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
       const now = await savedFolder();
       setFolder(now);
       const latest = transport.getSnapshot()?.state;
-      if (now?.ready && latest) await fileClips(tournament, latest, options.current.prefs.zoom);
+      if (now?.ready && latest) await fileClips(tournament, latest, options.current.prefs);
     } catch (e) { setMessage('Clip saved in the app, but not in the folder. ' + (e as Error).message); }
   }
   async function pickFolder(get: () => Promise<ClipFolder | null>) {
@@ -390,7 +390,7 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
   }
   async function exportFile(list: Clip[], name: string, matchId?: string) {
     setExporting(true);
-    try { setMessage('Video saved · ' + await saveReel(list, state, prefs.zoom, name, matchId)); }
+    try { setMessage('Video saved · ' + await saveReel(list, state, prefs, name, matchId)); }
     catch (e) { if ((e as Error).name !== 'AbortError') setMessage('Export failed. ' + (e as Error).message); }
     finally { setExporting(false); }
   }
@@ -564,6 +564,13 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
             <Button size="sm" variant="ghost" onClick={() => showOnStage(tournament, [], prefs)}>Stop Stage playback</Button>
             <Button size="sm" disabled={!reel.length} busy={exporting} onClick={() => void exportFile(reel, state.meta?.kind ? 'Match highlights' : 'Tournament highlights')}>Export as one file</Button>
           </div>
+          <label className="flex flex-wrap items-center gap-2 font-semibold">Save files as
+            <select className="rounded-md bg-bg-elevated p-2" value={prefs.mp4 ? 'mp4' : 'webm'} onChange={e => updatePrefs({ mp4: e.target.value === 'mp4' })}>
+              <option value="mp4">MP4 (plays everywhere)</option>
+              <option value="webm">WebM (saves faster)</option>
+            </select>
+            <span className="text-xs font-normal text-text-muted">For single downloads, joined videos and the clip folder.</span>
+          </label>
           <p className="text-xs text-text-muted">180s, checkouts and big visits from this tournament, oldest first. Tick In reel to add any other clip, such as a treble, or to remove one. The file has the close-ups, but not the player and score bar.</p>
         </section>
         <SharedClips shared={shared} />

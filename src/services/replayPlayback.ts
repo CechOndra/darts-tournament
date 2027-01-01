@@ -40,6 +40,8 @@ export interface ReplayPrefs {
   visits: number;
   /** Also save a visit whose last dart is a treble 17 to 20. */
   trebles: boolean;
+  /** Save files as MP4. Off = WebM, as recorded, which is quicker. */
+  mp4: boolean;
 }
 
 export const replayRate = (value: unknown) => RATES.find(rate => rate === value) ?? 1;
@@ -75,6 +77,7 @@ export function readPrefs(saved: any): ReplayPrefs {
     seconds: LENGTHS.find(seconds => seconds === saved?.seconds) ?? 10,
     visits: VISITS.find(points => points === saved?.visits) ?? 0,
     trebles: saved?.trebles !== false,
+    mp4: saved?.mp4 !== false,
   };
 }
 

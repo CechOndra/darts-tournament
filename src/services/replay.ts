@@ -3,7 +3,7 @@ import { ArrayBufferTarget, FileSystemWritableFileStreamTarget, Muxer } from 'we
 import { paintReplay, type Corner, type Layout } from './replayLayout.ts';
 import { BOARD } from './autodarts.ts';
 import type { ClipInfo } from './replayMoment.ts';
-import { hasSound, joinClips, PACKET_MS, readFrames, SOUND_FORMAT, soundTrack } from './replayReel.ts';
+import { hasSound, joinClips, PACKET_MS, readFrames, SOUND, SOUND_FORMAT, soundTrack } from './replayReel.ts';
 import { CHEER_SECONDS, CLIP_SECONDS, DART_RATE, REACTION_SECONDS } from './replayPlayback.ts';
 import { boardBox, boardToPicture, zoomRect, type Point } from './replayZoom.ts';
 import type { BullDart } from '../engine/bullOff.ts';
@@ -96,26 +96,67 @@ export async function reelFile(clips: Clip[], zoom: boolean): Promise<Blob> {
 
 /** One clip as a small MP4 for phones: older iPhones cannot play WebM. Without its sound, because anyone with the guest page can watch. */
 export async function phoneVideo(clip: Clip, zoom: boolean): Promise<Blob> {
-  const config = { codec: 'avc1.4d0028', width: WIDTH, height: HEIGHT, bitrate: 1_500_000, framerate: 25 };
-  if (!(await VideoEncoder.isConfigSupported(config)).supported) throw Error('Sharing needs Chrome or Edge on this laptop.');
-  const file = await clipFile(clip, zoom).catch(() => clip.video);
-  const mux = new Mp4Muxer({ target: new Mp4Target(), video: { codec: 'avc', width: WIDTH, height: HEIGHT }, fastStart: 'in-memory', firstTimestampBehavior: 'offset' });
+  return toMp4(await clipFile(clip, zoom).catch(() => clip.video), 1_500_000, false);
+}
+
+/** Clips joined into one MP4, with their sound. */
+export const reelMp4 = async (clips: Clip[], zoom: boolean) => toMp4(await reelFile(clips, zoom), 4_000_000, hasSound(clips));
+
+/** One clip as the host wants to keep it. Whatever goes wrong with the close-up or the MP4, the clip itself can always be kept. */
+export async function keptFile(clip: Clip, { zoom, mp4 }: { zoom: boolean; mp4: boolean }): Promise<{ video: Blob; ending: '.mp4' | '.webm' }> {
+  const video = await clipFile(clip, zoom).catch(() => clip.video);
+  const better = mp4 ? await toMp4(video, 4_000_000, !!clip.sound).catch(() => null) : null;
+  return better ? { video: better, ending: '.mp4' } : { video, ending: '.webm' };
+}
+
+/** Turn a WebM of our own recorder into an MP4, which phones, editors and chat apps can open. */
+async function toMp4(webm: Blob, bitrate: number, withSound: boolean): Promise<Blob> {
+  const config = { codec: 'avc1.4d0028', width: WIDTH, height: HEIGHT, bitrate, framerate: 25 };
+  const audio = { codec: 'mp4a.40.2', sampleRate: SOUND_FORMAT.sampleRate, numberOfChannels: SOUND_FORMAT.numberOfChannels, bitrate: 96_000 };
+  const file = new Uint8Array(await webm.arrayBuffer());
+  const sound = withSound ? [...readFrames(file, SOUND)] : [];
+  if (!(await VideoEncoder.isConfigSupported(config)).supported || (sound.length && !(await AudioEncoder.isConfigSupported(audio)).supported)) throw Error('MP4 needs Chrome, Edge or Brave on this laptop.');
+  const mux = new Mp4Muxer({
+    target: new Mp4Target(), video: { codec: 'avc', width: WIDTH, height: HEIGHT }, fastStart: 'in-memory', firstTimestampBehavior: 'cross-track-offset',
+    ...(sound.length && { audio: { codec: 'aac' as const, sampleRate: audio.sampleRate, numberOfChannels: audio.numberOfChannels } }),
+  });
   let failed: unknown;
   let count = 0;
   const error = (e: unknown) => { failed ??= e; };
-  const encoder = new VideoEncoder({ output: (chunk, meta) => { try { mux.addVideoChunk(chunk, meta); } catch (e) { error(e); } }, error });
+  const write = (add: () => void) => { try { add(); } catch (e) { error(e); } };
+  const encoder = new VideoEncoder({ output: (chunk, meta) => write(() => mux.addVideoChunk(chunk, meta)), error });
   const decoder = new VideoDecoder({
     output(frame) {
       try { if (!failed) encoder.encode(frame, { keyFrame: count++ % 50 === 0 }); } finally { frame.close(); }
     },
     error,
   });
+  const soundEncoder = new AudioEncoder({ output: (chunk, meta) => write(() => mux.addAudioChunk(chunk, meta)), error });
+  const soundDecoder = new AudioDecoder({
+    output(data) {
+      try { if (!failed) soundEncoder.encode(data); } finally { data.close(); }
+    },
+    error,
+  });
+  const all = [decoder, encoder, soundDecoder, soundEncoder];
+  // Scoring and recording go on meanwhile, so keep the queues short.
+  const room = async (queued: () => number, most: number) => { while (!failed && queued() > most) await new Promise(r => setTimeout(r, 5)); };
   try {
+    if (sound.length) {
+      soundEncoder.configure(audio);
+      soundDecoder.configure({ codec: 'opus', sampleRate: audio.sampleRate, numberOfChannels: audio.numberOfChannels });
+      for (const { ms, data } of sound) {
+        await room(() => soundEncoder.encodeQueueSize + soundDecoder.decodeQueueSize, 50);
+        if (failed) break;
+        soundDecoder.decode(new EncodedAudioChunk({ type: 'key', timestamp: ms * 1000, duration: PACKET_MS * 1000, data }));
+      }
+      if (!failed) await soundDecoder.flush();
+      if (!failed) await soundEncoder.flush();
+    }
     encoder.configure(config);
     decoder.configure({ codec: 'vp8' });
-    for (const { ms, key, data } of readFrames(new Uint8Array(await file.arrayBuffer()))) {
-      // Scoring and recording go on meanwhile, so keep the queues short.
-      while (!failed && encoder.encodeQueueSize + decoder.decodeQueueSize > 8) await new Promise(r => setTimeout(r, 5));
+    for (const { ms, key, data } of readFrames(file)) {
+      await room(() => encoder.encodeQueueSize + decoder.decodeQueueSize, 8);
       if (failed) break;
       // The MP4 writer insists on a duration; it goes by the timestamps.
       decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: ms * 1000, duration: 40_000, data }));
@@ -126,8 +167,7 @@ export async function phoneVideo(clip: Clip, zoom: boolean): Promise<Blob> {
     mux.finalize();
     return new Blob([mux.target.buffer], { type: 'video/mp4' });
   } finally {
-    if (decoder.state !== 'closed') decoder.close();
-    if (encoder.state !== 'closed') encoder.close();
+    for (const coder of all) if (coder.state !== 'closed') coder.close();
   }
 }
 

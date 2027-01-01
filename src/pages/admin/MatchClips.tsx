@@ -52,7 +52,7 @@ function Clips({ clips, reload, event, match }: { clips: Clip[]; reload: Saved['
   const movie = matchMovie(clips);
   async function saveMovie() {
     setSaving(true);
-    try { setMessage('Video saved · ' + await saveReel(movie, state!, prefs.zoom, 'Match highlights', match)); }
+    try { setMessage('Video saved · ' + await saveReel(movie, state!, prefs, 'Match highlights', match)); }
     catch (e) { if ((e as Error).name !== 'AbortError') setMessage('Export failed. ' + (e as Error).message); }
     finally { setSaving(false); }
   }
