@@ -4,7 +4,7 @@ import { ffaLabels, ffaOut, ffaScore, ordinal, ffaView, type FfaGame } from '../
 import { MATCH_RULES } from '../../engine/oneOff.ts';
 import { dartPoints } from '../../engine/scoring.ts';
 import type { FinishType } from '../../engine/types.ts';
-import { KillerBadge } from './FfaBoard.tsx';
+import { PlayerBadge } from './FfaBoard.tsx';
 import { FinishPanel, LegDots, Photo, px, StageDartboard, Stat, useHeld, VisitWindow } from './StageBoardParts.tsx';
 
 /** Free-for-all stage around a drawn dartboard: everyone at the sides (BOARD), or the thrower large and the rest below (SPOTLIGHT). */
@@ -33,7 +33,7 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
         <div className={`flex min-w-0 items-center ${tall ? 'flex-col' : ''}`} style={{ gap: px(narrow ? 8 : 14) }}>
           {!narrow && photo(i, tall ? 170 : Math.min(84, score * 0.55))}
           <p className={`min-w-0 truncate font-display font-bold uppercase ${tall ? 'max-w-full' : 'flex-1'}`} style={{ fontSize: px(tall ? 64 : Math.min(48, 16 + score / 5)) }}>{names[i]}</p>
-          <span style={{ fontSize: px(narrow ? 30 : tall ? 64 : 44) }}><KillerBadge view={view} i={i} /></span>
+          <span style={{ fontSize: px(narrow ? 30 : tall ? 64 : 44) }}><PlayerBadge view={view} i={i} /></span>
           {dots(i, narrow ? 10 : tall ? 24 : 16)}
         </div>
         <div className={`flex ${tall ? 'flex-col items-center' : 'items-end justify-between'}`} style={{ gap: px(14) }}>
@@ -69,7 +69,7 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
               <div className="flex min-w-0 items-center" style={{ gap: px(20) }}>
                 {photo(me, 96)}
                 <p className="min-w-0 flex-1 truncate font-display font-bold uppercase" style={{ fontSize: px(64) }}>{names[me]}</p>
-                <span style={{ fontSize: px(64) }}><KillerBadge view={view} i={me} /></span>
+                <span style={{ fontSize: px(64) }}><PlayerBadge view={view} i={me} /></span>
                 {dots(me, 24)}
               </div>
               <div className="flex items-end justify-between">

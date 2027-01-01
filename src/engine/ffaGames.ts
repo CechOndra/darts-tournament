@@ -6,13 +6,15 @@ import { dartPoints, isDoubleDart } from './scoring.ts';
 /**
  * The free-for-all games that are not X01. They fill the same view, so the wheel, undo, screens and sounds work for all.
  * KILLER: hit your own number to become a killer, then the others' numbers to take their lives; the last one alive wins.
- * LUDO: count up to the target; the same last two digits as somebody else sends that player back to 0 (under 30 is safe).
+ * LUDO: count up to the target; the same last two digits as somebody else sends that player back to 0 (under 30 is safe)
+ *   and earns a point; 7 points win too.
  * TENNIS: two players, three darts to hit the ball. The server hits any of 15-20 or bull, the receiver has to hit the same,
  *   then the server one higher (15 after bull), and so on. Who misses with all three loses the point; 15, 30, 40, deuce, game.
  */
 export type FfaGameType = 'KILLER' | 'LUDO' | 'TENNIS';
 export const KILLER_LIVES = 3;
 export const LUDO_SAFE = 30;
+export const LUDO_POINTS = 7;
 /** Tennis: what can be served, in rally order (25 = the whole bull). */
 const BALLS = [15, 16, 17, 18, 19, 20, 25];
 const ballName = (ball: number) => (ball === 25 ? 'bull' : String(ball));
@@ -52,6 +54,8 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
   let score = each(game === 'KILLER' ? KILLER_LIVES : 0);
   let killer = each(false);
   let out: number[] = [];
+  // Ludo: how many players each one has sent back to 0 this leg.
+  let sent = each(0);
   // Of this visit: who was hit, how often, and whether the thrower turned killer.
   let hits = new Map<number, number>();
   let turned = false;
@@ -95,8 +99,10 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
           if (i === p || score[i]! < LUDO_SAFE || score[i]! % 100 !== score[p]! % 100) continue;
           score[i] = 0;
           hits.set(i, 1);
+          sent[p]!++;
           visit.sentBack = visit.darts.length;
         }
+        if (sent[p]! >= LUDO_POINTS) legWinner = p;
       }
     } else {
       const at = d.segment === 50 ? 25 : d.segment;
@@ -155,6 +161,7 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
     score = each(game === 'KILLER' ? KILLER_LIVES : 0);
     killer = each(false);
     out = [];
+    sent = each(0);
     lastVisit = each(null);
     current = leg % n; // the starter rotates each leg
   }
@@ -180,7 +187,7 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
       const route = i !== current && score[i]! >= LUDO_SAFE && gap > 0 && me + gap >= LUDO_SAFE && me + gap < config.startingScore ? bestCheckout(gap, 1, 'STRAIGHT_OUT') : null;
       return route ? [{ gap, name, dart: route.darts[0]! }] : [];
     }).sort((a, b) => a.gap - b.gap).slice(0, 2);
-    hint = near.map((x) => `${x.gap} sends ${x.name} back`).join(' · ') || `${config.startingScore - me} to win`;
+    hint = near.map((x) => `${x.gap} sends ${x.name} back${sent[current] === LUDO_POINTS - 1 ? ' and wins' : ''}`).join(' · ') || `${config.startingScore - me} to win`;
     aims = near.map((x) => exact(x.dart));
   } else {
     hint = ball === null ? 'Serve: hit 15 to 20 or bull' : `Hit ${ballName(ball)} to return`;
@@ -206,7 +213,8 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
     lastCompleted: last,
     pendingStart: (!!config.wheel && !config.wheelDone) || !!config.bullOff,
     scores: score.map((s, i) => (game === 'TENNIS' ? (winner === i ? 'WIN' : tennisScore(s, score[1 - i]!)) : game === 'KILLER' ? '♥'.repeat(s) || 'OUT' : s)),
-    badges: game === 'KILLER' ? numbers.map((number, i) => ({ number, killer: killer[i]! })) : undefined,
+    badges: game === 'KILLER' ? numbers.map((number, i) => ({ text: String(number), skull: killer[i]!, label: `Number ${number}${killer[i] ? ', killer' : ''}` }))
+      : game === 'LUDO' ? sent.map((k) => ({ text: `${k}/${LUDO_POINTS}`, skull: k > 0, label: `Sent back ${k} of ${LUDO_POINTS}` })) : undefined,
     hint: winner === null ? hint : undefined,
     aims,
   };

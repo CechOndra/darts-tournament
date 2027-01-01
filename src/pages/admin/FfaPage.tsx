@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Button, Field, Modal, Notice, SegmentedControl, TextInput, Toggle } from '../../components/ui.tsx';
 import { FFA_STAGE_OPTIONS } from '../../components/admin/labels.ts';
 import { FFA_MAX_PLAYERS, newFfa, shuffled } from '../../engine/ffa.ts';
-import { KILLER_LIVES, LUDO_SAFE, type FfaGameType } from '../../engine/ffaGames.ts';
+import { KILLER_LIVES, LUDO_POINTS, LUDO_SAFE, type FfaGameType } from '../../engine/ffaGames.ts';
 import type { LibraryItem } from '../../engine/library.ts';
 import { createEmptyState } from '../../engine/state.ts';
 import { DEFAULT_DART_SOUNDS, FINISH_TYPES, type CheckoutMode, type FfaStageLook } from '../../engine/types.ts';
@@ -26,7 +26,7 @@ const OUTS: { value: CheckoutMode; label: string }[] = [
 const GAMES: { value: 'X01' | FfaGameType; label: string; rules: string }[] = [
   { value: 'X01', label: 'X01', rules: 'Count down from the starting score to exactly 0.' },
   { value: 'KILLER', label: 'Killer', rules: `Everyone gets a random number and ${KILLER_LIVES} lives. Hit your own number to become a killer, then hit the others' numbers: each hit takes a life. The last one alive wins.` },
-  { value: 'LUDO', label: 'Ludo', rules: `Count up to the target. Land on a score with the same last two digits as another player (145 and 245) and that player goes back to 0. Scores under ${LUDO_SAFE} are safe. Going over the target also wins.` },
+  { value: 'LUDO', label: 'Ludo', rules: `Count up to the target. Land on a score with the same last two digits as another player (145 and 245) and that player goes back to 0 and you get a point. Scores under ${LUDO_SAFE} are safe. Reach or pass the target, or get ${LUDO_POINTS} points, to win.` },
   { value: 'TENNIS', label: 'Tennis', rules: 'Two players, three darts per turn. The server hits any of 15 to 20 or the bull, and the receiver has to hit the same number. Then the server needs one higher (bull after 20, 15 after the bull), the receiver returns that, and so on. Miss with all three darts and the other player gets the point: 15, 30, 40, game, with deuce and advantage. Any part of the number counts. The serve changes every game.' },
 ];
 

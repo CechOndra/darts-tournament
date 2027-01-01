@@ -28,13 +28,13 @@ function LegDots({ game, won, vertical = false, active = false }: { game: FfaGam
   );
 }
 
-/** Killer: the player's number, red with a skull once they are a killer. As big as the text around it. */
-export function KillerBadge({ view, i }: { view: FfaView; i: number }) {
+/** Killer: the player's number, red with a skull once they are a killer. Ludo: points for sending others back. As big as the text around it. */
+export function PlayerBadge({ view, i }: { view: FfaView; i: number }) {
   const b = view.badges?.[i];
   if (!b) return null;
   return (
-    <span aria-label={`Number ${b.number}${b.killer ? ', killer' : ''}`} className={`inline-flex shrink-0 items-center gap-[0.15em] rounded-md px-[0.3em] font-display leading-tight font-bold tabular-nums ${b.killer ? 'bg-red-600 text-white' : 'bg-slate-700 text-white'}`}>
-      {b.killer && <Skull className="size-[0.8em]" aria-hidden />}{b.number}
+    <span role="img" aria-label={b.label} className={`inline-flex shrink-0 items-center gap-[0.15em] rounded-md px-[0.3em] font-display leading-tight font-bold tabular-nums ${b.skull ? 'bg-red-600 text-white' : 'bg-slate-700 text-white'}`}>
+      {b.skull && <Skull className="size-[0.8em]" aria-hidden />}{b.text}
     </span>
   );
 }
@@ -68,7 +68,7 @@ export function FfaBoard({ game, size = 'md', routes }: { game: FfaGame; size?: 
               {game.config.photos && (game.config.ids?.[i] || game.config.avatars?.[i]) && <Avatar name={name} src={game.config.avatars?.[i] ?? null} size={xl ? (many ? 72 : 120) : 44} />}
               <LegDots game={game} won={view.legsWon[i]!} vertical active={active} />
             </div>
-            <p className={`truncate font-display tracking-wide uppercase ${xl ? (many ? 'py-1 text-3xl' : 'py-1 text-4xl') : 'text-sm'}`}><KillerBadge view={view} i={i} /> {name}</p>
+            <p className={`truncate font-display tracking-wide uppercase ${xl ? (many ? 'py-1 text-3xl' : 'py-1 text-4xl') : 'text-sm'}`}><PlayerBadge view={view} i={i} /> {name}</p>
             <p className={`font-display leading-none font-bold tabular-nums ${xl ? (many ? 'text-[7rem]' : 'text-[10rem]') : 'text-6xl'}`}>{ffaScore(view, i)}</p>
             <p className={`${active ? '' : 'text-text-muted'} ${xl ? (many ? 'text-xl' : 'text-2xl') : 'text-xs'}`}>
               {game.config.legsToWin < 2 && <>{legName(game.config)}s {view.legsWon[i]} · </>}Avg {view.stats[i]!.average.toFixed(1)}
@@ -242,7 +242,7 @@ function FfaCompact({ game, routes, onDart, pad }: { game: FfaGame; routes?: rea
                 {game.config.photos && (game.config.ids?.[i] || game.config.avatars?.[i]) && <Avatar name={name} src={game.config.avatars?.[i] ?? null} size={n > 5 ? 28 : 40} />}
                 <LegDots game={game} won={view.legsWon[i]!} vertical active={active} />
               </div>
-              <p className={`w-full truncate font-display tracking-wide uppercase ${n > 5 ? 'text-xs' : 'text-sm'}`}><KillerBadge view={view} i={i} /> {name}</p>
+              <p className={`w-full truncate font-display tracking-wide uppercase ${n > 5 ? 'text-xs' : 'text-sm'}`}><PlayerBadge view={view} i={i} /> {name}</p>
               <p className={`font-display leading-none font-bold tabular-nums ${n > 5 ? 'text-3xl' : 'text-5xl'}`}>{ffaScore(view, i)}</p>
               <p className={`w-full truncate ${active ? '' : 'text-text-muted'} ${n > 5 ? 'text-[0.65rem]' : 'text-xs'}`}>Avg {view.stats[i]!.average.toFixed(1)}</p>
             </div>
@@ -275,9 +275,9 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
             {photo(i, 44)}
             <LegDots game={game} won={view.legsWon[i]!} vertical />
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="truncate font-display text-base tracking-wide uppercase"><KillerBadge view={view} i={i} /> {labels[i]}</p>
+              <p className="truncate font-display text-base tracking-wide uppercase"><PlayerBadge view={view} i={i} /> {labels[i]}</p>
               {/* Three hearts do not fit a narrow phone column at full size. */}
-              <p className={`font-display text-4xl font-bold tabular-nums ${view.badges && others.length > 3 ? 'max-sm:text-[0.7rem]' : ''}`}>{ffaScore(view, i)}</p>
+              <p className={`font-display text-4xl font-bold tabular-nums ${game.config.game === 'KILLER' && others.length > 3 ? 'max-sm:text-[0.7rem]' : ''}`}>{ffaScore(view, i)}</p>
               <p className="truncate text-sm text-text-muted">Avg {view.stats[i]!.average.toFixed(1)}{view.lastVisit[i] && <> · {view.lastVisit[i]!.bust ? 'BUST' : view.lastVisit[i]!.scored}</>}</p>
             </div>
           </div>
@@ -288,7 +288,7 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
           <div className="flex items-center gap-4">
             {photo(me, 84)}
             <LegDots game={game} won={view.legsWon[me]!} vertical active />
-            <p className="truncate font-display text-4xl tracking-wide uppercase"><KillerBadge view={view} i={me} /> {labels[me]}</p>
+            <p className="truncate font-display text-4xl tracking-wide uppercase"><PlayerBadge view={view} i={me} /> {labels[me]}</p>
           </div>
           <p className="font-display text-[clamp(7rem,15vw,13rem)] leading-none font-bold tabular-nums">{view.scores?.[me] ?? view.remaining[me]}</p>
           <div className="flex gap-2">

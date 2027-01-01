@@ -147,9 +147,9 @@ export interface FfaView {
   latest: { dart: DartInput; visit: FfaVisit; leg: FfaVisit[] } | null;
   /** The wheel or the bull-off has not decided the order yet. */
   pendingStart: boolean;
-  /** Not X01: what each card shows, Killer's numbers, what to do now, and where to aim. */
+  /** Not X01: what each card shows, the badge by the name (Killer's number, Ludo's points), what to do now, and where to aim. */
   scores?: (string | number)[];
-  badges?: { number: number; killer: boolean }[];
+  badges?: { text: string; skull: boolean; label: string }[];
   hint?: string;
   aims?: Aim[];
   /** The most recent finished visit with its leg (what memes and the caller react to). */

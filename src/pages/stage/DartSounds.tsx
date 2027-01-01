@@ -5,7 +5,7 @@ import { detectMeme, memeSettings, type MemeVisit } from '../../engine/memes.ts'
 import type { MatchView } from '../../engine/match.ts';
 import type { TournamentState } from '../../engine/state.ts';
 import { playDartSound } from '../../services/audio/darts.ts';
-import { pickVariant, playMemeAudio } from '../../services/memeAssets.ts';
+import { playMemeAudio } from '../../services/memeAssets.ts';
 
 /** A short sound for each dart the scorer enters (which kinds: admin's choice). Not on undo, not on first load. */
 export function DartSounds({ state, view }: { state: TournamentState; view: MatchView | null }) {
@@ -24,9 +24,9 @@ export function DartSounds({ state, view }: { state: TournamentState; view: Matc
     if (!before || !leg || !visit || !dart) return;
     // A new dart: one more than before (match: same visit with more darts, or the first dart of a later visit).
     const added = state.ffa ? count === before.count + 1 : before.key === key ? count > before.count : count === 1 && key !== before.key;
-    // Ludo: sending somebody back to 0 gets the bust sound, at once.
+    // Ludo: sending somebody back to 0 gets its own sound, at once.
     if (added && f && f.visit.sentBack === f.visit.darts.length && state.settings.visibility.dartSounds?.length) {
-      void pickVariant('bust').then((name) => playMemeAudio(name, '', false));
+      void playMemeAudio('sent-back', '', false);
       return;
     }
     const kind = dartSoundKind(dart);

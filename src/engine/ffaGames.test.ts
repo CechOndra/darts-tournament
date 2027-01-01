@@ -24,7 +24,7 @@ describe('killer', () => {
     const one = play(newFfa(killer), S(20), S(5), S(5, 3));
     expect(scores(one)).toEqual(['♥♥♥', '♥', '♥♥♥']);
     expect(call(one)).toBe('A is a killer. B loses 2 lives');
-    expect(ffaView(one).badges).toEqual([{ number: 20, killer: true }, { number: 5, killer: false }, { number: 7, killer: false }]);
+    expect(ffaView(one).badges).toMatchObject([{ text: '20', skull: true }, { text: '5', skull: false }, { text: '7', skull: false }]);
     const two = play(one, M, M, M, M, M, M, S(5), S(7), S(5)); // the last dart hits somebody already out
     expect(scores(two)).toEqual(['♥♥♥', 'OUT', '♥♥']);
     expect(call(two)).toBe('B is out. C loses a life');
@@ -39,10 +39,10 @@ describe('killer', () => {
 
   it('doubles only, the numbers follow the players, and a new leg starts fresh', () => {
     const g = newFfa({ ...killer, names: ['A', 'B'], numbers: [20, 5], doublesOnly: true, legsToWin: 2 });
-    expect(ffaView(play(g, S(20), S(20, 3))).badges![0]!.killer).toBe(false);
+    expect(ffaView(play(g, S(20), S(20, 3))).badges![0]!.skull).toBe(false);
     const leg = play(g, S(20, 2), S(5, 2), S(5, 2), M, M, M, S(5, 2));
     expect(ffaView(leg)).toMatchObject({ leg: 1, current: 1, legsWon: [1, 0], scores: ['♥♥♥', '♥♥♥'], winner: null });
-    expect(ffaView(ffaReorder(g, [1, 0])).badges!.map((b) => b.number)).toEqual([5, 20]);
+    expect(ffaView(ffaReorder(g, [1, 0])).badges!.map((b) => b.text)).toEqual(['5', '20']);
     expect(ffaRestart(leg)).toMatchObject({ darts: [], config: { game: 'KILLER', numbers: [20, 5] } });
   });
 });
@@ -57,6 +57,21 @@ describe('ludo', () => {
     expect(ffaView(g).lastCompleted!.visit.sentBack).toBe(3);
     const low = play(newFfa(ludo), S(20), M, M, S(20), M, M);
     expect(scores(low)).toEqual([20, 20, 0]);
+  });
+
+  it('every player sent back is a point, 7 points win the leg, and a new leg starts from 0', () => {
+    const points = (g: FfaGame) => ffaView(g).badges!.map((x) => x.text);
+    // Each D20 from 0 lands on the other player's 40: after A's first visit, every visit sends the other one back.
+    const visit = [S(20, 2), M, M];
+    const visits = (k: number) => Array.from({ length: k }, () => visit).flat();
+    const game = newFfa({ ...ludo, names: ['A', 'B'], startingScore: 700, legsToWin: 2 });
+    expect(points(play(game, ...visits(2)))).toEqual(['0/7', '1/7']);
+    const six = play(game, ...visits(13));
+    expect([points(six), scores(six), ffaView(six).hint]).toEqual([['6/7', '6/7'], [40, 0], '40 sends A back and wins']);
+    const won = play(six, S(20, 2)); // the 7th point ends the leg at once
+    expect(ffaView(won)).toMatchObject({ legsWon: [0, 1], leg: 1, scores: [0, 0] });
+    expect([points(won), call(won), ffaView(won).lastCompleted!.visit.sentBack]).toEqual([['0/7', '0/7'], 'Leg B', 1]);
+    expect(points(ffaUndo(won))).toEqual(['6/7', '6/7']);
   });
 
   it('a miss captures nobody, the hint names who is one dart away, and going over the target wins', () => {

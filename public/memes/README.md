@@ -25,5 +25,7 @@ Several versions: add `bust-2.webp`, `bust-3.webp`... (up to 8, no gaps in the n
 
 Optional sound: `<name>.mp3` plays with the meme (otherwise the admin can turn on spoken captions).
 
+`sent-back.mp3` has no image: it plays when a player is sent back to 0 in Ludo.
+
 Keep images under ~500 KB. Everything in this folder is publicly downloadable from the site,
 so only use images you are happy to publish.
