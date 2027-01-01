@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { CheckoutLine } from '../../engine/checkout.ts';
-import { exact } from '../../engine/drills.ts';
+import { exact, type Aim } from '../../engine/drills.ts';
 import type { FfaDart } from '../../engine/ffa.ts';
 import { dartLabel } from '../../engine/scoring.ts';
 import { dartMarkers } from '../../services/ffaMarkers.ts';
@@ -51,10 +51,10 @@ export function Photo({ name, src, size }: { name: string; src: string | null; s
 }
 
 /** The board with the first dart of each finish lit in its colour, and this visit's darts as numbered markers. */
-export function StageDartboard({ lines, darts }: { lines: CheckoutLine[]; darts: FfaDart[] }) {
+export function StageDartboard({ lines, darts, aims }: { lines: CheckoutLine[]; darts: FfaDart[]; aims?: Aim[] }) {
   return (
     <div className="relative aspect-square h-full">
-      <Dartboard aims={lines.map(({ type, route }) => ({ ...exact(route.darts[0]!), color: ROUTE_COLOR[type] }))} vivid className="h-full w-full" />
+      <Dartboard aims={aims ?? lines.map(({ type, route }) => ({ ...exact(route.darts[0]!), color: ROUTE_COLOR[type] }))} vivid className="h-full w-full" />
       <svg viewBox="0 0 400 400" className="absolute inset-0 h-full w-full" aria-hidden>
         {dartMarkers(darts).map(({ n: number, at: [x, y], exact: precise }) => (
           <g key={number}>

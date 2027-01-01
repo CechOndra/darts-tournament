@@ -46,7 +46,7 @@ export function MemeOverlay({ state, view }: { state: TournamentState; view: Mat
       const key = calloutKey(done.visit, ffaDone ? !!ffaDone.visit.matchShot : !!view?.winner);
       // A checkout meme is always silent: the leg or win sound plays.
       if (done.visit.checkout) show(id, true, true);
-      else void (state.settings.visibility.scoreCaller !== false ? hasCallout(key) : Promise.resolve(false)).then((quiet) => show(id, quiet));
+      else void (state.settings.visibility.scoreCaller !== false ? (ffaDone?.visit.call ? Promise.resolve(true) : hasCallout(key)) : Promise.resolve(false)).then((quiet) => show(id, quiet));
       // The 180 meme has no sound of its own: it uses the 180 callout (the caller plays it when it is on, so never twice).
       if (id === 'MAXIMUM' && state.settings.visibility.scoreCaller === false) void playCalloutClip('180');
     }

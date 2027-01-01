@@ -13,9 +13,9 @@ export function useSoundState(): { muted: boolean; unlocked: boolean } {
   return { muted, unlocked };
 }
 
-/** Free-for-all checkouts that get the win song, or (`song` false) the short leg sound. */
+/** Free-for-all checkouts (or won legs of the other games) that get the win song, or (`song` false) the short leg sound. */
 const checkouts = (state: TournamentState, song: boolean): number =>
-  ffaView(state.ffa!).legs.flat().filter((v) => v.checkout && !!v.song === song).length;
+  ffaView(state.ffa!).legs.flat().filter((v) => (v.checkout || v.ends) && !!v.song === song).length;
 
 /** Stage: play the win song when the match-winning dart lands; fade it when a card draw starts; stop it if the match is reopened. */
 export function useWinSong(state: TournamentState | null): void {

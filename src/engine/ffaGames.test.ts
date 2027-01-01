@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import { replayMoment } from '../services/replayMoment.ts';
+import { boardTurn } from '../services/boardTurn.ts';
+import { calloutKey, ffaCallerLines } from './caller.ts';
+import { ffaRanking, ffaReorder, ffaRestart, ffaScore, ffaThrow, ffaUndo, ffaView, newFfa, type FfaConfig, type FfaGame } from './ffa.ts';
+import { summarizeFfa } from './ffaHistory.ts';
+import type { DartInput, Multiplier } from './scoring.ts';
+import { createEmptyState } from './state.ts';
+
+const base: FfaConfig = { names: ['A', 'B', 'C'], startingScore: 301, mode: 'DOUBLE_OUT', legsToWin: 1 };
+const S = (segment: number, multiplier: Multiplier = 1): DartInput => ({ segment, multiplier });
+const M = S(0, 0);
+const play = (g: FfaGame, ...darts: DartInput[]) => darts.reduce(ffaThrow, g);
+const scores = (g: FfaGame) => g.config.names.map((_, i) => ffaScore(ffaView(g), i));
+const call = (g: FfaGame) => ffaView(g).lastCompleted!.visit.call;
+const live = (ffa: FfaGame) => ({ ...createEmptyState(), meta: { id: 'm', name: 'x', createdAt: 1, kind: 'FFA' as const }, ffa });
+
+describe('killer', () => {
+  const killer: FfaConfig = { ...base, game: 'KILLER', numbers: [20, 5, 7] };
+
+  it('needs the own number first, then takes lives, skips the dead and ends with the last one alive', () => {
+    const before = play(newFfa(killer), S(5), M, M);
+    expect(scores(before)).toEqual(['♥♥♥', '♥♥♥', '♥♥♥']); // not a killer yet
+    const one = play(newFfa(killer), S(20), S(5), S(5, 3));
+    expect(scores(one)).toEqual(['♥♥♥', '♥', '♥♥♥']);
+    expect(call(one)).toBe('A is a killer. B loses 2 lives');
+    expect(ffaView(one).badges).toEqual([{ number: 20, killer: true }, { number: 5, killer: false }, { number: 7, killer: false }]);
+    const two = play(one, M, M, M, M, M, M, S(5), S(7), S(5)); // the last dart hits somebody already out
+    expect(scores(two)).toEqual(['♥♥♥', 'OUT', '♥♥']);
+    expect(call(two)).toBe('B is out. C loses a life');
+    expect(ffaView(two).current).toBe(2);
+    const won = play(two, M, M, M, S(7), S(7));
+    const v = ffaView(won);
+    expect([v.winner, ffaRanking(v)]).toEqual([0, [0, 2, 1]]);
+    expect(v.lastCompleted!.visit).toMatchObject({ checkout: true, matchShot: true, song: true, call: 'A wins!' });
+    expect(ffaThrow(won, M)).toBe(won);
+    expect(ffaView(ffaUndo(won))).toMatchObject({ winner: null, current: 0 });
+  });
+
+  it('doubles only, the numbers follow the players, and a new leg starts fresh', () => {
+    const g = newFfa({ ...killer, names: ['A', 'B'], numbers: [20, 5], doublesOnly: true, legsToWin: 2 });
+    expect(ffaView(play(g, S(20), S(20, 3))).badges![0]!.killer).toBe(false);
+    const leg = play(g, S(20, 2), S(5, 2), S(5, 2), M, M, M, S(5, 2));
+    expect(ffaView(leg)).toMatchObject({ leg: 1, current: 1, legsWon: [1, 0], scores: ['♥♥♥', '♥♥♥'], winner: null });
+    expect(ffaView(ffaReorder(g, [1, 0])).badges!.map((b) => b.number)).toEqual([5, 20]);
+    expect(ffaRestart(leg)).toMatchObject({ darts: [], config: { game: 'KILLER', numbers: [20, 5] } });
+  });
+});
+
+describe('ludo', () => {
+  const ludo: FfaConfig = { ...base, game: 'LUDO' };
+
+  it('the same last two digits send a player back to 0, but not under 30', () => {
+    const g = play(newFfa(ludo), S(20), S(20), S(5), S(20, 3), S(25), S(20, 3)); // A 45, B 145
+    expect(scores(g)).toEqual([0, 145, 0]);
+    expect(call(g)).toBe('145. A back to zero');
+    expect(ffaView(g).lastCompleted!.visit.sentBack).toBe(3);
+    const low = play(newFfa(ludo), S(20), M, M, S(20), M, M);
+    expect(scores(low)).toEqual([20, 20, 0]);
+  });
+
+  it('a miss captures nobody, the hint names who is one dart away, and going over the target wins', () => {
+    const g = play(newFfa(ludo), S(20, 2), M, M, S(19), S(11), M);
+    expect(scores(g)).toEqual([40, 30, 0]);
+    const c = play(g, S(20), M, M); // C 20, then A is up on 40
+    expect(ffaView(c).hint).toBe('261 to win');
+    expect(ffaView(play(c, M, M, M)).hint).toBe('10 sends A back');
+    const over = play(newFfa({ ...ludo, startingScore: 101 }), S(20, 3), S(20, 3));
+    expect(ffaView(over)).toMatchObject({ winner: 0, scores: [120, 0, 0] });
+  });
+});
+
+describe('tennis', () => {
+  const tennis: FfaConfig = { ...base, names: ['A', 'B'], game: 'TENNIS' };
+  const miss = [M, M, M];
+  const ace = [S(17), ...miss]; // the server A hits, B does not
+  const fault = miss; // A misses the serve: the point is B's and A serves again
+
+  it('a rally: any ball is served, returned, then one higher, 15 after the bull', () => {
+    const start = ffaView(newFfa(tennis));
+    expect([start.hint, start.aims!.map((a) => a.segment)]).toEqual(['Serve: hit 15 to 20 or bull', [15, 16, 17, 18, 19, 20, 25]]);
+    const served = play(newFfa(tennis), S(5), S(19, 3)); // the hit ends the turn
+    expect(ffaView(served)).toMatchObject({ current: 1, visit: [], hint: 'Hit 19 to return', aims: [{ segment: 19, ring: 0 }] });
+    const back = play(served, S(20), S(7), S(19));
+    expect([ffaView(back).current, ffaView(back).hint, call(back)]).toEqual([0, 'Hit 20 to return', 'Returned, now 20']);
+    const bull = play(back, S(20), S(20, 2)); // both on 20
+    expect(ffaView(bull)).toMatchObject({ current: 0, hint: 'Hit bull to return' });
+    const loop = play(bull, S(25), S(50)); // either bull counts
+    expect(ffaView(loop)).toMatchObject({ current: 0, hint: 'Hit 15 to return', scores: ['0', '0'] });
+    // The server cannot keep up: the point is the receiver's, and the server serves again.
+    const lost = play(loop, S(16), M, S(14));
+    expect(ffaView(lost)).toMatchObject({ current: 0, hint: 'Serve: hit 15 to 20 or bull', scores: ['0', '15'] });
+    expect(call(lost)).toBe('love 15');
+    expect(ffaView(ffaUndo(lost))).toMatchObject({ current: 0, hint: 'Hit 15 to return', scores: ['0', '0'] });
+  });
+
+  it('counts 15, 30, 40, deuce and advantage', () => {
+    const g = play(newFfa(tennis), ...ace, ...ace, ...fault);
+    expect([scores(g), call(g), ffaView(g).current]).toEqual([['30', '15'], '30 15', 0]);
+    const deuce = play(g, ...ace, ...fault, ...fault);
+    expect([scores(deuce), call(deuce)]).toEqual([['40', '40'], 'Deuce']);
+    const ad = play(deuce, ...fault);
+    expect([scores(ad), call(ad)]).toEqual([['40', 'AD'], 'Advantage B']);
+    expect(scores(play(ad, ...ace))).toEqual(['40', '40']);
+    expect(ffaView(play(ad, ...fault))).toMatchObject({ winner: 1, scores: ['40', 'WIN'] });
+  });
+
+  it('a game ends on the loser\'s miss, and the serve changes each game', () => {
+    const v = ffaView(play(newFfa({ ...tennis, legsToWin: 2 }), ...ace, ...ace, ...ace, ...ace));
+    expect(v).toMatchObject({ legsWon: [1, 0], leg: 1, current: 1, scores: ['0', '0'] });
+    expect(v.lastCompleted!.visit).toMatchObject({ player: 1, checkout: false, ends: true, song: false, call: 'Game A' });
+  });
+});
+
+it('the caller, clips, automatic board and history understand these games', () => {
+  const g = play(newFfa({ ...base, game: 'KILLER', numbers: [20, 5, 7] }), S(20), S(5), M);
+  const visit = ffaView(g).lastCompleted!.visit;
+  expect(calloutKey(visit, false)).toBe('spoken');
+  expect(ffaCallerLines(live(g), g, visit)).toEqual(['A is a killer. B loses a life', 'B, your throw']);
+  const quiet = play(newFfa({ ...base, game: 'KILLER', numbers: [20, 5, 7] }), M, M, M);
+  expect(ffaCallerLines(live(quiet), quiet, ffaView(quiet).lastCompleted!.visit)).toEqual(['B, your throw']);
+  expect(replayMoment(live(g))!.info).toMatchObject({ score: 'A is a killer. B loses a life', opponent: 'Next: B', opponentScore: '♥♥' });
+  expect(boardTurn(live(g), false)).toBe('ffa/0/1/1');
+  const won = play(newFfa({ ...base, game: 'LUDO', startingScore: 50 }), S(50));
+  expect(ffaView(won).winner).toBe(0);
+  expect(summarizeFfa(live(won))).toBeNull();
+});

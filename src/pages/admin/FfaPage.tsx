@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Button, Field, Modal, Notice, SegmentedControl, TextInput, Toggle } from '../../components/ui.tsx';
 import { FFA_STAGE_OPTIONS } from '../../components/admin/labels.ts';
 import { FFA_MAX_PLAYERS, newFfa, shuffled } from '../../engine/ffa.ts';
+import { KILLER_LIVES, LUDO_SAFE, type FfaGameType } from '../../engine/ffaGames.ts';
 import type { LibraryItem } from '../../engine/library.ts';
 import { createEmptyState } from '../../engine/state.ts';
 import { DEFAULT_DART_SOUNDS, FINISH_TYPES, type CheckoutMode, type FfaStageLook } from '../../engine/types.ts';
@@ -22,6 +23,13 @@ const OUTS: { value: CheckoutMode; label: string }[] = [
   { value: 'STRAIGHT_OUT', label: 'Single out (any dart)' },
 ];
 
+const GAMES: { value: 'X01' | FfaGameType; label: string; rules: string }[] = [
+  { value: 'X01', label: 'X01', rules: 'Count down from the starting score to exactly 0.' },
+  { value: 'KILLER', label: 'Killer', rules: `Everyone gets a random number and ${KILLER_LIVES} lives. Hit your own number to become a killer, then hit the others' numbers: each hit takes a life. The last one alive wins.` },
+  { value: 'LUDO', label: 'Ludo', rules: `Count up to the target. Land on a score with the same last two digits as another player (145 and 245) and that player goes back to 0. Scores under ${LUDO_SAFE} are safe. Going over the target also wins.` },
+  { value: 'TENNIS', label: 'Tennis', rules: 'Two players, three darts per turn. The server hits any of 15 to 20 or the bull, and the receiver has to hit the same number. Then the server needs one higher (bull after 20, 15 after the bull), the receiver returns that, and so on. Miss with all three darts and the other player gets the point: 15, 30, 40, game, with deuce and advantage. Any part of the number counts. The serve changes every game.' },
+];
+
 /** Host-only setup of a free-for-all: 2-8 players, each for themselves. Scored on the scorer tablet or right here in the admin. */
 export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) => void }) {
   const { api, hostToken, activeTournamentId } = useControl();
@@ -31,8 +39,14 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
   const [loadError, setLoadError] = useState<string | null>(null);
   // One entry per seat: a library player id, or GUEST with a typed name.
   const [seats, setSeats] = useState<Seat[]>([{ id: GUEST, guest: '' }, { id: GUEST, guest: '' }, { id: GUEST, guest: '' }]);
+  const [game, setGame] = useState<'X01' | FfaGameType>('X01');
+  const [doublesOnly, setDoublesOnly] = useState(false);
+  const x01 = game === 'X01';
+  const maxPlayers = game === 'TENNIS' ? 2 : FFA_MAX_PLAYERS;
+  const unit = game === 'TENNIS' ? 'game' : 'leg';
   const [handicaps, setHandicaps] = useState(false);
   const [startingScore, setStartingScore] = useState<301 | 501 | 701>(501);
+  const [ludoTarget, setLudoTarget] = useState(500);
   const [mode, setMode] = useState<CheckoutMode>('DOUBLE_OUT');
   const [legs, setLegs] = useState(1);
   // Not chosen = three players finish when four or more play, else only the winner.
@@ -77,16 +91,16 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
       const id = `match-${createId().slice(0, 8).toLowerCase()}`;
       const pin = randomPin();
       const base = createEmptyState();
-      const game = newFfa({ names, startingScore, mode, legsToWin: legs, places, ...(handicaps && { starts: seats.map((s) => s.start ?? null), outs: seats.map((s) => s.out ?? null) }), ids: chosen.map((p) => p?.id ?? ''), nicknames: chosen.map((p) => p?.nickname ?? ''), avatars: chosen.map((p) => p?.avatarDataUrl ?? null), photos, bullStart: starts === 'BULL' || undefined, wheel: starts === 'WHEEL' || undefined, wheelSeconds: starts === 'WHEEL' ? Math.min(30, Math.max(2, Number(spinSeconds) || 5)) : undefined });
+      const ffa = newFfa({ ...(!x01 && { game }), ...(game === 'KILLER' && { numbers: shuffled(20).slice(0, names.length).map((k) => k + 1), doublesOnly }), names, startingScore: game === 'LUDO' ? ludoTarget : startingScore, mode, legsToWin: legs, places: x01 ? places : undefined, ...(x01 && handicaps && { starts: seats.map((s) => s.start ?? null), outs: seats.map((s) => s.out ?? null) }), ids: chosen.map((p) => p?.id ?? ''), nicknames: chosen.map((p) => p?.nickname ?? ''), avatars: chosen.map((p) => p?.avatarDataUrl ?? null), photos, bullStart: starts === 'BULL' || undefined, wheel: starts === 'WHEEL' || undefined, wheelSeconds: starts === 'WHEEL' ? Math.min(30, Math.max(2, Number(spinSeconds) || 5)) : undefined });
       const state = {
         ...base,
-        meta: { id, name: names.join(', '), createdAt: Date.now(), kind: 'FFA' as const, ranked, remote: remote || undefined },
+        meta: { id, name: names.join(', '), createdAt: Date.now(), kind: 'FFA' as const, ranked: x01 && ranked, remote: remote || undefined },
         settings: {
           ...base.settings,
           visibility: { ...base.settings.visibility, checkoutRoutes: routes ? [...FINISH_TYPES] : [], dartSounds: sounds ? [...DEFAULT_DART_SOUNDS] : [], scoreCaller: caller, winSong, legSong, gameOn, callNext, ffaStage: look },
           memes: { ...base.settings.memes, enabled: memes },
         },
-        ffa: game,
+        ffa,
       };
       await createLiveMatch(api, hostToken, state, pin, getClientId());
       onStarted(id, pin);
@@ -97,6 +111,12 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
     <div className="space-y-6">
       {loadError && <Notice>{loadError}</Notice>}
       <p className="text-sm text-text-muted">Everyone plays for themselves, on one board. The starter rotates each leg. The tablet scores it (you get a PIN), or you score it right here. The stage screen is optional.</p>
+      <Field label="Game" hint={GAMES.find((g) => g.value === game)!.rules}>
+        {() => <SegmentedControl ariaLabel="Game" value={game} options={GAMES} onChange={(g) => {
+          setGame(g);
+          if (g === 'TENNIS') setSeats((all) => all.slice(0, 2));
+        }} />}
+      </Field>
       <div className="space-y-2">
         {seats.map((s, i) => (
           <div key={i} className="flex flex-wrap items-center gap-2">
@@ -106,7 +126,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
               {players.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
             {s.id === GUEST && <TextInput aria-label={`Guest name ${i + 1}`} className="max-w-48!" maxLength={20} placeholder={`Player ${i + 1}`} value={s.guest} onChange={(e) => setSeat(i, { guest: e.target.value })} />}
-            {handicaps && <>
+            {x01 && handicaps && <>
               <select aria-label={`Player ${i + 1} starts from`} className={`${SELECT} max-w-36`} value={s.start ?? ''} onChange={(e) => setSeat(i, { start: Number(e.target.value) || undefined })}>
                 <option value="">Starts at {startingScore}</option>
                 {[101, 201, 301, 401, 501, 601, 701].filter((n) => n !== startingScore || n === s.start).map((n) => <option key={n} value={n}>Starts at {n}</option>)}
@@ -122,12 +142,13 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
           </div>
         ))}
         <div className="flex flex-wrap gap-2">
-          {seats.length < FFA_MAX_PLAYERS && <Button size="sm" onClick={() => setSeats((all) => [...all, { id: GUEST, guest: '' }])}>Add player</Button>}
+          {seats.length < maxPlayers && <Button size="sm" onClick={() => setSeats((all) => [...all, { id: GUEST, guest: '' }])}>Add player</Button>}
           <Button size="sm" icon={Shuffle} onClick={shuffleSeats}>Shuffle order</Button>
         </div>
-        <Toggle label="Handicaps" description="Give players their own starting score or finish, for example 401 with double out while the rest play 301 with single out." checked={handicaps} onChange={setHandicaps} />
+        {x01 && <Toggle label="Handicaps" description="Give players their own starting score or finish, for example 401 with double out while the rest play 301 with single out." checked={handicaps} onChange={setHandicaps} />}
         {clash && <Notice tone="danger">Two players have the same name. Pick different players or type different names.</Notice>}
-        {seats.some((s) => s.id === GUEST) && <p className="text-xs text-text-muted">Guests have no pictures and are not tracked in the statistics. Pick library players for that.</p>}
+        {!x01 && <p className="text-xs text-text-muted">Only X01 games count in the statistics.</p>}
+        {x01 && seats.some((s) => s.id === GUEST) && <p className="text-xs text-text-muted">Guests have no pictures and are not tracked in the statistics. Pick library players for that.</p>}
       </div>
       <Field label="Throwing order">{() => <SegmentedControl ariaLabel="Throwing order" value={starts} options={[{ value: 'LIST', label: 'As listed' }, { value: 'WHEEL', label: 'Fortune wheel' }, { value: 'BULL', label: 'Bull-off' }]} onChange={setStarts} />}</Field>
       {starts === 'WHEEL' && (
@@ -137,10 +158,12 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
         </div>
       )}
       {starts === 'BULL' && <p className="text-sm text-text-muted">Everyone throws one dart at the bull, in the listed order. The closest throws first, the next closest second, and so on. Level darts throw again. AutoDarts places the darts by itself, or tap them on the scorer.</p>}
-      <Field label="Start from">{() => <SegmentedControl ariaLabel="Start from" value={startingScore} options={([301, 501, 701] as const).map((n) => ({ value: n, label: String(n) }))} onChange={setStartingScore} />}</Field>
-      <Field label="Finish with">{() => <SegmentedControl ariaLabel="Finish with" value={mode} options={OUTS} onChange={setMode} />}</Field>
-      <Field label="First to">{() => <SegmentedControl ariaLabel="Legs to win" value={legs} options={[1, 2, 3, 4].map((n) => ({ value: n, label: `${n} leg${n > 1 ? 's' : ''}` }))} onChange={setLegs} />}</Field>
-      {seats.length > 2 && (
+      {game === 'LUDO' && <Field label="Play to">{() => <SegmentedControl ariaLabel="Play to" value={ludoTarget} options={[300, 400, 500, 600, 700].map((n) => ({ value: n, label: String(n) }))} onChange={setLudoTarget} />}</Field>}
+      {x01 && <Field label="Start from">{() => <SegmentedControl ariaLabel="Start from" value={startingScore} options={([301, 501, 701] as const).map((n) => ({ value: n, label: String(n) }))} onChange={setStartingScore} />}</Field>}
+      {game === 'KILLER' && <Field label="Which hits count">{() => <SegmentedControl ariaLabel="Which hits count" value={doublesOnly ? 'D' : 'ANY'} options={[{ value: 'ANY', label: 'Any part of the number' }, { value: 'D', label: 'Doubles only (harder)' }]} onChange={(v) => setDoublesOnly(v === 'D')} />}</Field>}
+      {x01 && <Field label="Finish with">{() => <SegmentedControl ariaLabel="Finish with" value={mode} options={OUTS} onChange={setMode} />}</Field>}
+      <Field label="First to">{() => <SegmentedControl ariaLabel={`${unit}s to win`} value={legs} options={[1, 2, 3, 4].map((n) => ({ value: n, label: `${n} ${unit}${n > 1 ? 's' : ''}` }))} onChange={setLegs} />}</Field>
+      {x01 && seats.length > 2 && (
         <Field label="Each leg goes on until" hint="The first to finish wins the leg, the others play for places. The scorer can end the leg any time after that, or play on for one more place.">
           {() => <SegmentedControl ariaLabel="Each leg goes on until" value={places} options={Array.from({ length: seats.length - 1 }, (_, i) => ({ value: i + 1, label: i ? `${i + 1} finish` : 'Somebody wins' }))} onChange={setPlaces} />}
         </Field>
@@ -148,10 +171,10 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
       <Field label="Stage layout" hint="You can switch it during the game too.">{() => <SegmentedControl ariaLabel="Stage layout" value={look} options={FFA_STAGE_OPTIONS} onChange={setLook} />}</Field>
       <fieldset className="space-y-1">
         <legend className="mb-1 font-display text-sm tracking-widest text-text-muted uppercase">Extras</legend>
-        <Toggle label="Counts in statistics" description="Off = just for fun: it stays out of the free-for-all statistics by default." checked={ranked} onChange={setRanked} />
+        {x01 && <Toggle label="Counts in statistics" description="Off = just for fun: it stays out of the free-for-all statistics by default." checked={ranked} onChange={setRanked} />}
         <Toggle label="Remote play" description="Players at different boards: each phone opens the scorer link, types the scorer PIN and scores only its own turns." checked={remote} onChange={setRemote} />
         <Toggle label="Player pictures" description="Show each library player's picture on the screens." checked={photos} onChange={setPhotos} />
-        <Toggle label="Checkout routes" description="Suggest the finish for a player who is in range." checked={routes} onChange={setRoutes} />
+        {x01 && <Toggle label="Checkout routes" description="Suggest the finish for a player who is in range." checked={routes} onChange={setRoutes} />}
         <Toggle label="Memes" description="The stage meme pop-ups (180, bust, and so on). Which ones are on follows your normal meme settings." checked={memes} onChange={setMemes} />
         <Toggle label="Dart sounds" description="A sound for treble, double, bull and miss darts." checked={sounds} onChange={setSounds} />
         <Toggle label="Win song" description="Plays for the winner, and for everyone who finishes while playing for places." checked={winSong} onChange={setWinSong} />

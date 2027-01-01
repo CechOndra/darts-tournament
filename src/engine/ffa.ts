@@ -1,4 +1,6 @@
 import { bullOrder, dartSpot, type BullDart } from './bullOff.ts';
+import type { Aim } from './drills.ts';
+import { partyView, type FfaGameType } from './ffaGames.ts';
 import { evaluateDart, type DartInput } from './scoring.ts';
 import type { CheckoutMode } from './types.ts';
 
@@ -10,7 +12,13 @@ export const FFA_MAX_PLAYERS = 8;
 export const FFA_MAX_LEGS = 7;
 
 export interface FfaConfig {
+  /** Missing = X01; the other games live in ffaGames.ts. */
+  game?: FfaGameType;
+  /** Killer: each player's number, and whether only doubles count. */
+  numbers?: number[];
+  doublesOnly?: boolean;
   names: string[];
+  /** Ludo: the score to reach. */
   startingScore: number;
   mode: CheckoutMode;
   legsToWin: number;
@@ -93,6 +101,11 @@ export interface FfaVisit {
   place?: number;
   matchShot?: boolean;
   song?: boolean;
+  /** Not X01: the leg ended here, whoever won it, and what the caller says instead of the score ('' = nothing). */
+  ends?: boolean;
+  call?: string;
+  /** Ludo: the latest dart (1-3) that sent somebody back to 0. */
+  sentBack?: number;
 }
 
 export interface FfaPlayerStats {
@@ -134,6 +147,11 @@ export interface FfaView {
   latest: { dart: DartInput; visit: FfaVisit; leg: FfaVisit[] } | null;
   /** The wheel or the bull-off has not decided the order yet. */
   pendingStart: boolean;
+  /** Not X01: what each card shows, Killer's numbers, what to do now, and where to aim. */
+  scores?: (string | number)[];
+  badges?: { number: number; killer: boolean }[];
+  hint?: string;
+  aims?: Aim[];
   /** The most recent finished visit with its leg (what memes and the caller react to). */
   lastCompleted: { visit: FfaVisit; leg: FfaVisit[] } | null;
 }
@@ -143,6 +161,7 @@ export const newFfa = (config: FfaConfig): FfaGame => ({ config: { ...config, bu
 export const ordinal = (n: number): string => ['1st', '2nd', '3rd'][n - 1] ?? `${n}th`;
 
 export function ffaView({ config, darts, ended, playedOn }: FfaGame): FfaView {
+  if (config.game) return partyView({ config, darts }, ffaLabels(config));
   const n = config.names.length;
   const stats: FfaPlayerStats[] = config.names.map(() => ({ legs: 0, darts: 0, points: 0, average: 0, highestVisit: 0 }));
   const legWinners: number[] = [];
@@ -244,7 +263,7 @@ export const ffaThrow = (g: FfaGame, { segment, multiplier, x, y }: FfaDart): Ff
 };
 
 /** What a player's card shows: the points left, or the place once finished. */
-export const ffaScore = (v: FfaView, i: number): string | number => (v.finished.includes(i) ? ordinal(v.finished.indexOf(i) + 1) : v.remaining[i]!);
+export const ffaScore = (v: FfaView, i: number): string | number => v.scores?.[i] ?? (v.finished.includes(i) ? ordinal(v.finished.indexOf(i) + 1) : v.remaining[i]!);
 
 /** Everyone from first to last: the winner, then legs won, better places in the legs, and average. */
 export function ffaRanking(v: FfaView): number[] {
@@ -278,7 +297,7 @@ export const wheelRemaining = (c: FfaConfig): number[] => c.names.map((_, i) => 
 /** The players in a new order (`order[i]` = the old index of the player now in seat i). */
 function seated(c: FfaConfig, order: number[]): FfaConfig {
   const by = <T,>(list: T[] | undefined) => list && order.map((i) => list[i]!);
-  return { ...c, names: by(c.names)!, ids: by(c.ids), nicknames: by(c.nicknames), avatars: by(c.avatars), starts: by(c.starts), outs: by(c.outs) };
+  return { ...c, names: by(c.names)!, ids: by(c.ids), nicknames: by(c.nicknames), avatars: by(c.avatars), starts: by(c.starts), outs: by(c.outs), numbers: by(c.numbers) };
 }
 
 /** One bull-off dart of the player whose turn it is. The last one puts everybody in order. */

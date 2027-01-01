@@ -1,5 +1,5 @@
 import { useIsPhone } from '../../pages/scorer/PhoneScorer.tsx';
-import { Trophy } from 'lucide-react';
+import { Skull, Trophy } from 'lucide-react';
 import { checkoutLines } from '../../engine/checkout.ts';
 import { DEFAULT_RULES } from '../../engine/defaults.ts';
 import type { FinishType } from '../../engine/types.ts';
@@ -9,7 +9,8 @@ import type { BullDart } from '../../engine/bullOff.ts';
 import { FfaWheelPanel, useRecent } from './FfaWheel.tsx';
 import { Route, TITLE } from './CheckoutRoutes.tsx';
 import type { ReactNode } from 'react';
-import { ffaHandicaps, ffaLabels, ffaOut, ffaRanking, ffaScore, ffaView, wheelSeconds, type FfaGame } from '../../engine/ffa.ts';
+import { ffaHandicaps, ffaLabels, ffaOut, ffaRanking, ffaScore, ffaView, wheelSeconds, type FfaGame, type FfaView } from '../../engine/ffa.ts';
+import { legName } from '../../engine/ffaGames.ts';
 import { dartLabel, type Multiplier } from '../../engine/scoring.ts';
 import { useKeypadPrefs } from '../../hooks/useKeypadPrefs.ts';
 import { DartKeypad } from './DartKeypad.tsx';
@@ -23,6 +24,17 @@ function LegDots({ game, won, vertical = false, active = false }: { game: FfaGam
       {Array.from({ length: need }, (_, k) => (
         <span key={k} className={`size-2.5 rounded-full border ${active ? 'border-slate-900' : 'border-accent-gold'} ${k < won ? (active ? 'bg-slate-900' : 'bg-accent-gold') : ''}`} />
       ))}
+    </span>
+  );
+}
+
+/** Killer: the player's number, red with a skull once they are a killer. As big as the text around it. */
+export function KillerBadge({ view, i }: { view: FfaView; i: number }) {
+  const b = view.badges?.[i];
+  if (!b) return null;
+  return (
+    <span aria-label={`Number ${b.number}${b.killer ? ', killer' : ''}`} className={`inline-flex shrink-0 items-center gap-[0.15em] rounded-md px-[0.3em] font-display leading-tight font-bold tabular-nums ${b.killer ? 'bg-red-600 text-white' : 'bg-slate-700 text-white'}`}>
+      {b.killer && <Skull className="size-[0.8em]" aria-hidden />}{b.number}
     </span>
   );
 }
@@ -56,10 +68,10 @@ export function FfaBoard({ game, size = 'md', routes }: { game: FfaGame; size?: 
               {game.config.photos && (game.config.ids?.[i] || game.config.avatars?.[i]) && <Avatar name={name} src={game.config.avatars?.[i] ?? null} size={xl ? (many ? 72 : 120) : 44} />}
               <LegDots game={game} won={view.legsWon[i]!} vertical active={active} />
             </div>
-            <p className={`truncate font-display tracking-wide uppercase ${xl ? (many ? 'py-1 text-3xl' : 'py-1 text-4xl') : 'text-sm'}`}>{name}</p>
+            <p className={`truncate font-display tracking-wide uppercase ${xl ? (many ? 'py-1 text-3xl' : 'py-1 text-4xl') : 'text-sm'}`}><KillerBadge view={view} i={i} /> {name}</p>
             <p className={`font-display leading-none font-bold tabular-nums ${xl ? (many ? 'text-[7rem]' : 'text-[10rem]') : 'text-6xl'}`}>{ffaScore(view, i)}</p>
             <p className={`${active ? '' : 'text-text-muted'} ${xl ? (many ? 'text-xl' : 'text-2xl') : 'text-xs'}`}>
-              {game.config.legsToWin < 2 && <>Legs {view.legsWon[i]} · </>}Avg {view.stats[i]!.average.toFixed(1)}
+              {game.config.legsToWin < 2 && <>{legName(game.config)}s {view.legsWon[i]} · </>}Avg {view.stats[i]!.average.toFixed(1)}
               {last && <> · last {last.bust ? 'BUST' : last.scored}</>}
             </p>
             {active && (
@@ -71,6 +83,7 @@ export function FfaBoard({ game, size = 'md', routes }: { game: FfaGame; size?: 
                   </span>
                 ))}
               </div>
+              {view.hint && <p className={`font-semibold ${xl ? 'text-2xl' : 'text-sm'}`}>{view.hint}</p>}
               {routes?.length !== 0 && view.remaining[i]! <= 170 && (
                 <div className="flex flex-col items-center gap-1 pt-1">
                   {checkoutLines(view.remaining[i]!, 3 - view.visit.length, ffaOut(game.config, i), DEFAULT_RULES.specialRules, routes).map((l) => (
@@ -99,7 +112,7 @@ export function FfaResults({ game, size = 'md', children }: { game: FfaGame; siz
       </p>
       <table className={`w-full ${xl ? '' : 'text-sm'}`}>
         <thead className={`text-left text-text-muted uppercase ${xl ? 'text-xl' : 'text-xs'}`}>
-          <tr><th>Player</th><th>Legs</th><th>Average</th><th>Best visit</th><th>Darts</th></tr>
+          <tr><th>Player</th><th>{legName(game.config)}s</th><th>Average</th><th>Best visit</th><th>Darts</th></tr>
         </thead>
         <tbody>
           {ffaRanking(view).map((i, k) => (
@@ -155,7 +168,7 @@ export function FfaPlay({ game, routes, look = 'normal', onSpin, onSkip, onBull,
       ) : (
         <div className="space-y-2">
           <p className="text-center text-sm text-text-muted">
-            Leg {view.leg + 1}, {ffaLabels(game.config)[view.current]} to throw
+            {legName(game.config)} {view.leg + 1}, {ffaLabels(game.config)[view.current]} to throw
           </p>
           <div className="surface mx-auto h-[26rem] max-w-3xl p-3">{pad}</div>
         </div>
@@ -215,7 +228,8 @@ function FfaCompact({ game, routes, onDart, pad }: { game: FfaGame; routes?: rea
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="min-w-0 truncate font-display text-lg tracking-wide uppercase">
-          Leg {view.leg + 1} · <span className="text-sky-600">{ffaLabels(game.config)[view.current]}</span>
+          {legName(game.config)} {view.leg + 1} · <span className="text-sky-600">{ffaLabels(game.config)[view.current]}</span>
+          {view.hint && <span className="font-sans text-base font-semibold normal-case"> · {view.hint}</span>}
         </p>
         <VisitSlotsRow game={game} />
       </div>
@@ -228,7 +242,7 @@ function FfaCompact({ game, routes, onDart, pad }: { game: FfaGame; routes?: rea
                 {game.config.photos && (game.config.ids?.[i] || game.config.avatars?.[i]) && <Avatar name={name} src={game.config.avatars?.[i] ?? null} size={n > 5 ? 28 : 40} />}
                 <LegDots game={game} won={view.legsWon[i]!} vertical active={active} />
               </div>
-              <p className={`w-full truncate font-display tracking-wide uppercase ${n > 5 ? 'text-xs' : 'text-sm'}`}>{name}</p>
+              <p className={`w-full truncate font-display tracking-wide uppercase ${n > 5 ? 'text-xs' : 'text-sm'}`}><KillerBadge view={view} i={i} /> {name}</p>
               <p className={`font-display leading-none font-bold tabular-nums ${n > 5 ? 'text-3xl' : 'text-5xl'}`}>{ffaScore(view, i)}</p>
               <p className={`w-full truncate ${active ? '' : 'text-text-muted'} ${n > 5 ? 'text-[0.65rem]' : 'text-xs'}`}>Avg {view.stats[i]!.average.toFixed(1)}</p>
             </div>
@@ -236,7 +250,7 @@ function FfaCompact({ game, routes, onDart, pad }: { game: FfaGame; routes?: rea
         })}
       </div>
       <div className="min-h-[20rem] flex-1">{pad}</div>
-      <RouteRow game={game} routes={routes} />
+      {!view.hint && <RouteRow game={game} routes={routes} />}
       {nextPlayerKey(view, onDart)}
     </div>
   );
@@ -261,8 +275,9 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
             {photo(i, 44)}
             <LegDots game={game} won={view.legsWon[i]!} vertical />
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="truncate font-display text-base tracking-wide uppercase">{labels[i]}</p>
-              <p className="font-display text-4xl font-bold tabular-nums">{ffaScore(view, i)}</p>
+              <p className="truncate font-display text-base tracking-wide uppercase"><KillerBadge view={view} i={i} /> {labels[i]}</p>
+              {/* Three hearts do not fit a narrow phone column at full size. */}
+              <p className={`font-display text-4xl font-bold tabular-nums ${view.badges && others.length > 3 ? 'max-sm:text-[0.7rem]' : ''}`}>{ffaScore(view, i)}</p>
               <p className="truncate text-sm text-text-muted">Avg {view.stats[i]!.average.toFixed(1)}{view.lastVisit[i] && <> · {view.lastVisit[i]!.bust ? 'BUST' : view.lastVisit[i]!.scored}</>}</p>
             </div>
           </div>
@@ -273,9 +288,9 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
           <div className="flex items-center gap-4">
             {photo(me, 84)}
             <LegDots game={game} won={view.legsWon[me]!} vertical active />
-            <p className="truncate font-display text-4xl tracking-wide uppercase">{labels[me]}</p>
+            <p className="truncate font-display text-4xl tracking-wide uppercase"><KillerBadge view={view} i={me} /> {labels[me]}</p>
           </div>
-          <p className="font-display text-[clamp(7rem,15vw,13rem)] leading-none font-bold tabular-nums">{view.remaining[me]}</p>
+          <p className="font-display text-[clamp(7rem,15vw,13rem)] leading-none font-bold tabular-nums">{view.scores?.[me] ?? view.remaining[me]}</p>
           <div className="flex gap-2">
             {[0, 1, 2].map((d) => (
               <span key={d} className={`flex h-14 w-20 items-center justify-center rounded-md border font-mono text-2xl font-bold ${view.visit[d] ? 'border-slate-900/60 bg-white' : 'border-dashed border-slate-900/40'}`}>
@@ -283,7 +298,7 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
               </span>
             ))}
           </div>
-          <p className="text-xl font-semibold">Avg {view.stats[me]!.average.toFixed(1)} · Leg {view.leg + 1}</p>
+          <p className="text-xl font-semibold">{view.hint ?? `Avg ${view.stats[me]!.average.toFixed(1)} · Leg ${view.leg + 1}`}</p>
           {mine.length > 0 && (
             <ul className="min-h-0 w-full flex-1 space-y-1 overflow-y-auto text-xl">
               {mine.map((v) => (
@@ -297,7 +312,7 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
         </div>
         <div className="flex min-h-[20rem] flex-1 flex-col gap-2">
           <div className="min-h-0 flex-1">{pad}</div>
-          <RouteRow game={game} routes={routes} />
+          {!view.hint && <RouteRow game={game} routes={routes} />}
           {nextPlayerKey(view, onDart)}
         </div>
       </div>

@@ -115,6 +115,7 @@ Look for: text hard to read, buttons or tiles that vanish into the background, o
 - [ ] 7.9 Admin > Settings > Admin PIN: changing or turning off needs the admin username and password
 - [ ] 7.10 History: checkout %, best leg (1v1 and free-for-all), 301/501 and BO filters, tournaments All/None; free-for-all games show a tag, not "Free-for-all:" in the name
 - [ ] 7.11 Admin page of a free-for-all has no keypad (settings and a live board only)
+- [ ] 7.12 Free-for-all games **Killer**, **Ludo** and **Tennis** (Admin > Free-for-all > Game): play one of each on the real board with AutoDarts; the lit numbers and hearts are readable from the oche, the caller ("Tom loses a life", "Deuce") sounds right, and the explosion when somebody goes back to 0 in Ludo is loud enough
 
 ## 8. Remote play (two phones at two boards, real Supabase)
 

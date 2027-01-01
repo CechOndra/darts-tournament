@@ -1,8 +1,10 @@
 import { checkoutLines } from '../../engine/checkout.ts';
+import { legName } from '../../engine/ffaGames.ts';
 import { ffaLabels, ffaOut, ffaScore, ordinal, ffaView, type FfaGame } from '../../engine/ffa.ts';
 import { MATCH_RULES } from '../../engine/oneOff.ts';
 import { dartPoints } from '../../engine/scoring.ts';
 import type { FinishType } from '../../engine/types.ts';
+import { KillerBadge } from './FfaBoard.tsx';
 import { FinishPanel, LegDots, Photo, px, StageDartboard, Stat, useHeld, VisitWindow } from './StageBoardParts.tsx';
 
 /** Free-for-all stage around a drawn dartboard: everyone at the sides (BOARD), or the thrower large and the rest below (SPOTLIGHT). */
@@ -31,6 +33,7 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
         <div className={`flex min-w-0 items-center ${tall ? 'flex-col' : ''}`} style={{ gap: px(narrow ? 8 : 14) }}>
           {!narrow && photo(i, tall ? 170 : Math.min(84, score * 0.55))}
           <p className={`min-w-0 truncate font-display font-bold uppercase ${tall ? 'max-w-full' : 'flex-1'}`} style={{ fontSize: px(tall ? 64 : Math.min(48, 16 + score / 5)) }}>{names[i]}</p>
+          <span style={{ fontSize: px(narrow ? 30 : tall ? 64 : 44) }}><KillerBadge view={view} i={i} /></span>
           {dots(i, narrow ? 10 : tall ? 24 : 16)}
         </div>
         <div className={`flex ${tall ? 'flex-col items-center' : 'items-end justify-between'}`} style={{ gap: px(14) }}>
@@ -44,11 +47,11 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
     );
   };
 
-  const board = <StageDartboard lines={lines} darts={darts} />;
+  const board = <StageDartboard lines={lines} darts={darts} aims={held ? undefined : view.aims} />;
   const visitWindow = <VisitWindow darts={darts} total={held ? (held.bust ? 'BUST' : held.scored) : darts.reduce((sum, d) => sum + dartPoints(d), 0)} />;
   const finish = (
     <FinishPanel lines={lines}>
-      {held?.checkout ? (held.place! > 1 || view.finished.length ? `${names[held.player]} finishes ${ordinal(held.place!)}` : 'Leg won') : routes?.length === 0 ? `Leg ${view.leg + 1}` : held ? 'Next: ' + names[view.current] : 'No checkout yet'}
+      {held?.call ? held.call : !held && view.hint ? view.hint : held?.checkout ? (held.place! > 1 || view.finished.length ? `${names[held.player]} finishes ${ordinal(held.place!)}` : 'Leg won') : routes?.length === 0 ? `${legName(game.config)} ${view.leg + 1}` : held ? 'Next: ' + names[view.current] : 'No checkout yet'}
     </FinishPanel>
   );
 
@@ -66,10 +69,11 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
               <div className="flex min-w-0 items-center" style={{ gap: px(20) }}>
                 {photo(me, 96)}
                 <p className="min-w-0 flex-1 truncate font-display font-bold uppercase" style={{ fontSize: px(64) }}>{names[me]}</p>
+                <span style={{ fontSize: px(64) }}><KillerBadge view={view} i={me} /></span>
                 {dots(me, 24)}
               </div>
               <div className="flex items-end justify-between">
-                <p className="font-display leading-none font-bold tabular-nums" style={{ fontSize: px(280) }}>{view.remaining[me]}</p>
+                <p className="font-display leading-none font-bold tabular-nums" style={{ fontSize: px(280) }}>{view.scores?.[me] ?? view.remaining[me]}</p>
                 <div className="flex flex-col" style={{ gap: px(12) }}><Stat label="Avg" value={view.stats[me]!.average.toFixed(1)} size={56} /><Stat label="Last" value={last(me)} size={56} /></div>
               </div>
               <div className="flex flex-col" style={{ gap: px(12) }}>{visitWindow}{finish}</div>

@@ -11,7 +11,9 @@ import type { TournamentState } from './state.ts';
  * then "Anna, you require 40" when the next thrower is on a finish.
  */
 /** File name (without .mp3) of the referee clip for a finished visit: '180', 'noscore', 'gameshot-leg', 'gameshot-match'. */
-export function calloutKey(visit: Pick<VisitView, 'checkout' | 'bust' | 'scored'> & { place?: number }, matchWon: boolean): string {
+export function calloutKey(visit: Pick<VisitView, 'checkout' | 'bust' | 'scored'> & { place?: number; call?: string }, matchWon: boolean): string {
+  // No clip says this, so it is spoken.
+  if (visit.call !== undefined) return 'spoken';
   // Second place and lower: no clip says that, so it is spoken.
   if ((visit.place ?? 1) > 1) return 'gameshot-place';
   if (visit.checkout) return matchWon ? 'gameshot-match' : 'gameshot-leg';
@@ -51,7 +53,8 @@ export function ffaCallerLines(state: TournamentState, game: FfaGame, visit: Ffa
   const view = ffaView(game);
   if (visit.place && visit.place > 1) return [`Game shot! ${ffaLabels(game.config)[visit.player]}, ${ordinal(visit.place)} place`];
   if (visit.checkout) return [visit.matchShot ? 'Game shot, and the match!' : 'Game shot, and the leg!'];
-  const lines = [visit.bust || visit.scored === 0 ? 'No score' : visit.scored === 180 ? 'One hundred and eighty!' : String(visit.scored)];
+  if (visit.ends) return [visit.call!];
+  const lines = visit.call !== undefined ? [visit.call].filter(Boolean) : [visit.bust || visit.scored === 0 ? 'No score' : visit.scored === 180 ? 'One hundred and eighty!' : String(visit.scored)];
   const next = view.current;
   const left = view.remaining[next]!;
   if (state.settings.visibility.callRequire !== false && view.winner === null && view.visit.length === 0 && left <= 170 && bestCheckout(left, 3, ffaOut(game.config, next))) {

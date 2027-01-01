@@ -53,7 +53,8 @@ function chances(v: { scoreBefore: number; checkout: boolean; darts: Parameters<
 /** The game as a record once somebody has won it, even if others still play for places; null before that (or for a test). */
 export function summarizeFfa(state: TournamentState): FfaRecord | null {
   const { meta, ffa } = state;
-  if (!meta || !ffa || meta.isTest) return null;
+  // The statistics are about X01: averages and checkouts mean nothing in the other games.
+  if (!meta || !ffa || ffa.config.game || meta.isTest) return null;
   const view = ffaView(ffa);
   if (view.champion === null) return null;
   const visits = view.legs.flat();

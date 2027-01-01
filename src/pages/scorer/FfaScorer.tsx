@@ -6,6 +6,7 @@ import { FullscreenButton } from '../../components/StatusIndicators.tsx';
 import { Button } from '../../components/ui.tsx';
 import { bullOrder } from '../../engine/bullOff.ts';
 import { ffaLabels, ffaView, ordinal, shuffled, wheelRemaining, wheelSeconds } from '../../engine/ffa.ts';
+import { ffaTitle } from '../../engine/ffaGames.ts';
 import { ALL, allReady, ReadyPanel, SeatBadge, useMayScore, useSeat } from './RemoteSeat.tsx';
 import { UndoResponder, useUndoAsk } from './RemoteUndo.tsx';
 import { PhoneBar, PhoneFullscreen, useIsPhone } from './PhoneScorer.tsx';
@@ -154,7 +155,7 @@ export function FfaScorer({ onLock }: { onLock: () => void }) {
     setLook(next.id);
   };
   const compact = look !== 'normal';
-  const title = `Free-for-all · ${state?.ffa?.config.startingScore ?? ''}`;
+  const title = `Free-for-all · ${state?.ffa ? ffaTitle(state.ffa.config) : ''}`;
   const controls = (
     <>
       <Button size="sm" icon={next.icon} onClick={cycle} title={`Switch to the ${next.label.toLowerCase()}`}>{next.label}</Button>

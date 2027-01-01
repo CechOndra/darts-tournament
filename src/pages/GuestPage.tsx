@@ -35,6 +35,7 @@ import { usePresenceRole } from '../hooks/useTransport.ts';
 import { CROWD_EVENT, sendCrowdSound } from '../services/soundboardOps.ts';
 import { FutNameSwitch, GuestFutNamesProvider } from '../hooks/FutNames.tsx';
 import { FutGallery, StatsGuide, UltimateTeamView, FutDetail, HeadToHead } from '../components/fut/FutViews.tsx';
+import { ffaTitle } from '../engine/ffaGames.ts';
 import { FfaScreen } from '../components/match/FfaBoard.tsx';
 import { ZoomCard } from '../components/cards/ZoomCard.tsx';
 import { futUnlocked, ultimateTeam } from '../engine/stats.ts';
@@ -464,7 +465,7 @@ function GuestView() {
   if (state.ffa) {
     return (
       <div className="touch-route min-h-dvh space-y-4 bg-bg-primary p-4">
-        <h1 className="font-display text-lg tracking-wide uppercase">Free-for-all · {state.ffa.config.startingScore}</h1>
+        <h1 className="font-display text-lg tracking-wide uppercase">Free-for-all · {ffaTitle(state.ffa.config)}</h1>
         <FfaScreen game={state.ffa} routes={[]} />
         <GuestHighlights />
       </div>

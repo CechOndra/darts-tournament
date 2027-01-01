@@ -1,4 +1,5 @@
 import { ffaLabels, ffaView, type FfaGame } from '../engine/ffa.ts';
+import { legName } from '../engine/ffaGames.ts';
 import { computeMatchView } from '../engine/match.ts';
 import { detectMeme, memeSettings, type MemeVisit } from '../engine/memes.ts';
 import { dartLabel } from '../engine/scoring.ts';
@@ -64,6 +65,20 @@ export function replayMoment(state: TournamentState) {
     const player = names[visit.player]!;
     // A checkout resets everybody's score, so read the others from just before this dart.
     const earlier = ffaView({ ...state.ffa, darts: darts.slice(0, -1) });
+    const kind = highlight(state, leg, visit);
+    const legLabel = legName(config) + ' ' + (visit.legIndex + 1);
+    const key = undefined; // "Play again" repeats the same leg and visit numbers.
+    if (earlier.scores) {
+      const next = names.map((_, i) => (visit.player + 1 + i) % names.length).find(i => earlier.scores![i] !== 'OUT')!;
+      const info: ClipInfo = {
+        player,
+        score: visit.call || 'Scored ' + visit.scored,
+        opponent: (names.length > 2 ? 'Next: ' : '') + names[next],
+        opponentScore: String(earlier.scores[next]),
+        leg: legLabel,
+      };
+      return { kind, info, scored: visitPoints(visit), treble: lastTreble(visit), title: title(player, kind, dartLabel(dart)), key };
+    }
     const before = earlier.remaining;
     const rival = names.map((_, i) => i).filter(i => i !== visit.player && !earlier.finished.includes(i)).sort((a, b) => before[a]! - before[b]!)[0]!;
     const info: ClipInfo = {
@@ -71,11 +86,9 @@ export function replayMoment(state: TournamentState) {
       score: scoreLine(visit, view.remaining[visit.player]!, dartLabel(dart)),
       opponent: (names.length > 2 ? 'Closest: ' : '') + names[rival],
       opponentScore: before[rival] + ' left',
-      leg: 'Leg ' + (visit.legIndex + 1),
+      leg: legLabel,
     };
-    const kind = highlight(state, leg, visit);
-    // No key: "Play again" repeats the same leg and visit numbers.
-    return { kind, info, scored: visitPoints(visit), treble: lastTreble(visit), title: title(player, kind, dartLabel(dart)), key: undefined };
+    return { kind, info, scored: visitPoints(visit), treble: lastTreble(visit), title: title(player, kind, dartLabel(dart)), key };
   }
   const dart = matchDarts(state).at(-1);
   const view = dart && computeMatchView(state);
