@@ -35,9 +35,9 @@ describe('replay playback', () => {
   });
 
   it('keeps automatic replays off until the host opts in', () => {
-    const defaults = { rate: 1, overlay: true, zoom: true, instant: false, off: [], playVisits: 0, seconds: 10, visits: 0, trebles: true, mp4: true };
+    const defaults = { rate: 1, overlay: true, zoom: true, instant: false, monster: false, off: [], playVisits: 0, seconds: 10, visits: 0, trebles: true, mp4: true };
     for (const saved of [null, {}, 'x', { rate: 9, instant: 'yes', off: 'max', playVisits: 60, seconds: 999, visits: 5 }]) expect(readPrefs(saved)).toEqual(defaults);
-    const chosen = { rate: 0.5, overlay: false, zoom: false, instant: true, off: ['treble'], playVisits: 100, seconds: 5, visits: 80, trebles: false, mp4: false };
+    const chosen = { rate: 0.5, overlay: false, zoom: false, instant: true, monster: true, off: ['treble'], playVisits: 100, seconds: 5, visits: 80, trebles: false, mp4: false };
     expect(readPrefs(chosen)).toEqual(chosen);
     expect(readPrefs({ instant: true, moments: ['max', 'checkout'] }).off).toEqual([]); // saved before trebles existed
   });
@@ -54,6 +54,8 @@ describe('replay playback', () => {
     expect(instantReplay(visit(180, 'max'), { ...prefs, off: ['max'] }, true)).toBeNull(); // switched off stays off
     expect(instantReplay(visit(100), { ...prefs, playVisits: 0 }, true)).toBeNull();
     expect(instantReplay(visit(180, 'max'), { ...prefs, instant: false }, true)).toBeNull();
+    expect(instantReplay({ ...visit(180, 'max'), monster: true }, prefs, true)).toBeNull(); // never in the monster game…
+    expect(instantReplay({ ...visit(180, 'max'), monster: true }, { ...prefs, monster: true }, true)).toBe('visit'); // …unless chosen
   });
   it('plays a close-up right after its clip, unless zoom is off', () => {
     const clip = { id: '1', tournament: 't', match: 'm', title: 'x', at: 1, video: new Blob(['main']) };

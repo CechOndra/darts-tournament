@@ -93,6 +93,7 @@ describe('monster fight', () => {
   it('clips say how the monster was doing', () => {
     const g = ffaThrow(game(), S(20));
     expect(replayMoment(live(g))!.info).toMatchObject({ opponent: boss(g).monster!.name, opponentScore: `${boss(game()).monster!.max} health` });
+    expect(replayMoment(live(g))!.monster).toBe(true); // no automatic replays here
   });
 });
 

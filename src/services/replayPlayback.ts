@@ -31,6 +31,8 @@ export interface ReplayPrefs {
   zoom: boolean;
   /** Play highlights on Stage without being asked. Off until the host opts in. */
   instant: boolean;
+  /** Also in the monster game, where big damage would bring a replay up all the time. Off until the host opts in. */
+  monster: boolean;
   /** Moments switched off, so ones added in later versions start on. */
   off: MomentKind[];
   /** Also play visits of at least this many points. 0 = only the moments above. */
@@ -72,6 +74,7 @@ export function readPrefs(saved: any): ReplayPrefs {
     overlay: saved?.overlay !== false,
     zoom: saved?.zoom !== false,
     instant: saved?.instant === true,
+    monster: saved?.monster === true,
     off: Array.isArray(saved?.off) ? all.filter(kind => saved.off.includes(kind)) : [],
     playVisits: VISITS.find(points => points === saved?.playVisits) ?? 0,
     seconds: LENGTHS.find(seconds => seconds === saved?.seconds) ?? 10,
@@ -82,8 +85,8 @@ export function readPrefs(saved: any): ReplayPrefs {
 }
 
 /** What Stage plays by itself: the whole visit, only its last dart, or nothing. */
-export function instantReplay({ kind, scored }: { kind: MomentKind | null; scored: number }, prefs: ReplayPrefs, automatic: boolean): 'visit' | 'dart' | null {
-  if (!prefs.instant) return null;
+export function instantReplay({ kind, scored, monster }: { kind: MomentKind | null; scored: number; monster?: boolean }, prefs: ReplayPrefs, automatic: boolean): 'visit' | 'dart' | null {
+  if (!prefs.instant || (monster && !prefs.monster)) return null;
   if (kind === 'max' || kind === 'checkout') return prefs.off.includes(kind) ? null : 'visit';
   if (prefs.playVisits > 0 && scored >= prefs.playVisits) return 'visit';
   // Typed scores arrive whenever the scorer taps, so only AutoDarts can point at a single dart.

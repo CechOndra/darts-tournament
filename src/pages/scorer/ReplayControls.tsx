@@ -531,6 +531,8 @@ export function ReplayControls({ open, close, automatic = false, setup = false, 
                 {VISITS.map(n => <option key={n} value={n}>{n} or more</option>)}
               </select>
             </label>
+            <label className="flex items-center gap-2"><input type="checkbox" disabled={!prefs.instant} checked={prefs.monster}
+              onChange={e => updatePrefs({ monster: e.target.checked })} />Also in the monster game</label>
           </div>
           <div className="flex flex-wrap gap-4">
             <label className="flex items-center gap-2 font-semibold">Length

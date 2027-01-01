@@ -79,7 +79,7 @@ export function replayMoment(state: TournamentState) {
         leg: legLabel,
       };
       const tennis = config.game === 'TENNIS';
-      return { kind, info, scored: tennis ? 0 : visitPoints(visit), treble: tennis ? kind === 'treble' : lastTreble(visit), title: title(player, kind, dartLabel(dart)), key };
+      return { kind, info, scored: tennis ? 0 : visitPoints(visit), treble: tennis ? kind === 'treble' : lastTreble(visit), title: title(player, kind, dartLabel(dart)), key, monster: !!earlier.boss };
     }
     const before = earlier.remaining;
     const rival = names.map((_, i) => i).filter(i => i !== visit.player && !earlier.finished.includes(i)).sort((a, b) => before[a]! - before[b]!)[0]!;
