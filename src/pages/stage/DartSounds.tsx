@@ -29,6 +29,8 @@ export function DartSounds({ state, view }: { state: TournamentState; view: Matc
       void playMemeAudio('sent-back', '', false);
       return;
     }
+    // Tennis: only the number counts, so a triple or a double is nothing to cheer.
+    if (state.ffa?.config.game === 'TENNIS') return;
     const kind = dartSoundKind(dart);
     if (!added || !kind || !state.settings.visibility.dartSounds?.includes(kind)) return;
     // The last dart of a visit that brings a meme: the meme (and the caller) go first, so this one stays silent.

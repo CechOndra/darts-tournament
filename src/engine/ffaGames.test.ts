@@ -161,22 +161,24 @@ describe('tennis', () => {
   const ace = [S(17), ...miss]; // the server A hits, B does not
   const fault = miss; // A misses the serve: the point is B's and A serves again
 
-  it('a rally: any ball is served, returned, then one higher, 15 after the bull', () => {
+  it('a rally: any ball is served, returned on the same number, then every hit is one higher, 15 after the bull', () => {
     const start = ffaView(newFfa(tennis));
     expect([start.hint, start.aims!.map((a) => a.segment)]).toEqual(['Serve: hit 15 to 20 or bull', [15, 16, 17, 18, 19, 20, 25]]);
     const served = play(newFfa(tennis), S(5), S(19, 3)); // the hit ends the turn
     expect(ffaView(served)).toMatchObject({ current: 1, visit: [], hint: 'Hit 19 to return', aims: [{ segment: 19, ring: 0 }] });
     const back = play(served, S(20), S(7), S(19));
     expect([ffaView(back).current, ffaView(back).hint, call(back)]).toEqual([0, 'Hit 20 to return', 'Returned, now 20']);
-    const bull = play(back, S(20), S(20, 2)); // both on 20
-    expect(ffaView(bull)).toMatchObject({ current: 0, hint: 'Hit bull to return' });
-    const loop = play(bull, S(25), S(50)); // either bull counts
-    expect(ffaView(loop)).toMatchObject({ current: 0, hint: 'Hit 15 to return', scores: ['0', '0'] });
+    const bull = play(back, S(20, 2)); // the server's 20: now the receiver needs the bull, not 20
+    expect(ffaView(bull)).toMatchObject({ current: 1, hint: 'Hit bull to return' });
+    const fifteen = play(bull, S(50)); // either bull counts
+    expect(ffaView(fifteen)).toMatchObject({ current: 0, hint: 'Hit 15 to return' });
+    const loop = play(fifteen, S(15), S(16));
+    expect(ffaView(loop)).toMatchObject({ current: 0, hint: 'Hit 17 to return', scores: ['0', '0'] });
     // The server cannot keep up: the point is the receiver's, and the server serves again.
     const lost = play(loop, S(16), M, S(14));
     expect(ffaView(lost)).toMatchObject({ current: 0, hint: 'Serve: hit 15 to 20 or bull', scores: ['0', '15'] });
     expect(call(lost)).toBe('love 15');
-    expect(ffaView(ffaUndo(lost))).toMatchObject({ current: 0, hint: 'Hit 15 to return', scores: ['0', '0'] });
+    expect(ffaView(ffaUndo(lost))).toMatchObject({ current: 0, hint: 'Hit 17 to return', scores: ['0', '0'] });
   });
 
   it('counts 15, 30, 40, deuce and advantage', () => {

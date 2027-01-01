@@ -8,8 +8,8 @@ import { dartPoints, isDoubleDart } from './scoring.ts';
  * KILLER: hit your own number to become a killer, then the others' numbers to take their lives; the last one alive wins.
  * LUDO: count up to the target; the same last two digits as somebody else sends that player back to 0 (under 30 is safe)
  *   and earns a point; 7 points win too.
- * TENNIS: two players, three darts to hit the ball. The server hits any of 15-20 or bull, the receiver has to hit the same,
- *   then the server one higher (15 after bull), and so on. Who misses with all three loses the point; 15, 30, 40, deuce, game.
+ * TENNIS: two players, three darts to hit the ball. The server hits any of 15-20 or bull, the receiver has to hit the same.
+ *   From then on every hit is one higher than the last, whoever throws (15 after bull). Who misses with all three loses the point; 15, 30, 40, deuce, game.
  */
 export type FfaGameType = 'KILLER' | 'LUDO' | 'TENNIS';
 export const KILLER_LIVES = 3;
@@ -83,6 +83,7 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
     let legWinner: number | null = null;
     const server = leg % n;
     let struck = false;
+    const serving = ball === null;
 
     if (game === 'KILLER') {
       const target = !config.doublesOnly || isDoubleDart(d) ? numbers.indexOf(d.segment) : -1;
@@ -117,9 +118,9 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
 
     if (game === 'TENNIS') {
       if (struck) {
-        // A returned ball comes back one higher.
-        if (p !== server) ball = BALLS[(BALLS.indexOf(ball!) + 1) % BALLS.length]!;
-        visit.call = p === server ? ballName(ball!) : `Returned, now ${ballName(ball!)}`;
+        // The serve is returned on the same number; every hit after that sends the ball back one higher.
+        if (!serving) ball = BALLS[(BALLS.indexOf(ball!) + 1) % BALLS.length]!;
+        visit.call = serving ? ballName(ball!) : `Returned, now ${ballName(ball!)}`;
       } else {
         const point = 1 - p;
         ball = null;

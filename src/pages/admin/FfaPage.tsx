@@ -27,7 +27,7 @@ const GAMES: { value: 'X01' | FfaGameType; label: string; rules: string }[] = [
   { value: 'X01', label: 'X01', rules: 'Count down from the starting score to exactly 0.' },
   { value: 'KILLER', label: 'Killer', rules: `Everyone gets a random number and ${KILLER_LIVES} lives. Hit your own number to become a killer, then hit the others' numbers: each hit takes a life. The last one alive wins.` },
   { value: 'LUDO', label: 'Ludo', rules: `Count up to the target. Land on a score with the same last two digits as another player (145 and 245) and that player goes back to 0 and you get a point. Reach or pass the target, or get ${LUDO_POINTS} points, to win.` },
-  { value: 'TENNIS', label: 'Tennis', rules: 'Two players, three darts per turn. The server hits any of 15 to 20 or the bull, and the receiver has to hit the same number. Then the server needs one higher (bull after 20, 15 after the bull), the receiver returns that, and so on. Miss with all three darts and the other player gets the point: 15, 30, 40, game, with deuce and advantage. Any part of the number counts. The serve changes every game.' },
+  { value: 'TENNIS', label: 'Tennis', rules: 'Two players, three darts per turn. The server hits any of 15 to 20 or the bull, and the receiver has to hit the same number. From then on the number goes up by one with every hit: the server needs one higher, then the receiver one higher than that, and so on (bull after 20, 15 after the bull). Miss with all three darts and the other player gets the point: 15, 30, 40, game, with deuce and advantage. Any part of the number counts. The serve changes every game.' },
 ];
 
 /** Host-only setup of a free-for-all: 2-8 players, each for themselves. Scored on the scorer tablet or right here in the admin. */
@@ -190,7 +190,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
         <Toggle label="Player pictures" description="Show each library player's picture on the screens." checked={photos} onChange={setPhotos} />
         {x01 && <Toggle label="Checkout routes" description="Suggest the finish for a player who is in range." checked={routes} onChange={setRoutes} />}
         <Toggle label="Memes" description="The stage meme pop-ups (180, bust, and so on). Which ones are on follows your normal meme settings." checked={memes} onChange={setMemes} />
-        <Toggle label="Dart sounds" description="A sound for treble, double, bull and miss darts." checked={sounds} onChange={setSounds} />
+        {game !== 'TENNIS' && <Toggle label="Dart sounds" description="A sound for treble, double, bull and miss darts." checked={sounds} onChange={setSounds} />}
         <Toggle label="Win song" description="Plays for the winner, and for everyone who finishes while playing for places." checked={winSong} onChange={setWinSong} />
         <Toggle label="Game-on sound" description="Plays when the first dart is thrown." checked={gameOn} onChange={setGameOn} />
         <Toggle label="Leg-win sound" description="A short sound when a leg is won but the game goes on." checked={legSong} onChange={setLegSong} />
