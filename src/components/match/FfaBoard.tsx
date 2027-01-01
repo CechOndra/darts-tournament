@@ -46,7 +46,7 @@ export function TargetTag({ view, i }: { view: FfaView; i: number }) {
   if (target === 'SAFE') {
     return (
       <svg role="img" aria-label="Safe under 30" viewBox="0 0 24 24" className="inline-block size-[1.2em] shrink-0 fill-green-600 stroke-green-900" strokeWidth="1.5" strokeLinejoin="round">
-        <path d="M16 7V3h3v7M4 12.5V21h16v-8.5M1.5 12.5 12 3l10.5 9.5z" />
+        <path d="M4 12.5V21h16v-8.5M1.5 12.5 12 3l10.5 9.5z" />
       </svg>
     );
   }
