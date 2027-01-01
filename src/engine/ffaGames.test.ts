@@ -109,6 +109,30 @@ describe('ludo', () => {
     expect(ffaView(play(six, S(20))).aims).toMatchObject([{ segment: 10, ring: 2 }]);
   });
 
+  it('a kill with a double or a triple can be worth 2 points', () => {
+    const two = { ...ludo, names: ['A', 'B'] };
+    const badge = (g: FfaGame, i: number) => ffaView(g).badges![i]!.text;
+    const on60 = (c: Partial<FfaConfig>, ...d: DartInput[]) => badge(play(newFfa({ ...two, ...c }), S(20, 3), M, M, ...d), 1);
+    const byDouble = [S(20), S(20, 2)];
+    expect([on60({}, S(20, 3)), on60({ triplePoints: 2 }, S(20, 3)), on60({ doublePoints: 2 }, S(20, 3))]).toEqual(['1/7', '2/7', '1/7']);
+    expect([on60({}, ...byDouble), on60({ doublePoints: 2 }, ...byDouble), on60({ triplePoints: 2 }, ...byDouble)]).toEqual(['1/7', '2/7', '1/7']);
+    expect(on60({ doublePoints: 2, triplePoints: 2 }, S(20), S(20), S(20))).toBe('1/7');
+
+    // Every T20 from 0 sends the other one back. After 7 visits B has 6 (three kills of 2), A has 6 too.
+    const visits = (c: Partial<FfaConfig>, k: number) => play(newFfa({ ...two, ...c }), ...Array.from({ length: k }, () => [S(20, 3), M, M]).flat());
+    expect(ffaView(visits({ triplePoints: 2 }, 7)).hint).toBe('301 to win, or send anyone back');
+    const won = visits({ triplePoints: 2 }, 8);
+    expect([ffaView(won).winner, badge(won, 1)]).toEqual([1, '7/7']);
+    // The last point still needs the double when it is set so.
+    const stuck = visits({ triplePoints: 2, lastOnDouble: true }, 8);
+    expect([ffaView(stuck).winner, badge(stuck, 1)]).toEqual([null, '6/7']);
+    // On 5 points a double worth 2 wins, a single does not.
+    const five = play(newFfa({ ...two, doublePoints: 2 }), ...Array.from({ length: 11 }, () => [S(20), S(20), M]).flat());
+    expect([badge(five, 1), ffaView(five).hint]).toEqual(['5/7', '301 to win, or send anyone back with a double']);
+    expect(ffaView(play(five, S(20, 2))).winner).toBe(1);
+    expect(ffaView(play(five, S(20), S(20))).winner).toBe(null);
+  });
+
   it('a miss captures nobody, everyone shows what sends them back or that they are safe, and going over the target wins', () => {
     const g = play(newFfa(ludo), S(20, 2), M, M, S(19), S(11), M);
     expect(scores(g)).toEqual([40, 30, 0]);

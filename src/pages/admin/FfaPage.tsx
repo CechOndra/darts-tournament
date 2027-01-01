@@ -43,6 +43,8 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
   const [doublesOnly, setDoublesOnly] = useState(false);
   const [houseKills, setHouseKills] = useState<'NO' | 'NO_POINT' | 'POINT'>('NO');
   const [lastOnDouble, setLastOnDouble] = useState(false);
+  const [doublePoints, setDoublePoints] = useState(1);
+  const [triplePoints, setTriplePoints] = useState(1);
   const x01 = game === 'X01';
   const maxPlayers = game === 'TENNIS' ? 2 : FFA_MAX_PLAYERS;
   const unit = game === 'TENNIS' ? 'game' : 'leg';
@@ -93,7 +95,7 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
       const id = `match-${createId().slice(0, 8).toLowerCase()}`;
       const pin = randomPin();
       const base = createEmptyState();
-      const ffa = newFfa({ ...(!x01 && { game }), ...(game === 'KILLER' && { numbers: shuffled(20).slice(0, names.length).map((k) => k + 1), doublesOnly }), ...(game === 'LUDO' && { killFrom30: houseKills === 'NO', houseNoPoint: houseKills === 'NO_POINT', lastOnDouble }), names, startingScore: game === 'LUDO' ? ludoTarget : startingScore, mode, legsToWin: legs, places: x01 ? places : undefined, ...(x01 && handicaps && { starts: seats.map((s) => s.start ?? null), outs: seats.map((s) => s.out ?? null) }), ids: chosen.map((p) => p?.id ?? ''), nicknames: chosen.map((p) => p?.nickname ?? ''), avatars: chosen.map((p) => p?.avatarDataUrl ?? null), photos, bullStart: starts === 'BULL' || undefined, wheel: starts === 'WHEEL' || undefined, wheelSeconds: starts === 'WHEEL' ? Math.min(30, Math.max(2, Number(spinSeconds) || 5)) : undefined });
+      const ffa = newFfa({ ...(!x01 && { game }), ...(game === 'KILLER' && { numbers: shuffled(20).slice(0, names.length).map((k) => k + 1), doublesOnly }), ...(game === 'LUDO' && { killFrom30: houseKills === 'NO', houseNoPoint: houseKills === 'NO_POINT', lastOnDouble, doublePoints, triplePoints }), names, startingScore: game === 'LUDO' ? ludoTarget : startingScore, mode, legsToWin: legs, places: x01 ? places : undefined, ...(x01 && handicaps && { starts: seats.map((s) => s.start ?? null), outs: seats.map((s) => s.out ?? null) }), ids: chosen.map((p) => p?.id ?? ''), nicknames: chosen.map((p) => p?.nickname ?? ''), avatars: chosen.map((p) => p?.avatarDataUrl ?? null), photos, bullStart: starts === 'BULL' || undefined, wheel: starts === 'WHEEL' || undefined, wheelSeconds: starts === 'WHEEL' ? Math.min(30, Math.max(2, Number(spinSeconds) || 5)) : undefined });
       const state = {
         ...base,
         meta: { id, name: names.join(', '), createdAt: Date.now(), kind: 'FFA' as const, ranked: x01 && ranked, remote: remote || undefined },
@@ -162,11 +164,13 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
       {starts === 'BULL' && <p className="text-sm text-text-muted">Everyone throws one dart at the bull, in the listed order. The closest throws first, the next closest second, and so on. Level darts throw again. AutoDarts places the darts by itself, or tap them on the scorer.</p>}
       {game === 'LUDO' && <Field label="Play to">{() => <SegmentedControl ariaLabel="Play to" value={ludoTarget} options={[300, 400, 500, 600, 700].map((n) => ({ value: n, label: String(n) }))} onChange={setLudoTarget} />}</Field>}
       {game === 'LUDO' && (
-        <div className="space-y-1">
+        <div className="space-y-4">
           <Field label="Kills from the house" hint={`Players on 0-${LUDO_SAFE - 1} are in the house (green) and always safe. Can they send others back from there, for example 7 hits 407?`}>
             {() => <SegmentedControl ariaLabel="Kills from the house" value={houseKills} options={[{ value: 'NO', label: `No, only from ${LUDO_SAFE}` }, { value: 'NO_POINT', label: 'Yes, but no point' }, { value: 'POINT', label: 'Yes, with a point' }]} onChange={setHouseKills} />}
           </Field>
-          <Toggle label="Last kill on a double" description={`The ${LUDO_POINTS}th point only counts when the dart is a double or the 50 bull. With any other dart the player still goes back to 0, but you stay on ${LUDO_POINTS - 1}.`} checked={lastOnDouble} onChange={setLastOnDouble} />
+          <Field label="Kill with a double" hint="The 50 bull counts as a double.">{() => <SegmentedControl ariaLabel="Kill with a double" value={doublePoints} options={[1, 2].map((n) => ({ value: n, label: n === 1 ? '1 point' : '2 points' }))} onChange={setDoublePoints} />}</Field>
+          <Field label="Kill with a triple">{() => <SegmentedControl ariaLabel="Kill with a triple" value={triplePoints} options={[1, 2].map((n) => ({ value: n, label: n === 1 ? '1 point' : '2 points' }))} onChange={setTriplePoints} />}</Field>
+          <Toggle label="Last kill on a double" description={`You can only get the ${LUDO_POINTS}th point when the dart is a double or the 50 bull. With any other dart the player still goes back to 0, but you stay on ${LUDO_POINTS - 1}.`} checked={lastOnDouble} onChange={setLastOnDouble} />
         </div>
       )}
       {x01 && <Field label="Start from">{() => <SegmentedControl ariaLabel="Start from" value={startingScore} options={([301, 501, 701] as const).map((n) => ({ value: n, label: String(n) }))} onChange={setStartingScore} />}</Field>}

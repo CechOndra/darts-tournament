@@ -21,6 +21,9 @@ export interface FfaConfig {
   killFrom30?: boolean;
   houseNoPoint?: boolean;
   lastOnDouble?: boolean;
+  /** Ludo: points for sending somebody back with a double or a triple (missing = 1). */
+  doublePoints?: number;
+  triplePoints?: number;
   names: string[];
   /** Ludo: the score to reach. */
   startingScore: number;
