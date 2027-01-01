@@ -1,6 +1,8 @@
+import { bossView, type BossRules, type BossView } from './boss.ts';
 import { bullOrder, dartSpot, type BullDart } from './bullOff.ts';
-import type { Aim } from './drills.ts';
+import type { BoardItem, ColouredAim, FxEvent, Gear } from './ffaFx.ts';
 import { partyView, type FfaGameType, type TennisResult } from './ffaGames.ts';
+import type { KillerRules } from './killer.ts';
 import { evaluateDart, type DartInput } from './scoring.ts';
 import type { CheckoutMode } from './types.ts';
 
@@ -17,6 +19,11 @@ export interface FfaConfig {
   /** Killer: each player's number, and whether only doubles count. */
   numbers?: number[];
   doublesOnly?: boolean;
+  killer?: KillerRules;
+  /** The monster game. */
+  boss?: BossRules;
+  /** Killer and the monster game: where everything random comes from. */
+  seed?: number;
   /** Ludo: nobody can send others back before reaching 30, or they can but get no point for it; and the 7th point has to be a double. */
   killFrom30?: boolean;
   houseNoPoint?: boolean;
@@ -119,6 +126,8 @@ export interface FfaVisit {
   sentBack?: number;
   /** Tennis, finished visits: the ball was hit, or how the point was lost. */
   tennis?: TennisResult;
+  /** Killer and the monster game: the big moments, in order. */
+  events?: FxEvent[];
 }
 
 export interface FfaPlayerStats {
@@ -166,7 +175,11 @@ export interface FfaView {
   hint?: string;
   /** Ludo: what sends each player back to 0, or that they are safe. Null for the thrower, and when getting there would win anyway. */
   targets?: ({ points: number; oneDart: boolean } | 'SAFE' | null)[];
-  aims?: Aim[];
+  aims?: ColouredAim[];
+  /** Killer and the monster game: what lies on which number, and what each player carries. */
+  items?: BoardItem[];
+  gear?: Gear[][];
+  boss?: BossView;
   /** Tennis: who serves, and the sets won when there is more than one to win (`legsWon` is then the games of this set). */
   server?: number;
   sets?: number[];
@@ -179,6 +192,7 @@ export const newFfa = (config: FfaConfig): FfaGame => ({ config: { ...config, bu
 export const ordinal = (n: number): string => ['1st', '2nd', '3rd'][n - 1] ?? `${n}th`;
 
 export function ffaView({ config, darts, ended, playedOn }: FfaGame): FfaView {
+  if (config.game === 'BOSS') return bossView({ config, darts }, ffaLabels(config));
   if (config.game) return partyView({ config, darts }, ffaLabels(config));
   const n = config.names.length;
   const stats: FfaPlayerStats[] = config.names.map(() => ({ legs: 0, darts: 0, points: 0, average: 0, highestVisit: 0 }));
@@ -280,6 +294,9 @@ export const ffaThrow = (g: FfaGame, { segment, multiplier, x, y }: FfaDart): Ff
   return v.winner === null && !v.pendingStart ? { ...g, darts: [...g.darts, d] } : g;
 };
 
+/** Killer and the monster game: every big moment so far, in order. */
+export const ffaEvents = (g: FfaGame): FxEvent[] => ffaView(g).legs.flatMap((visits) => visits.flatMap((v) => v.events ?? []));
+
 /** What a player's card shows: the points left, or the place once finished. */
 export const ffaScore = (v: FfaView, i: number): string | number => v.scores?.[i] ?? (v.finished.includes(i) ? ordinal(v.finished.indexOf(i) + 1) : v.remaining[i]!);
 
@@ -359,7 +376,11 @@ export function ffaReorder(g: FfaGame, order: number[]): FfaGame {
 }
 
 /** A fresh game with the same players; a wheel game spins again. */
-export const ffaRestart = (g: FfaGame): FfaGame => newFfa(g.config.wheel ? { ...g.config, picked: [], wheelDone: false, spin: undefined } : g.config);
+export function ffaRestart({ config }: FfaGame): FfaGame {
+  // The next game is a new one: other items, another monster.
+  const next = config.seed === undefined ? config : { ...config, seed: config.seed + 1 };
+  return newFfa(next.wheel ? { ...next, picked: [], wheelDone: false, spin: undefined } : next);
+}
 
 /** Random order (Fisher-Yates). */
 export function shuffled(n: number, rng: () => number = Math.random): number[] {

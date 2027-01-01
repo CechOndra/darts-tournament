@@ -39,8 +39,8 @@ export function MemeOverlay({ state, view }: { state: TournamentState; view: Mat
     prev.current = key;
     if (before === null || before === key || !done) return;
     const s = settingsRef.current;
-    // Tennis has its own (TennisOverlay): what the darts add up to means nothing there.
-    if (!s.enabled || ffaDone?.visit.tennis) return;
+    // Tennis, Killer and the monster game have their own (TennisOverlay, FxOverlay).
+    if (!s.enabled || ffaDone?.visit.tennis || ffaDone?.visit.events) return;
     const id = detectMeme(done.leg, done.visit, s);
     if (id && !s.off.includes(id)) {
       // A referee clip for this score (when the caller is on) speaks for itself: the meme's own sound would talk over it.

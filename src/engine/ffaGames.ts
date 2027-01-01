@@ -1,19 +1,21 @@
+import { LEVEL_NAME } from './boss.ts';
 import { bestCheckout } from './checkout.ts';
 import { exact } from './drills.ts';
 import type { FfaConfig, FfaDart, FfaPlayerStats, FfaView, FfaVisit } from './ffa.ts';
+import { killerGame } from './killer.ts';
 import { dartPoints, isDoubleDart } from './scoring.ts';
 
 /**
  * The free-for-all games that are not X01. They fill the same view, so the wheel, undo, screens and sounds work for all.
- * KILLER: hit your own number to become a killer, then the others' numbers to take their lives; the last one alive wins.
+ * KILLER: hit your own number to become a killer, then the others' numbers to take their lives; the last one alive wins (killer.ts).
+ * BOSS: everybody together against a monster (boss.ts).
  * LUDO: count up to the target; the same last two digits as somebody else sends that player back to 0 (under 30 is safe)
  *   and earns a point; 7 points win too.
  * TENNIS: two players, three darts to hit the ball. The server hits any of 15-20 or bull, the receiver has to hit the same.
  *   With respectDarts a double or triple has to be answered with the same ring first.
  *   From then on every hit is one higher than the last, whoever throws (15 after bull). Who misses with all three loses the point; 15, 30, 40, deuce, game.
  */
-export type FfaGameType = 'KILLER' | 'LUDO' | 'TENNIS';
-export const KILLER_LIVES = 3;
+export type FfaGameType = 'KILLER' | 'LUDO' | 'TENNIS' | 'BOSS';
 /** A player under this is safe, but can send others back (7 hits 407) unless killFrom30 is set. */
 export const LUDO_SAFE = 30;
 export const LUDO_POINTS = 7;
@@ -25,16 +27,20 @@ export type TennisResult = 'HIT' | 'ACE' | 'FAULT' | 'NET' | 'OUT';
 export const TENNIS_SAYS: Record<TennisResult, string> = { HIT: '', ACE: 'Ace', FAULT: 'Failed serve', NET: 'Hit the net', OUT: 'Out' };
 
 /** What the screens call the game being played. */
-export const ffaTitle = (c: FfaConfig): string => ({ KILLER: 'Killer', LUDO: `Ludo to ${c.startingScore}`, TENNIS: 'Tennis' })[c.game!] ?? String(c.startingScore);
+export const ffaTitle = (c: FfaConfig): string => ({ KILLER: 'Killer', LUDO: `Ludo to ${c.startingScore}`, TENNIS: 'Tennis', BOSS: c.boss?.dungeon ? 'Dungeon' : 'Monster fight' })[c.game!] ?? String(c.startingScore);
 export const legName = (c: FfaConfig): 'Game' | 'Leg' => (c.game === 'TENNIS' ? 'Game' : 'Leg');
 
 /** How long the game is and where it stands, for the stage header. */
-export function ffaLength(c: FfaConfig, { leg, sets }: Pick<FfaView, 'leg' | 'sets'>): string {
+export function ffaLength(c: FfaConfig, { leg, sets, boss }: Pick<FfaView, 'leg' | 'sets' | 'boss'>): string {
+  if (boss) return `${LEVEL_NAME[c.boss!.level]} · ${boss.title}`;
   const unit = legName(c);
   const many = (k: number, word: string) => `${k} ${word}${k > 1 ? 's' : ''}`;
   const length = many(c.legsToWin, unit.toLowerCase());
   return sets ? `first to ${many(c.setsToWin!, 'set')} of ${length} · Set ${sets[0]! + sets[1]! + (sets.includes(c.setsToWin!) ? 0 : 1)}` : `first to ${length} · ${unit} ${leg + 1}`;
 }
+
+/** Where the game stands, for the scorer: "Game 2", "Room 2 of 5". */
+export const ffaWhere = (c: FfaConfig, { leg, boss }: Pick<FfaView, 'leg' | 'boss'>): string => boss?.title ?? `${legName(c)} ${leg + 1}`;
 
 const tennisScore = (mine: number, other: number): string =>
   mine < 3 || other < 3 ? ['0', '15', '30', '40'][Math.min(3, mine)]! : mine > other ? 'AD' : '40';
@@ -51,7 +57,7 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
   const { game, legsToWin } = config;
   const n = names.length;
   const each = <T,>(value: T): T[] => Array.from({ length: n }, () => value);
-  const numbers = config.numbers ?? [];
+  const kill = game === 'KILLER' ? killerGame(config, names) : null;
   const stats: FfaPlayerStats[] = names.map(() => ({ legs: 0, darts: 0, points: 0, average: 0, highestVisit: 0 }));
   const legs: FfaVisit[][] = [[]];
   const finishers: number[][] = [[]];
@@ -63,15 +69,12 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
   let winner: number | null = null;
   let open: FfaVisit | null = null;
   let latest: FfaView['latest'] = null;
-  // Of this leg: lives (Killer) or points, who is a killer, and who is out, first one first.
-  let score = each(game === 'KILLER' ? KILLER_LIVES : 0);
-  let killer = each(false);
-  let out: number[] = [];
+  // Of this leg: the points.
+  let score = each(0);
   // Ludo: how many players each one has sent back to 0 this leg.
   let sent = each(0);
-  // Of this visit: who was hit, how often, and whether the thrower turned killer.
-  let hits = new Map<number, number>();
-  let turned = false;
+  // Ludo, of this visit: who was sent back.
+  let hits = new Set<number>();
   // Tennis: the number to hit, null before a serve.
   let ball: number | null = null;
   // How the ball was last hit (1 single, 2 double, 3 triple), the hits of this rally, and the sets won.
@@ -92,8 +95,7 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
     if (!open) {
       open = { legIndex: leg, visitIndex: visits.length, player: p, playerId: String(p), darts: [], scoreBefore: 0, scored: 0, bust: false, checkout: false, complete: false };
       visits.push(open);
-      hits = new Map();
-      turned = false;
+      hits = new Set();
     }
     const visit: FfaVisit = open;
     const points = dartPoints(d);
@@ -108,22 +110,15 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
     let struck = false;
     const serving = ball === null;
 
-    if (game === 'KILLER') {
-      const target = !config.doublesOnly || isDoubleDart(d) ? numbers.indexOf(d.segment) : -1;
-      if (target === p && !killer[p]) killer[p] = turned = true;
-      else if (target >= 0 && target !== p && killer[p] && score[target]! > 0) {
-        hits.set(target, (hits.get(target) ?? 0) + 1);
-        if (--score[target]! === 0) out.push(target);
-        if (out.length === n - 1) legWinner = p;
-      }
-    } else if (game === 'LUDO') {
+    if (kill) legWinner = kill.dart(p, d, visit);
+    else if (game === 'LUDO') {
       score[p]! += points;
       if (score[p]! >= config.startingScore) legWinner = p;
       else if (points && (!config.killFrom30 || score[p]! >= LUDO_SAFE)) {
         for (let i = 0; i < n; i++) {
           if (i === p || score[i]! < LUDO_SAFE || score[i]! % 100 !== score[p]! % 100) continue;
           score[i] = 0;
-          hits.set(i, 1);
+          hits.add(i);
           visit.sentBack = visit.darts.length;
           // The player goes back either way, but it is no point from the house (if set so), nor the last one without the double.
           if (config.houseNoPoint && score[p]! < LUDO_SAFE) continue;
@@ -157,21 +152,18 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
         visit.call = umpire(score[server]!, score[1 - server]!, [names[server]!, names[1 - server]!]);
       }
     }
-    if (game === 'KILLER') {
-      visit.call = [
-        ...(turned ? [`${names[p]} is a killer`] : []),
-        ...[...hits].map(([i, k]) => `${names[i]} ${score[i] ? `loses ${k > 1 ? `${k} lives` : 'a life'}` : 'is out'}`),
-      ].join('. ');
-    }
-    if (game === 'LUDO' && hits.size) visit.call = `${visit.scored}. ${[...hits.keys()].map((i) => names[i]).join(' and ')} back to zero`;
+    if (game === 'LUDO' && hits.size) visit.call = `${visit.scored}. ${[...hits].map((i) => names[i]).join(' and ')} back to zero`;
     visit.complete = true;
     stats[p]!.highestVisit = Math.max(stats[p]!.highestVisit, visit.scored);
     lastVisit[p] = { scored: visit.scored, bust: false };
     open = null;
 
     if (legWinner === null) {
-      if (game === 'TENNIS' && ball === null) current = server; // every point starts with a serve
-      else do current = (current + 1) % n; while (out.includes(current));
+      if (kill) {
+        current = kill.next(p, visit);
+        visit.call = kill.call();
+      } else if (game === 'TENNIS' && ball === null) current = server; // every point starts with a serve
+      else current = (current + 1) % n;
       continue;
     }
     const won = legWinner;
@@ -185,7 +177,7 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
     visit.checkout = won === p;
     visit.matchShot = visit.song = match;
     visit.call = match ? `${names[won]} wins!` : `${legName(config)}${setWon ? ' and set' : ''} ${names[won]}`;
-    finishers[leg] = game === 'KILLER' ? [won, ...out.reverse()] : names.map((_, i) => i).sort((a, b) => Number(b === won) - Number(a === won) || score[b]! - score[a]!);
+    finishers[leg] = kill ? kill.ranking(won) : names.map((_, i) => i).sort((a, b) => Number(b === won) - Number(a === won) || score[b]! - score[a]!);
     if (match) {
       winner = current = won;
       break;
@@ -194,9 +186,8 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
     leg++;
     legs.push([]);
     finishers.push([]);
-    score = each(game === 'KILLER' ? KILLER_LIVES : 0);
-    killer = each(false);
-    out = [];
+    score = each(0);
+    kill?.startLeg();
     sent = each(0);
     lastVisit = each(null);
     current = leg % n; // the starter rotates each leg
@@ -211,12 +202,7 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
   let hint = '';
   let aims: FfaView['aims'] = [];
   let targets: FfaView['targets'];
-  if (game === 'KILLER') {
-    const ring = config.doublesOnly ? 2 : 0;
-    const mine = numbers[current]!;
-    hint = killer[current] ? `Hit ${config.doublesOnly ? 'the double of ' : ''}another number to take a life` : `Hit ${config.doublesOnly ? 'double ' : ''}${mine} to become a killer`;
-    aims = (killer[current] ? numbers.filter((_, i) => i !== current && score[i]! > 0) : [mine]).map((segment) => ({ segment, ring }));
-  } else if (game === 'LUDO') {
+  if (game === 'LUDO') {
     const me = score[current]!;
     const need = LUDO_POINTS - sent[current]!;
     const anyWins = need === 1 && !config.lastOnDouble;
@@ -234,7 +220,7 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
       return { points, oneDart: !!dart };
     });
     hint = `${config.startingScore - me} to win${anyWins ? ', or send anyone back' : ways && `, or send anyone back with ${ways}`}`;
-  } else {
+  } else if (game === 'TENNIS') {
     const thrown = open?.darts.length ?? 0;
     const need = needs(thrown);
     const left = respect - thrown;
@@ -261,13 +247,13 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
     latest,
     lastCompleted: last,
     pendingStart: (!!config.wheel && !config.wheelDone) || !!config.bullOff,
-    scores: score.map((s, i) => (game === 'TENNIS' ? (winner === i ? 'WIN' : tennisScore(s, score[1 - i]!)) : game === 'KILLER' ? '♥'.repeat(s) || 'OUT' : s)),
-    badges: game === 'KILLER' ? numbers.map((number, i) => ({ text: String(number), skull: killer[i]!, label: `Number ${number}${killer[i] ? ', killer' : ''}` }))
-      : game === 'LUDO' ? sent.map((k) => ({ text: `${k}/${LUDO_POINTS}`, skull: k > 0, label: `Sent back ${k} of ${LUDO_POINTS}` })) : undefined,
+    scores: score.map((s, i) => (game === 'TENNIS' ? (winner === i ? 'WIN' : tennisScore(s, score[1 - i]!)) : s)),
+    badges: game === 'LUDO' ? sent.map((k) => ({ text: `${k}/${LUDO_POINTS}`, skull: k > 0, label: `Sent back ${k} of ${LUDO_POINTS}` })) : undefined,
     hint: winner === null ? hint : undefined,
     aims,
     targets: winner === null ? targets : undefined,
     server: game === 'TENNIS' && winner === null ? leg % n : undefined,
     sets: (config.setsToWin ?? 1) > 1 ? sets : undefined,
+    ...(kill && { ...kill.view(current), ...(winner !== null && { hint: undefined }) }),
   };
 }

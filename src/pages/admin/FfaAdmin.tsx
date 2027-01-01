@@ -107,7 +107,7 @@ function FfaExtras({ state }: { state: TournamentState }) {
       )}
       <Toggle label="Player pictures" checked={!!state.ffa?.config.photos} onChange={(value) => send({ type: 'FFA_SET_PHOTOS', value })} />
       {!state.ffa?.config.game && <Toggle label="Checkout routes" checked={vis.checkoutRoutes?.length !== 0} onChange={(on) => send({ type: 'UPDATE_VISIBILITY', patch: { checkoutRoutes: on ? [...FINISH_TYPES] : [] } })} />}
-      <Toggle label="Memes" checked={memeSettings(state).enabled} onChange={(enabled) => send({ type: 'UPDATE_MEME_SETTINGS', patch: { enabled } })} />
+      <Toggle label={state.ffa?.config.game === 'KILLER' || state.ffa?.config.game === 'BOSS' ? 'Animations and memes' : 'Memes'} checked={memeSettings(state).enabled} onChange={(enabled) => send({ type: 'UPDATE_MEME_SETTINGS', patch: { enabled } })} />
       <Toggle label={state.ffa?.config.game === 'TENNIS' ? 'Ball sounds' : 'Dart sounds'} checked={!!vis.dartSounds?.length} onChange={(on) => send({ type: 'UPDATE_VISIBILITY', patch: { dartSounds: on ? [...DEFAULT_DART_SOUNDS] : [] } })} />
       <Toggle label="Win song" checked={vis.winSong !== false} onChange={(winSong) => send({ type: 'UPDATE_VISIBILITY', patch: { winSong } })} />
       <Toggle label="Game-on sound" checked={vis.gameOn !== false} onChange={(gameOn) => send({ type: 'UPDATE_VISIBILITY', patch: { gameOn } })} />

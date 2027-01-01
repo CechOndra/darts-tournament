@@ -1,11 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { CheckoutLine } from '../../engine/checkout.ts';
-import { exact, type Aim } from '../../engine/drills.ts';
+import { exact } from '../../engine/drills.ts';
+import { ITEM, type BoardItem, type ColouredAim } from '../../engine/ffaFx.ts';
 import type { FfaDart } from '../../engine/ffa.ts';
 import { dartLabel } from '../../engine/scoring.ts';
 import { dartMarkers } from '../../services/ffaMarkers.ts';
 import { DartIcon } from '../DartIcon.tsx';
 import { Dartboard } from '../Dartboard.tsx';
+import { ORDER, polar } from '../dartboardGeometry.ts';
+import { gameIconUrl } from './GameIcon.tsx';
 import { Avatar } from '../ui.tsx';
 import { ROUTE_COLOR, TITLE } from './CheckoutRoutes.tsx';
 
@@ -50,12 +53,21 @@ export function Photo({ name, src, size }: { name: string; src: string | null; s
   return <span className="shrink-0 [&_img]:h-full! [&_img]:w-full!" style={{ width: px(size), height: px(size) }}><Avatar name={name} src={src} /></span>;
 }
 
-/** The board with the first dart of each finish lit in its colour, and this visit's darts as numbered markers. */
-export function StageDartboard({ lines, darts, aims }: { lines: CheckoutLine[]; darts: FfaDart[]; aims?: Aim[] }) {
+/** The board with the first dart of each finish lit in its colour, what lies on it, and this visit's darts as numbered markers. */
+export function StageDartboard({ lines, darts, aims, items }: { lines: CheckoutLine[]; darts: FfaDart[]; aims?: ColouredAim[]; items?: BoardItem[] }) {
   return (
     <div className="relative aspect-square h-full">
       <Dartboard aims={aims ?? lines.map(({ type, route }) => ({ ...exact(route.darts[0]!), color: ROUTE_COLOR[type] }))} vivid className="h-full w-full" />
       <svg viewBox="0 0 400 400" className="absolute inset-0 h-full w-full" aria-hidden>
+        {items?.map(({ kind, segment }) => {
+          const [x, y] = polar(134, ORDER.indexOf(segment) * 18);
+          return (
+            <g key={`${kind}${segment}`}>
+              <circle cx={x} cy={y} r={19} fill="#0f172a" stroke={ITEM[kind].color} strokeWidth={3} />
+              <image href={gameIconUrl(ITEM[kind].icon)} x={x - 13} y={y - 13} width={26} height={26} />
+            </g>
+          );
+        })}
         {dartMarkers(darts).map(({ n: number, at: [x, y], exact: precise }) => (
           <g key={number}>
             <circle cx={x} cy={y} r={9} fill="#0284c7" fillOpacity={precise ? 1 : 0.8} stroke="#fff" strokeWidth={2.5} strokeDasharray={precise ? undefined : '4 3'} />
@@ -68,7 +80,7 @@ export function StageDartboard({ lines, darts, aims }: { lines: CheckoutLine[]; 
 }
 
 /** This visit's darts and what they add up to (`total` null = that means nothing in this game). */
-export function VisitWindow({ darts, slots = 3, total }: { darts: FfaDart[]; slots?: number; total: ReactNode }) {
+export function VisitWindow({ darts, slots = 3, total, label = 'Visit' }: { darts: FfaDart[]; slots?: number; total: ReactNode; label?: string }) {
   return (
     <div className="surface flex shrink-0 items-stretch text-text-primary" style={{ height: px(124), padding: px(14), gap: px(12) }}>
       {Array.from({ length: slots }, (_, k) => {
@@ -81,7 +93,7 @@ export function VisitWindow({ darts, slots = 3, total }: { darts: FfaDart[]; slo
         );
       })}
       {total !== null && <div className="self-center text-center" style={{ width: px(130) }}>
-        <p className="font-semibold text-text-muted uppercase" style={{ fontSize: px(22) }}>Visit</p>
+        <p className="font-semibold text-text-muted uppercase" style={{ fontSize: px(22) }}>{label}</p>
         <p className="font-display leading-none font-bold tabular-nums" style={{ fontSize: px(50) }}>{total}</p>
       </div>}
     </div>

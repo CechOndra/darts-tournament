@@ -265,6 +265,195 @@
   .pack-idle { animation: none !important; }
 }
 
+/* Killer and the monster game: the big moments (FxOverlay). `--fx` is the colour, `--fx-ms` how long it stays. */
+.fx {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--fx) 38%, rgb(5 8 16 / 0.8)), rgb(5 8 16 / 0.93) 68%);
+  animation: fx-fade var(--fx-ms) both;
+}
+.fx-rays {
+  position: absolute;
+  inset: -60vmax;
+  top: calc(-60vmax - 24vh);
+  background: repeating-conic-gradient(color-mix(in srgb, var(--fx) 26%, transparent) 0 6deg, transparent 6deg 15deg);
+  animation: tennis-rays 2.8s linear both;
+}
+.fx-art {
+  position: absolute;
+  left: 50%;
+  top: 29vh;
+  width: 0;
+  height: 0;
+  color: var(--fx);
+}
+.fx-icon,
+.fx-chest {
+  position: absolute;
+  left: -23vh;
+  top: -23vh;
+  width: 46vh;
+  height: 46vh;
+  display: block;
+  filter: drop-shadow(0 0 3vh var(--fx));
+}
+.fx-bit {
+  position: absolute;
+  width: 2.2vh;
+  height: 2.2vh;
+  background: var(--fx);
+  animation: fx-bit 1.1s 0.3s cubic-bezier(0.1, 0.7, 0.3, 1) both;
+}
+.fx-words {
+  position: absolute;
+  inset: 52vh 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1vh;
+  text-align: center;
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  color: #fff;
+}
+.fx-who,
+.fx-text {
+  font-size: 5.5vh;
+  font-weight: 700;
+  line-height: 1.1;
+  text-shadow: 0 0.5vh 2vh #000;
+  animation: tennis-rise 0.3s 0.35s both;
+}
+.fx-who {
+  font-size: 7.5vh;
+}
+.fx-big {
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--fx);
+  text-shadow: 0 0.8vh 0 rgb(0 0 0 / 0.55), 0 0 7vh var(--fx);
+  animation: tennis-slam 0.45s 0.15s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.fx-rise { animation: fx-rise 0.9s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.fx-slam { animation: fx-slam 0.5s cubic-bezier(0.3, 0, 0.9, 0.5) both; }
+.fx-slash { animation: fx-slash 0.45s ease-out both; }
+.fx-beat { animation: fx-beat 0.8s 2 both; }
+.fx-pop { animation: fx-pop 0.7s 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.fx-shake { animation: fx-shake 0.7s both; }
+.fx-dash { animation: fx-dash 0.9s cubic-bezier(0.1, 0.8, 0.2, 1) both; }
+.fx-flash { animation: fx-flash 1s steps(1) both; }
+.fx-lunge { animation: fx-lunge 1.1s both; }
+.fx-burst { animation: fx-burst 1.9s both; }
+.fx-zoom { animation: fx-zoom 1.9s ease-in both; }
+.fx-chest { animation: fx-chest 0.75s both; }
+@keyframes fx-fade {
+  0%, 100% { opacity: 0; }
+  7%, 92% { opacity: 1; }
+}
+@keyframes fx-bit {
+  from { opacity: 1; transform: rotate(var(--a)) translateY(0) rotate(0deg); }
+  to { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--d))) rotate(300deg) scale(0.3); }
+}
+@keyframes fx-rise {
+  from { opacity: 0; transform: translateY(45vh) scale(0.4); }
+}
+@keyframes fx-slam {
+  0% { opacity: 0; transform: translateY(-70vh) scale(1.6); }
+  70% { opacity: 1; transform: none; }
+  82% { transform: translateY(2vh) scale(1.1, 0.86); }
+  100% { transform: none; }
+}
+@keyframes fx-slash {
+  from { clip-path: polygon(100% 0, 100% 0, 100% 0, 100% 0); transform: scale(1.6); }
+  to { clip-path: polygon(-100% 0, 200% -100%, 200% 200%, -100% 200%); transform: scale(1.3); }
+}
+@keyframes fx-beat {
+  0%, 100% { transform: scale(0.9); }
+  25% { transform: scale(1.18); }
+  45% { transform: scale(0.95); }
+  60% { transform: scale(1.1); }
+}
+@keyframes fx-chest {
+  0% { transform: scale(0.5); opacity: 0; }
+  20% { transform: scale(1); opacity: 1; }
+  35%, 65% { transform: rotate(-7deg); }
+  50%, 80% { transform: rotate(7deg); opacity: 1; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+@keyframes fx-pop {
+  from { opacity: 0; transform: scale(0) rotate(-200deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fx-shake {
+  0% { transform: scale(1.5); opacity: 0; }
+  15% { transform: none; opacity: 1; }
+  25%, 55%, 85% { transform: translateX(-3vh) rotate(-5deg); }
+  40%, 70% { transform: translateX(3vh) rotate(5deg); }
+  100% { transform: none; }
+}
+@keyframes fx-dash {
+  0% { transform: translateX(-90vw) skewX(-25deg); }
+  60% { transform: translateX(6vw) skewX(12deg); }
+  100% { transform: none; }
+}
+@keyframes fx-flash {
+  0%, 24%, 48% { opacity: 1; filter: brightness(3) drop-shadow(0 0 12vh #fff); }
+  12%, 36% { opacity: 0.15; }
+  60% { opacity: 1; filter: drop-shadow(0 0 4vh var(--fx)); }
+}
+@keyframes fx-lunge {
+  0% { transform: scale(0.25); opacity: 0; }
+  45% { transform: scale(1.9); opacity: 1; }
+  60% { transform: scale(1.7) rotate(-4deg); }
+  100% { transform: scale(1); }
+}
+@keyframes fx-burst {
+  0% { transform: none; filter: none; }
+  8%, 24% { transform: translateX(-2vh) rotate(-6deg); }
+  16%, 32% { transform: translateX(2vh) rotate(6deg); }
+  44% { transform: scale(1.3); filter: brightness(3); opacity: 1; }
+  70%, 100% { transform: scale(0.1) rotate(160deg); opacity: 0; }
+}
+@keyframes fx-zoom {
+  0% { transform: scale(0.3); opacity: 0; }
+  20%, 65% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(3.5); opacity: 0; }
+}
+
+/* The monster on the stage and the scorer: it breathes, shakes when hit, and glows when it is angry. */
+.monster-idle { animation: monster-idle 3.2s ease-in-out infinite; }
+.monster-angry {
+  animation: monster-idle 0.9s ease-in-out infinite;
+  background: linear-gradient(#ef4444, #7f1d1d);
+}
+.monster-hit { animation: fx-shake 0.6s both; }
+.monster-damage {
+  position: absolute;
+  color: #fff;
+  font-size: max(0.24em, 1.1rem);
+  text-shadow: 0 0 0.3em #000, 0 0 0.1em #000;
+  animation: monster-damage 1.4s ease-out both;
+}
+@keyframes monster-idle {
+  0%, 100% { transform: translateY(2%) scale(0.97); }
+  50% { transform: translateY(-2%) scale(1.02); }
+}
+@keyframes monster-damage {
+  0% { opacity: 0; transform: scale(0.3); }
+  20% { opacity: 1; transform: scale(1.3); }
+  100% { opacity: 0; transform: translateY(-1.6em); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx *, .monster-idle, .monster-angry, .monster-hit { animation: none !important; }
+  .fx-chest, .fx-bit, .monster-damage { display: none; }
+}
+
 /* Tennis: how a point ended, across the whole stage (TennisOverlay). */
 .tennis-point {
   --tennis-c: #ff4b4b;

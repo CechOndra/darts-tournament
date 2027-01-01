@@ -10,7 +10,9 @@ import { FfaWheelPanel, useRecent } from './FfaWheel.tsx';
 import { Route, TITLE } from './CheckoutRoutes.tsx';
 import type { ReactNode } from 'react';
 import { ffaHandicaps, ffaLabels, ffaOut, ffaRanking, ffaScore, ffaView, wheelSeconds, type FfaGame, type FfaView } from '../../engine/ffa.ts';
-import { legName } from '../../engine/ffaGames.ts';
+import { ffaWhere, legName } from '../../engine/ffaGames.ts';
+import { BossStrip } from './BossBoard.tsx';
+import { GearIcons, ItemLegend } from './GameIcon.tsx';
 import { dartLabel, type Multiplier } from '../../engine/scoring.ts';
 import { useKeypadPrefs } from '../../hooks/useKeypadPrefs.ts';
 import { DartKeypad } from './DartKeypad.tsx';
@@ -30,9 +32,9 @@ function LegDots({ game, won, vertical = false, active = false }: { game: FfaGam
   );
 }
 
-/** What stands under the score: games and sets in tennis, where averages say nothing. */
+/** What stands under the score: games and sets in tennis and the damage to the monster, where averages say nothing. */
 const underScore = (game: FfaGame, view: FfaView, i: number): string =>
-  game.config.game === 'TENNIS' ? `${view.sets ? `Sets ${view.sets[i]} · ` : ''}Games ${view.legsWon[i]}` : `Avg ${view.stats[i]!.average.toFixed(1)}`;
+  view.boss ? `${view.boss.damage[i]} damage` : game.config.game === 'TENNIS' ? `${view.sets ? `Sets ${view.sets[i]} · ` : ''}Games ${view.legsWon[i]}` : `Avg ${view.stats[i]!.average.toFixed(1)}`;
 
 /** Tennis: the ball beside the server. Killer: the player's number, red with a skull once they are a killer. Ludo: points for sending others back. As big as the text around it. */
 export function PlayerBadge({ view, i }: { view: FfaView; i: number }) {
@@ -75,8 +77,9 @@ export function FfaBoard({ game, size = 'md', routes }: { game: FfaGame; size?: 
   const view = ffaView(game);
   const xl = size === 'xl';
   const done = view.winner !== null;
+  // Only X01, Killer and Ludo have a last visit worth showing.
+  const plain = !view.boss && game.config.game !== 'TENNIS';
   const n = ffaLabels(game.config).length;
-  const tennis = game.config.game === 'TENNIS';
   // Past 4 players the stage goes to two rows with smaller cards.
   const many = n > 4;
   return (
@@ -85,22 +88,23 @@ export function FfaBoard({ game, size = 'md', routes }: { game: FfaGame; size?: 
       // The stage always fits every player in one row.
       style={xl ? { gridTemplateColumns: `repeat(${many ? Math.ceil(n / 2) : n}, minmax(0, 1fr))` } : undefined}
     >
+      {view.boss && <BossStrip boss={view.boss} size={size} />}
       {ffaLabels(game.config).map((name, i) => {
         const active = !done && view.current === i;
         const last = view.lastVisit[i];
         return (
-          <div key={i} aria-current={active} className={`surface space-y-1 p-3 text-center ${xl ? (many ? 'space-y-2 p-5' : 'space-y-3 p-8') : ''} ${active ? '!bg-sky-100 text-slate-900 ring-2 ring-sky-300' : ''} ${done && view.winner === i ? 'ring-4 ring-accent-success' : ''}`}>
+          <div key={i} aria-current={active} className={`surface space-y-1 p-3 text-center ${xl ? (many ? 'space-y-2 p-5' : 'space-y-3 p-8') : ''} ${active ? '!bg-sky-100 text-slate-900 ring-2 ring-sky-300' : ''} ${done && view.winner === i && view.boss?.won !== false ? 'ring-4 ring-accent-success' : ''}`}>
             {/* The line is always there, so the cards do not jump. */}
             {view.targets && <div className={`flex items-center justify-center ${xl ? 'h-16 text-5xl' : 'h-7 text-xl'}`}><TargetTag view={view} i={i} /></div>}
             <div className="flex items-center justify-center gap-2">
               {game.config.photos && (game.config.ids?.[i] || game.config.avatars?.[i]) && <Avatar name={name} src={game.config.avatars?.[i] ?? null} size={xl ? (many ? 72 : 120) : 44} />}
               <LegDots game={game} won={view.legsWon[i]!} vertical active={active} />
             </div>
-            <p className={`truncate font-display tracking-wide uppercase ${xl ? (many ? 'py-1 text-3xl' : 'py-1 text-4xl') : 'text-sm'}`}><PlayerBadge view={view} i={i} /> {name}</p>
-            <p className={`font-display leading-none font-bold tabular-nums ${xl ? (many ? 'text-[7rem]' : 'text-[10rem]') : 'text-6xl'}`}>{ffaScore(view, i)}</p>
+            <p className={`truncate font-display tracking-wide uppercase ${xl ? (many ? 'py-1 text-3xl' : 'py-1 text-4xl') : 'text-sm'}`}><PlayerBadge view={view} i={i} /> {name} <GearIcons view={view} i={i} /></p>
+            <p className={`font-display leading-none font-bold tabular-nums ${xl ? (many ? 'text-[7rem]' : String(ffaScore(view, i)).length > 3 ? 'text-[6rem]' : 'text-[10rem]') : 'text-6xl'}`}>{ffaScore(view, i)}</p>
             <p className={`${active ? '' : 'text-text-muted'} ${xl ? (many ? 'text-xl' : 'text-2xl') : 'text-xs'}`}>
-              {game.config.legsToWin < 2 && !tennis && <>{legName(game.config)}s {view.legsWon[i]} · </>}{underScore(game, view, i)}
-              {last && !tennis && <> · last {last.bust ? 'BUST' : last.scored}</>}
+              {game.config.legsToWin < 2 && plain && <>{legName(game.config)}s {view.legsWon[i]} · </>}{underScore(game, view, i)}
+              {last && plain && <> · last {last.bust ? 'BUST' : last.scored}</>}
             </p>
             {active && (
               <>
@@ -124,6 +128,7 @@ export function FfaBoard({ game, size = 'md', routes }: { game: FfaGame; size?: 
           </div>
         );
       })}
+      <div className="col-span-full empty:hidden"><ItemLegend view={view} className={xl ? 'text-3xl' : 'text-sm'} /></div>
     </div>
   );
 }
@@ -133,23 +138,24 @@ export function FfaResults({ game, size = 'md', children }: { game: FfaGame; siz
   const view = ffaView(game);
   if (view.winner === null) return null;
   const tennis = game.config.game === 'TENNIS';
+  const { boss } = view;
   const xl = size === 'xl';
   return (
     <div className={`surface space-y-3 p-4 ${xl ? `mx-auto w-full max-w-5xl p-8 ${ffaLabels(game.config).length > 4 ? 'space-y-3 text-xl' : 'space-y-6 text-3xl'}` : ''}`}>
       <p className={`flex items-center gap-2 font-display ${xl ? 'text-6xl' : 'text-2xl'}`}>
-        <Trophy className={xl ? 'size-14 text-accent-gold' : 'size-6 text-accent-gold'} aria-hidden /> {ffaLabels(game.config)[view.winner]} wins
+        <Trophy className={xl ? 'size-14 text-accent-gold' : 'size-6 text-accent-gold'} aria-hidden /> {boss ? (boss.won ? 'You win together!' : `The ${boss.monster?.name.toLowerCase() ?? 'dungeon'} wins`) : `${ffaLabels(game.config)[view.winner]} wins`}
       </p>
       <table className={`w-full ${xl ? '' : 'text-sm'}`}>
         <thead className={`text-left text-text-muted uppercase ${xl ? 'text-xl' : 'text-xs'}`}>
-          <tr><th>Player</th>{view.sets && <th>Sets</th>}<th>{legName(game.config)}s</th>{!tennis && <><th>Average</th><th>Best visit</th></>}<th>Darts</th></tr>
+          <tr><th>Player</th>{view.sets && <th>Sets</th>}{boss ? <th>Damage</th> : <th>{legName(game.config)}s</th>}{!tennis && !boss && <><th>Average</th><th>Best visit</th></>}<th>Darts</th></tr>
         </thead>
         <tbody>
-          {ffaRanking(view).map((i, k) => (
+          {(boss ? view.finishers[0]! : ffaRanking(view)).map((i, k) => (
             <tr key={i}>
               <td>{k + 1}. {ffaLabels(game.config)[i]}</td>
               {view.sets && <td>{view.sets[i]}</td>}
-              <td>{view.stats[i]!.legs}</td>
-              {!tennis && <><td>{view.stats[i]!.average.toFixed(1)}</td><td>{view.stats[i]!.highestVisit}</td></>}
+              <td>{boss ? boss.damage[i] : view.stats[i]!.legs}</td>
+              {!tennis && !boss && <><td>{view.stats[i]!.average.toFixed(1)}</td><td>{view.stats[i]!.highestVisit}</td></>}
               <td>{view.stats[i]!.darts}</td>
             </tr>
           ))}
@@ -197,7 +203,7 @@ export function FfaPlay({ game, routes, look = 'normal', onSpin, onSkip, onBull,
       ) : (
         <div className="space-y-2">
           <p className="text-center text-sm text-text-muted">
-            {legName(game.config)} {view.leg + 1}, {ffaLabels(game.config)[view.current]} to throw
+            {ffaWhere(game.config, view)}, {ffaLabels(game.config)[view.current]} to throw
           </p>
           <div className="surface mx-auto h-[26rem] max-w-3xl p-3">{pad}</div>
         </div>
@@ -257,12 +263,14 @@ function FfaCompact({ game, routes, onDart, pad }: { game: FfaGame; routes?: rea
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="min-w-0 truncate font-display text-lg tracking-wide uppercase">
-          {legName(game.config)} {view.leg + 1} · <span className="text-sky-600">{ffaLabels(game.config)[view.current]}</span>
+          {ffaWhere(game.config, view)} · <span className="text-sky-600">{ffaLabels(game.config)[view.current]}</span>
           {view.hint && <span className="font-sans text-base font-semibold normal-case"> · {view.hint}</span>}
         </p>
         <VisitSlotsRow game={game} />
       </div>
-      <div className="grid overflow-hidden rounded-md border border-border-subtle" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
+      {/* Beside the monster, so the keypad keeps its room. */}
+      {view.boss ? <div className="flex items-center gap-2 max-sm:flex-col"><div className="min-w-0 flex-1 max-sm:w-full"><BossStrip boss={view.boss} /></div><ItemLegend view={view} className="text-sm sm:max-w-[45%]" /></div> : <ItemLegend view={view} />}
+      <div className="grid shrink-0 overflow-hidden rounded-md border border-border-subtle" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
         {ffaLabels(game.config).map((name, i) => {
           const active = view.current === i;
           return (
@@ -271,14 +279,15 @@ function FfaCompact({ game, routes, onDart, pad }: { game: FfaGame; routes?: rea
                 {game.config.photos && (game.config.ids?.[i] || game.config.avatars?.[i]) && <Avatar name={name} src={game.config.avatars?.[i] ?? null} size={n > 5 ? 28 : 40} />}
                 <LegDots game={game} won={view.legsWon[i]!} vertical active={active} />
               </div>
-              <p className={`w-full truncate font-display tracking-wide uppercase ${n > 5 ? 'text-xs' : 'text-sm'}`}><PlayerBadge view={view} i={i} /> {name}</p>
-              <p className={`font-display leading-none font-bold tabular-nums ${n > 5 ? 'text-3xl' : 'text-5xl'}`}>{ffaScore(view, i)}</p>
-              {view.targets?.[i] ? <p className="h-5 text-sm"><TargetTag view={view} i={i} /></p> : <p className={`w-full truncate ${view.targets ? 'h-5' : ''} ${active ? '' : 'text-text-muted'} ${n > 5 ? 'text-[0.65rem]' : 'text-xs'}`}>{underScore(game, view, i)}</p>}
+              <p className={`w-full truncate font-display tracking-wide uppercase ${n > 5 ? 'text-xs' : 'text-sm'}`}><PlayerBadge view={view} i={i} /> {name} <GearIcons view={view} i={i} /></p>
+              <p className={`font-display leading-none font-bold tabular-nums ${n > 5 || view.gear ? 'text-3xl' : 'text-5xl'}`}>{ffaScore(view, i)}</p>
+              {/* With a monster or items above, this line would push the last key off the screen. */}
+              {view.gear ? null : view.targets?.[i] ? <p className="h-5 text-sm"><TargetTag view={view} i={i} /></p> : <p className={`w-full truncate ${view.targets ? 'h-5' : ''} ${active ? '' : 'text-text-muted'} ${n > 5 ? 'text-[0.65rem]' : 'text-xs'}`}>{underScore(game, view, i)}</p>}
             </div>
           );
         })}
       </div>
-      <div className="min-h-[20rem] flex-1">{pad}</div>
+      <div className={`flex-1 ${view.gear ? 'min-h-[21.5rem]' : 'min-h-[20rem]'}`}>{pad}</div>
       {!view.hint && <RouteRow game={game} routes={routes} />}
       {nextPlayerKey(view, onDart)}
     </div>
@@ -298,29 +307,30 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
   const mine = (view.legs[view.leg] ?? []).filter((v) => v.player === me && v.complete).slice(-8).reverse();
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
+      {view.boss && <BossStrip boss={view.boss} />}
       <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${others.length}, minmax(0, 1fr))` }}>
         {others.map((i) => (
           <div key={i} className="flex min-w-0 items-center gap-2 rounded-md bg-bg-elevated p-2">
             {photo(i, 44)}
             <LegDots game={game} won={view.legsWon[i]!} vertical />
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="truncate font-display text-base tracking-wide uppercase"><PlayerBadge view={view} i={i} /> {labels[i]}</p>
+              <p className="truncate font-display text-base tracking-wide uppercase"><PlayerBadge view={view} i={i} /> {labels[i]} <GearIcons view={view} i={i} /></p>
               {/* Three hearts or three digits do not fit a narrow phone column at full size. */}
-              <p className={`font-display text-4xl font-bold tabular-nums ${game.config.game === 'KILLER' && others.length > 3 ? 'max-sm:text-[0.7rem]' : others.length > 4 ? 'max-sm:text-lg' : ''}`}>{ffaScore(view, i)}</p>
-              {view.targets?.[i] ? <p className="h-6 text-lg max-sm:text-xs"><TargetTag view={view} i={i} /></p> : <p className={`truncate text-sm text-text-muted ${view.targets ? 'h-6' : ''}`}>{underScore(game, view, i)}{view.lastVisit[i] && game.config.game !== 'TENNIS' && <> · {view.lastVisit[i]!.bust ? 'BUST' : view.lastVisit[i]!.scored}</>}</p>}
+              <p className={`font-display text-4xl font-bold tabular-nums ${view.scores && others.length > 3 ? 'max-sm:text-[0.7rem]' : others.length > 4 ? 'max-sm:text-lg' : ''}`}>{ffaScore(view, i)}</p>
+              {view.targets?.[i] ? <p className="h-6 text-lg max-sm:text-xs"><TargetTag view={view} i={i} /></p> : <p className={`truncate text-sm text-text-muted ${view.targets ? 'h-6' : ''} ${view.gear ? 'max-lg:hidden' : ''}`}>{underScore(game, view, i)}{view.lastVisit[i] && !view.boss && game.config.game !== 'TENNIS' && <> · {view.lastVisit[i]!.bust ? 'BUST' : view.lastVisit[i]!.scored}</>}</p>}
             </div>
           </div>
         ))}
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 lg:flex-row">
-        <div className="flex min-h-0 flex-col items-center gap-3 rounded-md bg-sky-100 p-4 text-center text-slate-900 lg:w-5/12">
+        <div className={`flex flex-col items-center rounded-md bg-sky-100 text-center text-slate-900 lg:w-5/12 ${view.gear ? 'gap-3 p-4 max-lg:shrink-0 max-lg:gap-1.5 max-lg:p-2 lg:min-h-0' : 'min-h-0 gap-3 p-4'}`}>
           <div className="flex items-center gap-4">
             {photo(me, 84)}
             <LegDots game={game} won={view.legsWon[me]!} vertical active />
             <p className="truncate font-display text-4xl tracking-wide uppercase"><PlayerBadge view={view} i={me} /> {labels[me]}</p>
-            <span className="text-4xl"><TargetTag view={view} i={me} /></span>
+            <span className="text-4xl"><TargetTag view={view} i={me} /><GearIcons view={view} i={me} /></span>
           </div>
-          <p className="font-display text-[clamp(7rem,15vw,13rem)] leading-none font-bold tabular-nums">{view.scores?.[me] ?? view.remaining[me]}</p>
+          <p className={`font-display leading-none font-bold tabular-nums ${view.gear ? 'text-7xl max-lg:text-5xl' : 'text-[clamp(7rem,15vw,13rem)]'}`}>{view.scores?.[me] ?? view.remaining[me]}</p>
           <div className="flex gap-2">
             {[0, 1, 2].map((d) => (
               <span key={d} className={`flex h-14 w-20 items-center justify-center rounded-md border font-mono text-2xl font-bold ${view.visit[d] ? 'border-slate-900/60 bg-white' : 'border-dashed border-slate-900/40'}`}>
@@ -329,6 +339,7 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
             ))}
           </div>
           {game.config.game === 'TENNIS' && <p className="text-xl">{underScore(game, view, me)}</p>}
+          <ItemLegend view={view} short />
           <p className="text-xl font-semibold">{view.hint ?? `Avg ${view.stats[me]!.average.toFixed(1)} · Leg ${view.leg + 1}`}</p>
           {mine.length > 0 && (
             <ul className="min-h-0 w-full flex-1 space-y-1 overflow-y-auto text-xl">

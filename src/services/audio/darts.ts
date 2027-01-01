@@ -1,3 +1,4 @@
+import type { FxKind } from '../../engine/ffaFx.ts';
 import type { TennisResult } from '../../engine/ffaGames.ts';
 import type { DartSoundKind } from '../../engine/types.ts';
 import { overrideUrl } from './overrides.ts';
@@ -87,6 +88,12 @@ export function playTennisSound(result: TennisResult): void {
   if (result === 'ACE') return playCrowdSound('APPLAUSE');
   if (result === 'OUT') return playCrowdSound('OOOH');
   void new Audio(`${import.meta.env.BASE_URL}tennis/${result === 'HIT' ? 'hit' : 'net'}.mp3`).play().catch(() => undefined);
+}
+
+/** Killer and the monster game: one file per kind of moment (public/game/README.md). */
+export function playFxSound(kind: FxKind): void {
+  if (isMuted() || !isAudioUnlocked()) return;
+  void new Audio(`${import.meta.env.BASE_URL}game/${kind.toLowerCase()}.mp3`).play().catch(() => undefined);
 }
 
 /** Order: a file uploaded in this browser (slot dart:<kind>), then the project file, then the generated sound. */

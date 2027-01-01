@@ -4,6 +4,7 @@ import { ActiveEffects } from '../components/cards/ActiveEffects.tsx';
 import { CheckoutRoutes } from '../components/match/CheckoutRoutes.tsx';
 import { DutyBanner } from '../components/match/DutyBanner.tsx';
 import { FfaBoard, FfaResults } from '../components/match/FfaBoard.tsx';
+import { BossStage } from '../components/match/BossBoard.tsx';
 import { FfaStageBoard } from '../components/match/FfaStageBoard.tsx';
 import { MatchStageBoard } from '../components/match/MatchStageBoard.tsx';
 import { FfaBullPanel } from '../components/match/FfaBull.tsx';
@@ -35,6 +36,7 @@ import { setMuted, unlockAudio } from '../services/audio/sound.ts';
 import { HelpBanner, useHelpAlert } from '../components/HelpBanner.tsx';
 import { CardEventsOverlay } from './stage/CardEventsOverlay.tsx';
 import { MemeOverlay } from './stage/MemeOverlay.tsx';
+import { FxOverlay } from './stage/FxOverlay.tsx';
 import { TennisOverlay } from './stage/TennisOverlay.tsx';
 import { StageReplay } from './stage/StageReplay.tsx';
 import { DartSounds } from './stage/DartSounds.tsx';
@@ -196,14 +198,14 @@ function FfaStage({ state, status }: { state: TournamentState; status: string })
         ) : wheel ? (
           <FfaWheelPanel game={game} size={560} />
         ) : look !== 'CARDS' && ffaView(game).winner === null ? (
-          <FfaStageBoard game={game} routes={state.settings.visibility.checkoutRoutes} spotlight={look === 'SPOTLIGHT'} />
+          game.config.game === 'BOSS' ? <BossStage game={game} /> : <FfaStageBoard game={game} routes={state.settings.visibility.checkoutRoutes} spotlight={look === 'SPOTLIGHT'} />
         ) : (
           <>
             <FfaBoard game={game} size="xl" routes={state.settings.visibility.checkoutRoutes} />
             <FfaResults game={game} size="xl" />
           </>
         )}
-        {game.config.game === 'TENNIS' && memeSettings(state).enabled && <TennisOverlay game={game} />}
+        {memeSettings(state).enabled && (game.config.game === 'TENNIS' ? <TennisOverlay game={game} /> : <FxOverlay game={game} />)}
         <MemeOverlay state={state} view={null} />
         <ScoreCaller state={state} view={null} />
         <DartSounds state={state} view={null} />

@@ -75,8 +75,7 @@ export function replayMoment(state: TournamentState) {
       const info: ClipInfo = {
         player,
         score: visit.call || 'Scored ' + visit.scored,
-        opponent: (names.length > 2 ? 'Next: ' : '') + names[next],
-        opponentScore: String(earlier.scores[next]),
+        ...(earlier.boss?.monster ? { opponent: earlier.boss.monster.name, opponentScore: earlier.boss.monster.hp + ' health' } : { opponent: (names.length > 2 ? 'Next: ' : '') + names[next], opponentScore: String(earlier.scores[next]) }),
         leg: legLabel,
       };
       const tennis = config.game === 'TENNIS';

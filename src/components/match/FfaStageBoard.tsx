@@ -5,6 +5,7 @@ import { MATCH_RULES } from '../../engine/oneOff.ts';
 import { dartPoints } from '../../engine/scoring.ts';
 import type { FinishType } from '../../engine/types.ts';
 import { PlayerBadge, TargetTag } from './FfaBoard.tsx';
+import { GearIcons } from './GameIcon.tsx';
 import { FinishPanel, LegDots, Photo, px, StageDartboard, Stat, useHeld, VisitWindow } from './StageBoardParts.tsx';
 
 /** Free-for-all stage around a drawn dartboard: everyone at the sides (BOARD), or the thrower large and the rest below (SPOTLIGHT). */
@@ -21,7 +22,7 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
 
   const tennis = game.config.game === 'TENNIS';
   /** Averages say nothing in tennis: games and sets stand there. */
-  const stats = (i: number, size: number) => tennis
+  const stats = (i: number, size: number) => view.gear ? <span style={{ fontSize: px(size * 1.6) }}><GearIcons view={view} i={i} /></span> : tennis
     ? <>{view.sets && <Stat label="Sets" value={view.sets[i]} size={size} />}<Stat label="Games" value={view.legsWon[i]} size={size} /></>
     : <><Stat label="Avg" value={view.stats[i]!.average.toFixed(1)} size={size} /><Stat label="Last" value={last(i)} size={size} /></>;
 
@@ -43,7 +44,7 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
           {dots(i, narrow ? 10 : tall ? 24 : 16)}
         </div>
         <div className={`flex ${tall ? 'flex-col items-center' : 'items-end justify-between'}`} style={{ gap: px(14) }}>
-          <p className="font-display leading-none font-bold tabular-nums" style={{ fontSize: px(score) }}>{ffaScore(view, i)}</p>
+          <p className="font-display leading-none font-bold tabular-nums" style={{ fontSize: px(String(ffaScore(view, i)).length > 3 ? score * 0.55 : score) }}>{ffaScore(view, i)}</p>
           {/* What sends this player back, or that they are safe, is worth more than the averages. Sized to fit beside a three-digit score. */}
           {view.targets?.[i] && (!held || view.targets[i] === 'SAFE') ? <span style={{ fontSize: px(narrow ? 28 : tall ? 110 : score > 150 ? 42 : score * 0.55) }}><TargetTag view={view} i={i} /></span> : (
             <div className={tall || (score < 100 && !narrow) ? 'flex' : ''} style={{ gap: px(tall ? 60 : 22) }}>
@@ -55,7 +56,7 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
     );
   };
 
-  const board = <StageDartboard lines={lines} darts={darts} aims={held ? undefined : view.aims} />;
+  const board = <StageDartboard lines={lines} darts={darts} aims={held ? undefined : view.aims} items={held ? undefined : view.items} />;
   const visitWindow = <VisitWindow darts={darts} total={tennis ? null : held ? (held.bust ? 'BUST' : held.scored) : darts.reduce((sum, d) => sum + dartPoints(d), 0)} />;
   const finish = (
     <FinishPanel lines={lines}>
