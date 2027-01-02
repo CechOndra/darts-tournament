@@ -352,6 +352,51 @@
 .fx-burst { animation: fx-burst 1.9s both; }
 .fx-zoom { animation: fx-zoom 1.9s ease-in both; }
 .fx-chest { animation: fx-chest 0.75s both; }
+/* Good news: golden light from below. */
+.fx-good {
+  background:
+    radial-gradient(70% 60% at 50% 108%, rgb(253 224 71 / 0.5), transparent),
+    radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--fx) 50%, rgb(5 30 24 / 0.75)), rgb(4 20 22 / 0.9) 75%);
+  box-shadow: inset 0 0 0 1.4vh #fde047, inset 0 0 16vh rgb(253 224 71 / 0.55);
+}
+/* Bad news: the dark closes in, red and restless, and ash falls. */
+.fx-bad {
+  background:
+    repeating-linear-gradient(112deg, rgb(185 28 28 / 0.22) 0 1.4vh, transparent 1.4vh 8vh),
+    radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--fx) 22%, rgb(30 2 4 / 0.9)), rgb(3 0 1 / 0.97) 62%);
+}
+.fx-bad::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 1.4vh #b91c1c, inset 0 0 32vh #991b1b;
+  animation: fx-pulse 0.45s ease-in-out infinite alternate;
+}
+.fx-bad .fx-big { animation: fx-drop 0.4s 0.1s cubic-bezier(0.5, 0, 0.9, 0.6) both, fx-tremble 0.16s 0.5s linear 9; }
+.fx-bad .fx-art { animation: fx-tremble 0.14s linear 6; }
+.fx-ash {
+  position: absolute;
+  top: -4vh;
+  width: 1vh;
+  height: 2.6vh;
+  background: #7f1d1d;
+  animation: fx-ash 1.5s var(--w) linear infinite both;
+}
+@keyframes fx-pulse {
+  from { opacity: 0.55; }
+}
+@keyframes fx-drop {
+  from { opacity: 0; transform: translateY(-40vh) scale(1.5); }
+}
+@keyframes fx-tremble {
+  0%, 100% { translate: 0; }
+  30% { translate: -0.9vh 0.5vh; }
+  70% { translate: 0.9vh -0.4vh; }
+}
+@keyframes fx-ash {
+  from { opacity: 0.9; transform: none; }
+  to { opacity: 0; transform: translateY(104vh) rotate(160deg); }
+}
 @keyframes fx-fade {
   0%, 100% { opacity: 0; }
   7%, 92% { opacity: 1; }
@@ -519,8 +564,8 @@
   100% { opacity: 0; transform: translateY(-1.6em); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fx *, .monster-idle, .monster-angry, .monster-hit, .dungeon-torch, .dungeon-last { animation: none !important; }
-  .fx-chest, .fx-bit, .monster-damage { display: none; }
+  .fx *, .fx::before, .monster-idle, .monster-angry, .monster-hit, .dungeon-torch, .dungeon-last { animation: none !important; }
+  .fx-chest, .fx-bit, .fx-ash, .monster-damage { display: none; }
 }
 
 /* Tennis: how a point ended, across the whole stage (TennisOverlay). */

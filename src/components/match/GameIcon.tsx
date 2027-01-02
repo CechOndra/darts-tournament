@@ -1,4 +1,5 @@
 import { and, COMBO_COLOR, DODGE_COLOR, DOOR_COLOR, GROUND_LOOK, MINION_COLOR, PRISON_COLOR, ROOM, type Step } from '../../engine/boss.ts';
+import { spot } from '../../engine/bossMoods.ts';
 import { REVENGE } from '../../engine/bossNature.ts';
 import type { FfaView } from '../../engine/ffa.ts';
 import { GEAR_ICON, GEAR_LABEL, ITEM, type Gear, type ItemKind } from '../../engine/ffaFx.ts';
@@ -58,7 +59,8 @@ const RING_ITEMS: ItemKind[] = ['JEWEL', 'RISK', 'FRAGILE'];
 export const DOOR = { ...ROOM, GAME: { name: 'Games room', icon: 'rolling-dices', text: 'Win the game, win the prize' } };
 /** Everything that can be hit right now, and what it does. */
 export function boardChips(view: FfaView): Chip[] {
-  const { strike, combo, doors, choice, minions, ground, play, slips, gone, monster, news, health } = view.boss ?? {};
+  const { strike, combo, doors, choice, minions, ground, play, slips, gone, dazed, monster, news, health } = view.boss ?? {};
+  const only = spot(slips ?? []);
   /** What lies on top of these numbers. */
   const covered = (on: number[]) => (slips ? (['LOCK', 'FIRE'] as const).map((kind) => {
     const under = on.filter((s) => ground?.some((g) => g.segment === s && g.kind === kind));
@@ -69,10 +71,12 @@ export function boardChips(view: FfaView): Chip[] {
   return [
     ...(play?.targets ?? []).map((t) => ({ key: t.label, icon: t.icon, color: t.color, label: t.label, text: t.text, value: t.segments.length > 6 ? 'left' : t.segments.join(' ') })),
     ...(gone ? [{ key: 'gone', icon: monster!.icon, color: monster!.color, label: 'Gone', text: 'Nothing hits it this turn', value: '' }]
-      : slips?.length ? [{ key: 'side', icon: monster!.icon, color: monster!.color, label: monster!.name, text: 'Only darts on this half hit it', value: slips.includes(20) ? 'left' : 'right' }] : []),
+      : only ? [{ key: 'side', icon: monster!.icon, color: monster!.color, label: monster!.name, text: only.text, value: only.where }] : []),
+    ...(dazed ? [{ key: 'dazed', icon: 'star-swirl', color: '#facc15', label: 'Double damage', text: 'It cannot fight back now', value: '' }] : []),
+    ...(monster?.parts?.[2] && !choice ? [{ key: 'heads', icon: monster.icon, color: monster.color, label: 'Three heads', text: 'Odd numbers hit the left one, even ones the right one. The middle one takes half of every dart', value: '' }] : []),
     ...(strike && !strike.dodged && strike.zone.length ? [{ key: 'dodge', icon: 'dodging', color: DODGE_COLOR, label: strike.left === 2 ? 'Dodge twice' : 'Dodge', text: withNote('The attack misses', strike.zone), value: strike.zone.join(' ') }] : []),
     ...(combo ? [{ key: 'combo', icon: 'crossed-swords', color: COMBO_COLOR, label: `Combo ${combo.step + 1} of 3`, text: 'Hit it with all three darts', value: combo.zone.join(' '), fresh: isNew('COMBO') }] : []),
-    ...(minions ?? []).map((m) => ({ key: `minion${m.segment}`, icon: m.icon, color: MINION_COLOR, label: `${m.name}, ${m.hp} hit${m.hp > 1 ? 's' : ''}`, text: `In ${m.left} turn${m.left > 1 ? 's' : ''} it ${REVENGE[m.revenge]}`, value: String(m.segment) })),
+    ...(minions ?? []).map((m) => ({ key: `minion${m.segment}`, icon: m.icon, color: MINION_COLOR, label: `${m.name}, ${m.hp} hit${m.hp > 1 ? 's' : ''}`, text: m.ward ? 'While it burns, nothing hurts the monster' : `In ${m.left} turn${m.left > 1 ? 's' : ''} it ${REVENGE[m.revenge]}`, value: String(m.segment) })),
     ...[...new Set(ground?.map((g) => g.kind))].map((kind) => ({ key: kind, ...GROUND_LOOK[kind], value: ((on) => (on.length > 3 ? `${on.length}×` : on.join(' ')))(ground!.filter((g) => g.kind === kind).map((g) => g.segment)) })),
     ...(doors ?? []).map((room, side) => ({ key: `door${side}`, color: DOOR_COLOR[side]!, label: DOOR[room].name, text: DOOR[room].text, icon: DOOR[room].icon, value: side ? 'right' : 'left', words: true })),
     ...(doors && view.aims?.some((a) => a.color === PRISON_COLOR) ? [{ key: 'prison', icon: ROOM.PRISON.icon, color: '#fca5a5', label: ROOM.PRISON.name, text: ROOM.PRISON.text, value: '20 3 miss' }] : []),
@@ -80,7 +84,7 @@ export function boardChips(view: FfaView): Chip[] {
     ...[...new Set(view.items?.map((x) => x.kind))].map((kind) => {
       const on = view.items!.filter((x) => x.kind === kind);
       const text = kind === 'SHIELD' && slips ? (health ? 'Takes 40 off the attacks. You can carry two' : 'Stops a whole attack. You can carry two') : ITEM[kind].text;
-      return { key: kind, ...ITEM[kind], text: withNote(text, on.map((x) => x.segment)), value: on.map((x) => `${x.ring ? ['D', 'T'][x.ring - 2] : ''}${x.segment}`).join(' '), fresh: isNew(RING_ITEMS.includes(kind) ? 'RINGS' : (kind as Step)) };
+      return { key: kind, ...ITEM[kind], text: withNote(text, on.map((x) => x.segment)), value: kind === 'INK' ? `${on.length}×` : on.map((x) => `${x.ring ? ['D', 'T'][x.ring - 2] : ''}${x.segment}`).join(' '), fresh: isNew(RING_ITEMS.includes(kind) ? 'RINGS' : (kind as Step)) };
     }),
   ];
 }

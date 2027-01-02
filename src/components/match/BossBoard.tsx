@@ -1,18 +1,27 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ROOM, TRAIT, type BossView } from '../../engine/boss.ts';
+import { PART_LABEL } from '../../engine/bossMoods.ts';
 import { GameIcon } from './GameIcon.tsx';
 
-/** The monster's health, or the points of a bet. As high as the text around it. */
-function Bar({ now, max, color, label, text, mark }: { now: number; max: number; color: string; label: string; text: string | number; /** A line on the bar. */ mark?: number }) {
+/** The monster's health, or the points of a bet. As high as the text around it. With `marks` the text is on the left, away from the lines. */
+function Bar({ now, max, color, label, text, marks }: { now: number; max: number; color: string; label: string; text: ReactNode; /** Lines on the bar. */ marks?: number[] }) {
   return (
     <span className="relative block h-[1.5em] w-full overflow-hidden rounded-md bg-slate-950 ring-2 ring-slate-950" role="img" aria-label={label}>
       <span className="absolute inset-y-0 left-0 transition-[width] duration-700" style={{ width: `${(100 * now) / max}%`, background: color }} />
-      {mark !== undefined && <span className="absolute inset-y-0 w-[0.1em] bg-white" style={{ left: `${(100 * mark) / max}%` }} />}
-      <span className="absolute inset-0 grid place-items-center font-display leading-none font-bold text-white tabular-nums [text-shadow:0_1px_3px_#000]">{text}</span>
+      {marks?.map((mark) => <span key={mark} className="absolute inset-y-0 border-l-[max(1px,0.05em)] border-dashed border-slate-300/60" style={{ left: `${(100 * mark) / max}%` }} />)}
+      <span className={`absolute inset-0 flex items-center gap-[0.3em] font-display ${marks ? 'pl-[0.4em]' : 'justify-center'} leading-none font-bold text-white tabular-nums [text-shadow:0_1px_3px_#000]`}>{text}</span>
     </span>
   );
 }
-export const HealthBar = ({ monster: { hp, max, angry, rage } }: { monster: NonNullable<BossView['monster']> }) => <Bar now={hp} max={max} color={angry ? '#ef4444' : '#22c55e'} label={`${hp} of ${max} health`} text={hp} mark={angry ? undefined : rage} />;
+export function HealthBar({ monster: { hp, max, angry, rage, lines, parts } }: { monster: NonNullable<BossView['monster']> }) {
+  const color = angry ? '#ef4444' : '#22c55e';
+  if (!parts) return <Bar now={hp} max={max} color={color} label={`${hp} of ${max} health`} text={hp} marks={lines?.flatMap((l) => l.at ?? []) ?? (rage && !angry ? [rage] : [])} />;
+  return (
+    <span className="grid auto-cols-fr grid-flow-col gap-[0.2em]">
+      {parts.map((p) => <Bar key={p.name} now={p.hp} max={p.max} color={color} label={`${p.name}: ${p.hp} of ${p.max} health`} text={<><span className="text-[0.6em] font-normal whitespace-nowrap uppercase">{PART_LABEL[p.hits]}</span>{p.hp || <span className="text-[0.6em] text-slate-400 uppercase">dead</span>}</>} />)}
+    </span>
+  );
+}
 export const BetBar = ({ bet }: { bet: NonNullable<BossView['bet']> }) => <Bar now={bet.scored} max={bet.points} color="#f59e0b" label={`${bet.scored} of ${bet.points} points`} text={`${bet.scored} / ${bet.points}`} />;
 export const PlayBar = ({ play }: { play: NonNullable<BossView['play']> }) => <Bar now={play.done} max={play.need} color="#f59e0b" label={`${play.done} of ${play.need} hits`} text={`${play.done} / ${play.need}`} />;
 

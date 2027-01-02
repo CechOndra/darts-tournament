@@ -4,7 +4,7 @@ import type { Aim } from './drills.ts';
  * What Killer and the monster game share: things lying on numbers of the board, weapons from the chest, and the moments
  * the stage plays big (FxOverlay). All randomness comes from the game's seed, so every screen and every undo agree.
  */
-export type ItemKind = 'CHEST' | 'HEART' | 'SHIELD' | 'TRAP' | 'WEAK' | 'RARE' | 'ALTAR' | 'MYSTERY' | 'ALARM' | 'CURE' | 'RUNE' | 'JEWEL' | 'RISK' | 'FRAGILE';
+export type ItemKind = 'CHEST' | 'HEART' | 'SHIELD' | 'TRAP' | 'WEAK' | 'RARE' | 'ALTAR' | 'MYSTERY' | 'ALARM' | 'CURE' | 'RUNE' | 'JEWEL' | 'RISK' | 'FRAGILE' | 'INK';
 export interface BoardItem { kind: ItemKind; segment: number; /** Only there for this turn (lucky clover, cure). */ extra?: true; /** Only this ring counts: 2 double, 3 triple. */ ring?: 2 | 3 }
 export type Weapon = 'SWORD' | 'BOMB' | 'FANGS';
 export type Gear = Weapon | 'SHIELD' | 'RUNE' | 'POISON' | 'CURSE';
@@ -16,7 +16,12 @@ export type FxKind =
   | 'CRIT' | 'HURT' | 'RAGE' | 'DOWN' | 'SLAIN' | 'DOOR' | 'LOST' | 'RARE' | 'EPIC'
   | 'POISON' | 'CURE' | 'CURSE' | 'ALARM' | 'COMBO' | 'WON';
 /** One big moment: who it is about, the big word, what it means, and the sentence for the caller. */
-export interface FxEvent { kind: FxKind; who: string; big: string; text: string; say: string; icon?: string }
+export interface FxEvent { kind: FxKind; who: string; big: string; text: string; say: string; icon?: string; /** Bad news, although its kind is good (see TONE). */ bad?: true }
+/** Good news or bad news for the players: the stage shows them differently. The rest is neither. */
+export const TONE: Partial<Record<FxKind, 'good' | 'bad'>> = {
+  HEAL: 'good', CHEST: 'good', SHIELD: 'good', BLOCK: 'good', DODGE: 'good', BACK: 'good', CRIT: 'good', SLAIN: 'good', RARE: 'good', EPIC: 'good', CURE: 'good', COMBO: 'good', WON: 'good',
+  OUT: 'bad', TRAP: 'bad', HURT: 'bad', RAGE: 'bad', DOWN: 'bad', LOST: 'bad', POISON: 'bad', CURSE: 'bad', ALARM: 'bad',
+};
 /** How long a moment stays on the stage, in ms: an item long enough to read what it does. */
 const READ: Partial<Record<FxKind, number>> = { RARE: 5500, EPIC: 6500, CHEST: 3500, SHIELD: 3000, TRAP: 3000, POISON: 3500, CURSE: 3500, ALARM: 2600, WON: 3000, RAGE: 2800 };
 export const fxMs = (kind: FxKind): number => READ[kind] ?? 1900;
@@ -41,6 +46,7 @@ export const ITEM: Record<ItemKind, { icon: string; color: string; label: string
   JEWEL: { icon: 'cut-diamond', color: '#d946ef', label: 'Jewel', text: 'A rare item, but only in this ring' },
   RISK: { icon: 'skull-crossed-bones', color: '#b45309', label: 'Cursed chest', text: 'Single hurts you. Double or triple: a rare item' },
   FRAGILE: { icon: 'glass-heart', color: '#fda4af', label: 'Glass heart', text: 'Single heals. Double or triple hurts you' },
+  INK: { icon: 'ink-swirl', color: '#94a3b8', label: 'Ink', text: 'Nobody sees what lies there' },
 };
 export const GEAR_ICON: Record<Gear, string> = { SWORD: 'broadsword', BOMB: 'unlit-bomb', FANGS: 'pretty-fangs', SHIELD: 'shield', RUNE: 'magic-shield', POISON: 'poison-bottle', CURSE: 'cursed-star' };
 export const GEAR_LABEL: Record<Gear, string> = { ...WEAPON_NAME, SHIELD: 'Shield', RUNE: 'The next dart makes a shield', POISON: 'Poisoned', CURSE: 'Cursed: 2 darts' };

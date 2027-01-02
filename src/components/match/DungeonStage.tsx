@@ -1,7 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { ARM } from '../../engine/arms.ts';
 import { DOOR_COLOR, GROUND_LOOK, LEVEL_NAME, MINION_COLOR, ROOM, TRAIT, type BossView } from '../../engine/boss.ts';
-import { AROUND, LEFT, PRIZE, RIGHT, SPECIAL } from '../../engine/bossChoices.ts';
+import { LEFT, PRIZE, RIGHT, SPECIAL } from '../../engine/bossChoices.ts';
+import { spot } from '../../engine/bossMoods.ts';
 import { ffaLabels, ffaView, type FfaGame, type FfaView } from '../../engine/ffa.ts';
 import { dartLabel } from '../../engine/scoring.ts';
 import { counted, RELIC } from '../../engine/relics.ts';
@@ -42,7 +43,15 @@ const New = () => <span className="ml-2 inline-block rounded bg-yellow-300 px-1.
 /** What the monster is about to do to the player on the oche. `held`: how much their shield stops. */
 function Intent({ boss, name, held }: { boss: BossView; name: string; held: number }) {
   const { strike } = boss;
-  if (!strike) return <Panel className="text-white/60" style={{ height: u(132), fontSize: u(30) }}><p className="grid h-full place-items-center font-display uppercase">{boss.gone ? 'It is gone this turn' : boss.slips ? 'No attack yet' : 'No attack this turn'}</p></Panel>;
+  if (boss.dazed && (!strike || strike.dodged)) {
+    return (
+      <Panel className="dungeon-safe flex items-center text-left" style={{ height: u(132), gap: u(18) }}>
+        <span className="shrink-0" style={{ fontSize: u(82) }}><GameIcon name="star-swirl" /></span>
+        <div className="min-w-0 flex-1 leading-tight"><p className="font-display font-bold uppercase" style={{ fontSize: u(36) }}>Double damage</p><p style={{ fontSize: u(26) }}>It cannot fight back now</p></div>
+      </Panel>
+    );
+  }
+  if (!strike) return <Panel className="text-white/60" style={{ height: u(132), fontSize: u(30) }}><p className="grid h-full place-items-center font-display uppercase">{boss.gone ? 'It is gone this turn' : boss.charge?.flees ? 'No attack: it runs' : boss.slips ? 'No attack yet' : 'No attack this turn'}</p></Panel>;
   const safe = strike.dodged;
   return (
     <Panel className={`flex items-center text-left ${safe ? 'dungeon-safe' : 'dungeon-danger'}`} style={{ height: u(132), gap: u(18) }}>
@@ -65,7 +74,7 @@ function ChargeClock({ charge, hp, fresh }: { charge: NonNullable<BossView['char
       <span className="grid shrink-0 place-items-center rounded-full bg-amber-400 font-display font-bold text-slate-950 tabular-nums" style={{ width: u(84), height: u(84), fontSize: u(54) }}>{charge.left}</span>
       <div className="min-w-0 flex-1 leading-tight">
         <p className="truncate font-display font-bold uppercase" style={{ fontSize: u(34) }}>{charge.name}{fresh && <New />}</p>
-        <p style={{ fontSize: u(23) }}>In {charge.left} turn{charge.left === 1 ? '' : 's'} it hits everybody for {charge.damage}{hp ? '' : charge.damage > 1 ? ' hearts' : ' heart'}. <strong className="text-amber-300">{missing} more damage stops it</strong></p>
+        <p style={{ fontSize: u(23) }}>In {charge.left} turn{charge.left === 1 ? '' : 's'} it {charge.flees ? 'is gone, with its loot' : `hits everybody for ${charge.damage}${hp ? '' : charge.damage > 1 ? ' hearts' : ' heart'}`}. <strong className="text-amber-300">{missing} more damage {charge.flees ? 'kills' : 'stops'} it</strong></p>
         <span className="block overflow-hidden rounded-full bg-black/60" style={{ height: u(13), marginTop: u(6) }}><span className="block h-full bg-amber-400 transition-[width] duration-700" style={{ width: `${Math.min(100, (100 * charge.dealt) / charge.need)}%` }} /></span>
       </div>
     </Panel>
@@ -98,6 +107,7 @@ function Foe({ boss, me, name, held }: { boss: BossView; me: number; name: strin
       {story && <p className="leading-tight text-balance" style={{ fontSize: u(26) }}>{story}</p>}
       <div className="w-full" style={{ fontSize: u(44) }}><HealthBar monster={monster} /></div>
       {monster.angry && monster.hp > 0 && <p className="w-full rounded-md bg-red-600 font-display leading-tight font-bold text-white uppercase" style={{ fontSize: u(26), padding: u(4) }}>{boss.slips ? 'Enraged: it strikes any time' : monster.story ? 'Enraged: every turn, and harder' : 'Enraged'}</p>}
+      {monster.lines?.[0] && monster.hp > 0 && <p className="leading-tight text-balance" style={{ fontSize: u(23) }}>{monster.lines[0].at !== undefined && <>At <strong>{monster.lines[0].at}</strong> it </>}{monster.lines[0].text}</p>}
       {monster.rage && !monster.angry && monster.hp > 0 && <p style={{ fontSize: u(23) }}>At <strong>{monster.rage}</strong> it gets angry, and strikes at once</p>}
       {/* Always there, so the monster does not jump between attacks. */}
       {!choice && <div className="w-full">{held ? <Panel style={{ height: u(132) }}>{null}</Panel> : <Intent boss={boss} name={name} held={boss.block?.[me] ?? 0} />}</div>}
@@ -233,14 +243,15 @@ export function DungeonStage({ game }: { game: FfaGame }) {
   const last = visit?.events?.at(-1);
   const light = boss.floor ? LIGHT[boss.floor.n - 1]! : (boss.monster?.color ?? LIGHT[0]!);
   const choosing = !visit && (boss.choice || boss.doors);
+  const only = spot(boss.slips ?? [])?.segments;
   const marks: BoardMark[] = visit ? [] : boss.doors ? [LEFT, RIGHT].map((segments, side) => ({ segments, icon: DOOR[boss.doors![side]!].icon, color: DOOR_COLOR[side]!, size: 36, at: 112 }))
     : boss.choice ? boss.choice.options.map((o) => ({ ...o, size: 36, at: 112 }))
       : boss.play ? boss.play.targets.flatMap((t) => (t.each ? t.segments.map((s) => ({ ...t, segments: [s], size: 22 })) : [{ ...t, size: 26, at: 118 }]))
       : [
-        ...(boss.slips?.length === 10 ? [{ segments: AROUND.slice(boss.slips.includes(20) ? 10 : 0).slice(0, 10), icon: boss.monster!.icon, color: boss.monster!.color, size: 36, at: 62 }] : []),
+        ...(only ? [{ segments: only, icon: boss.monster!.icon, color: boss.monster!.color, size: 36, at: 62 }] : []),
         // Further in when there is something good below it, so that both can be seen.
         ...(boss.ground ?? []).map(({ segment, kind }) => ({ segments: [segment], icon: GROUND_LOOK[kind].icon, color: GROUND_LOOK[kind].color, ...(view.items?.some((x) => x.segment === segment) && { size: 15, at: 92 }) })),
-        ...(boss.minions ?? []).map((m) => ({ segments: [m.segment], icon: m.icon, color: MINION_COLOR, size: 26, pips: [m.hp, m.max] as [number, number], badge: String(m.left) })),
+        ...(boss.minions ?? []).map((m) => ({ segments: [m.segment], icon: m.icon, color: MINION_COLOR, size: 26, pips: [m.hp, m.max] as [number, number], badge: m.ward ? undefined : String(m.left) })),
       ];
   const n = names.length;
   const size = n <= 2 ? 1 : n <= 4 ? 0.7 : 0.4;

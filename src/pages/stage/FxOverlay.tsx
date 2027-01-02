@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { GameIcon } from '../../components/match/GameIcon.tsx';
 import { ffaEvents, type FfaGame } from '../../engine/ffa.ts';
-import { fxMs, GEAR_ICON, type FxKind, type Weapon } from '../../engine/ffaFx.ts';
+import { fxMs, GEAR_ICON, TONE, type FxKind, type Weapon } from '../../engine/ffaFx.ts';
 import { useFxQueue } from './useFxQueue.ts';
 
 /** Colour, picture and the way it comes in (index.css, `.fx-*`). */
@@ -30,7 +30,7 @@ const LOOK: Record<FxKind, { color: string; icon: string; move: string; bits?: b
   CURE: { color: '#4ade80', icon: 'health-potion', move: 'beat' },
   CURSE: { color: '#c084fc', icon: 'cursed-star', move: 'shake', rays: true },
   ALARM: { color: '#ef4444', icon: 'ringing-bell', move: 'shake', rays: true },
-  COMBO: { color: '#fb7185', icon: 'crossed-swords', move: 'burst', rays: true, bits: true },
+  COMBO: { color: '#a3e635', icon: 'crossed-swords', move: 'burst', rays: true, bits: true },
   WON: { color: '#fde047', icon: 'laurel-crown', move: 'pop', rays: true, bits: true },
 };
 
@@ -40,15 +40,19 @@ export function FxOverlay({ game }: { game: FfaGame }) {
   if (!now) return null;
   const { event } = now;
   const look = LOOK[event.kind];
+  // Good news is light and comes up, bad news is dark and comes down. A hit is good only when it is the monster that takes it.
+  const tone = event.bad ? 'bad' : event.kind === 'HIT' && game.config.game === 'BOSS' ? 'good' : TONE[event.kind];
+  const color = event.bad ? '#f87171' : tone === 'good' && event.kind === 'HIT' ? '#fbbf24' : look.color;
   const weapon = event.kind === 'CHEST';
   const chest = weapon || event.kind === 'RARE' || event.kind === 'EPIC';
   return (
-    <div key={now.key} role="status" className="fx" style={{ '--fx': look.color, '--fx-ms': `${fxMs(event.kind)}ms` } as CSSProperties}>
-      {look.rays && <div className="fx-rays" />}
+    <div key={now.key} role="status" className={`fx ${tone ? `fx-${tone}` : ''}`} style={{ '--fx': color, '--fx-ms': `${fxMs(event.kind)}ms` } as CSSProperties}>
+      {(tone ? tone === 'good' : look.rays) && <div className="fx-rays" />}
+      {tone === 'bad' && Array.from({ length: 22 }, (_, k) => <i key={k} className="fx-ash" style={{ left: `${(k * 37) % 100}%`, '--w': `${(k % 6) * 0.13}s` } as CSSProperties} />)}
       <div className="fx-art">
         {chest && <span className="fx-chest"><GameIcon name="locked-chest" className="size-full" /></span>}
         <span className={`fx-icon fx-${look.move}`}><GameIcon name={weapon ? GEAR_ICON[event.icon as Weapon] : (event.icon ?? look.icon)} className="size-full" /></span>
-        {look.bits && Array.from({ length: 18 }, (_, k) => <i key={k} className="fx-bit" style={{ '--a': `${k * 20}deg`, '--d': `${30 + ((k * 7) % 5) * 7}vh` } as CSSProperties} />)}
+        {(tone ? tone === 'good' : look.bits) && Array.from({ length: 18 }, (_, k) => <i key={k} className="fx-bit" style={{ '--a': `${k * 20}deg`, '--d': `${30 + ((k * 7) % 5) * 7}vh` } as CSSProperties} />)}
       </div>
       <div className="fx-words">
         <p className="fx-who">{event.who}</p>

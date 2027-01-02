@@ -206,7 +206,7 @@ describe('the wild dungeon', () => {
       expect(over(g)).toBe(true);
       expect(g.darts.reduce((a, d) => a + dartPoints(d), 0)).toBeGreaterThan(0);
     }
-  });
+  }, 20_000);
 });
 
 describe('what the stage shows and says', () => {

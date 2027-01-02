@@ -4,6 +4,7 @@ import { GameIcon, RelicList } from '../../components/match/GameIcon.tsx';
 import { ARM } from '../../engine/arms.ts';
 import { BOSSES, GROUND_LOOK, LEVEL_NAME, MONSTERS, type BossRules } from '../../engine/boss.ts';
 import { GAME } from '../../engine/bossGames.ts';
+import { MOODS, moodText } from '../../engine/bossMoods.ts';
 import { NATURE } from '../../engine/bossNature.ts';
 import { ITEM, type ItemKind } from '../../engine/ffaFx.ts';
 import { KILLER_LIVES, type KillerRules } from '../../engine/killer.ts';
@@ -12,7 +13,7 @@ import { EPICS, RARES } from '../../engine/relics.ts';
 const CLASSIC: KillerRules = { lives: KILLER_LIVES, hits: 1, single: false, power: false, selfHeal: false, moving: false, items: [], dodge: 0, ghosts: false, storm: 0 };
 const CHAOS: KillerRules = { lives: 5, hits: 2, single: true, power: true, selfHeal: true, moving: false, items: ['CHEST', 'HEART', 'SHIELD', 'TRAP'], dodge: 10, ghosts: true, storm: 6 };
 export const DEFAULT_KILLER = CLASSIC;
-export const DEFAULT_BOSS: BossRules = { dungeon: false, level: 2, lives: 3, length: 2, floors: 2, rings: 1, steps: true };
+export const DEFAULT_BOSS: BossRules = { dungeon: false, level: 2, lives: 3, length: 2, floors: 2, rings: 1, steps: true, moods: true };
 
 const ITEMS: { kind: ItemKind; label: string; text: string }[] = [
   { kind: 'CHEST', label: 'Treasure chest', text: 'A weapon for your next hit: a magic sword (double), a bomb (also hurts everybody else) or vampire fangs (you get the lives it takes).' },
@@ -97,7 +98,7 @@ export function BossSetup({ rules, onChange }: { rules: BossRules; onChange: (ru
       {rules.dungeon && <Toggle label="New things one by one" description="It starts simple: dodge, shields, weak spots, hearts and a chest. Then every fight brings something new. Off: everything from the first dart." checked={!!rules.steps} onChange={(steps) => set({ steps })} />}
       <Field label={rules.dungeon ? 'The boss at the end' : 'Monster'}>{() => <SegmentedControl ariaLabel="Monster" value={rules.monster ?? ''} options={[{ value: '', label: 'Surprise' }, ...BOSSES.map((b) => ({ value: b.id, label: b.name }))]} onChange={(monster) => set({ monster: monster || undefined })} />}</Field>
       <Guide title="What lies on the board" things={[...ON_BOARD.map((kind) => ({ ...ITEM[kind], name: ITEM[kind].label })), ...Object.values(GROUND_LOOK).map((g) => ({ ...g, name: g.label }))]} />
-      <Guide title="All monsters" things={[...MONSTERS, ...BOSSES].map((m) => ({ ...m, text: NATURE[m.id]!.text }))} />
+      <Guide title="All monsters" things={[...MONSTERS, ...BOSSES].map((m) => ({ ...m, text: `${MOODS[m.id]!.text ?? NATURE[m.id]!.text}.${moodText(m.id)}` }))} />
       <Guide title="All mini games" things={Object.values(GAME).map((g) => ({ ...g, color: '#34d399' }))} />
       <Guide title="All weapons" things={Object.values(ARM).map((a) => ({ ...a, color: '#fbbf24' }))} />
       <RelicList relics={[...RARES, ...EPICS]} title="All rare and epic items" />

@@ -1,22 +1,24 @@
 import type { Trait } from './boss.ts';
 import type { Special } from './bossChoices.ts';
+import type { Mood } from './bossMoods.ts';
 
 /** The monster game: what makes every monster different. Used by boss.ts. */
 
 /** What a small enemy does when nobody kills it in time. */
-export type Revenge = 'SPLIT' | 'LOCK' | 'BITE' | 'HEAL';
+export type Revenge = 'SPLIT' | 'LOCK' | 'BITE' | 'HEAL' | 'HATCH';
 export const REVENGE: Record<Revenge, string> = {
   SPLIT: 'becomes two',
   LOCK: 'locks three numbers',
   BITE: 'bites everybody',
   HEAL: 'heals the monster',
+  HATCH: 'hatches, and spiders bite everybody',
 };
 /** A small enemy on a number of the board. Every dart there is a hit, a double two and a triple three. */
-export interface Minion { name: string; icon: string; segment: number; hp: number; max: number; /** Turns until its revenge. */ left: number; revenge: Revenge }
+export interface Minion { name: string; icon: string; segment: number; hp: number; max: number; /** Turns until its revenge. */ left: number; revenge: Revenge; /** As long as it lives, nothing else hurts the monster. */ ward?: boolean }
 /** LOCK: the first dart only breaks the lock. FIRE: burns whoever hits it, and spreads. */
 export interface Ground { segment: number; kind: 'LOCK' | 'FIRE' }
 /** A great attack that builds up: so much damage in time stops it, else it hits everybody and nobody can dodge. */
-export interface Charge { name: string; left: number; of: number; need: number; dealt: number; damage: number }
+export interface Charge { name: string; left: number; of: number; need: number; dealt: number; damage: number; /** No attack: then the monster is gone, with its loot. */ flees?: true }
 
 /**
  * What a monster does without a warning, before a turn or in the middle of it. Nobody can dodge these.
@@ -37,7 +39,7 @@ export interface Nature {
   slips?: 'SIDE' | 'GONE';
   /** The first dart of every turn bounces off. */
   skin?: true;
-  /** Less health, because many darts do nothing to it. */
+  /** Less health (or more), because many darts do nothing to it. */
   frail?: number;
   /** The small enemies it calls, and how many at once. */
   brood?: { name: string; icon: string; revenge: Revenge; many: number };
@@ -53,6 +55,20 @@ export interface Nature {
   slow?: true;
   /** One more damage every third round. */
   grows?: true;
+  /** With `moods`: where it gets angry, the first line first. The rest is what makes some of them special. */
+  lines?: Mood[];
+  /** Three heads, each with its own health. */
+  heads?: true;
+  /** After a strike it is out of breath for a turn: double damage. */
+  tires?: true;
+  /** When its great attack is stopped it falls: double damage. */
+  falls?: true;
+  /** Changes sides after every dart. */
+  swift?: true;
+  /** A trick every turn. */
+  busy?: true;
+  /** Gone every so many turns (3). */
+  often?: number;
 }
 
 export const NATURE: Record<string, Nature> = {
