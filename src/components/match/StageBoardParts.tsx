@@ -7,7 +7,7 @@ import { dartLabel } from '../../engine/scoring.ts';
 import { dartMarkers } from '../../services/ffaMarkers.ts';
 import { DartIcon } from '../DartIcon.tsx';
 import { Dartboard } from '../Dartboard.tsx';
-import { ORDER, polar } from '../dartboardGeometry.ts';
+import { ORDER, polar, sector } from '../dartboardGeometry.ts';
 import { gameIconUrl } from './GameIcon.tsx';
 import { Avatar } from '../ui.tsx';
 import { ROUTE_COLOR, TITLE } from './CheckoutRoutes.tsx';
@@ -57,11 +57,12 @@ export function Photo({ name, src, size }: { name: string; src: string | null; s
 export interface BoardMark { segments: number[]; icon: string; color: string; size?: number; at?: number; pips?: [number, number]; badge?: string }
 
 /** The board with the first dart of each finish lit in its colour, what lies on it, and this visit's darts as numbered markers. */
-export function StageDartboard({ lines, darts, aims, items, marks, dark = false }: { lines: CheckoutLine[]; darts: FfaDart[]; aims?: ColouredAim[]; items?: BoardItem[]; marks?: BoardMark[]; dark?: boolean }) {
+export function StageDartboard({ lines, darts, aims, items, marks, shade, dark = false }: { lines: CheckoutLine[]; darts: FfaDart[]; aims?: ColouredAim[]; items?: BoardItem[]; marks?: BoardMark[]; /** Numbers in the dark. */ shade?: readonly number[]; dark?: boolean }) {
   return (
     <div className="relative aspect-square h-full">
       <Dartboard aims={aims ?? lines.map(({ type, route }) => ({ ...exact(route.darts[0]!), color: ROUTE_COLOR[type] }))} vivid={!dark} dark={dark} className="h-full w-full" />
       <svg viewBox="0 0 400 400" className="absolute inset-0 h-full w-full" aria-hidden>
+        {shade?.filter((s) => s <= 20).map((s) => <path key={s} d={sector(16, 170, ORDER.indexOf(s) * 18 - 9, ORDER.indexOf(s) * 18 + 9)} fill="#020617" fillOpacity={0.62} />)}
         {items?.map(({ kind, segment, ring }) => {
           const [x, y] = polar(134, ORDER.indexOf(segment) * 18);
           return (

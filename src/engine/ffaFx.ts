@@ -18,7 +18,7 @@ export type FxKind =
 /** One big moment: who it is about, the big word, what it means, and the sentence for the caller. */
 export interface FxEvent { kind: FxKind; who: string; big: string; text: string; say: string; icon?: string }
 /** How long a moment stays on the stage, in ms: an item long enough to read what it does. */
-const READ: Partial<Record<FxKind, number>> = { RARE: 5500, EPIC: 6500, CHEST: 3500, SHIELD: 3000, TRAP: 3000, POISON: 3500, CURSE: 3500, ALARM: 2600, WON: 3000 };
+const READ: Partial<Record<FxKind, number>> = { RARE: 5500, EPIC: 6500, CHEST: 3500, SHIELD: 3000, TRAP: 3000, POISON: 3500, CURSE: 3500, ALARM: 2600, WON: 3000, RAGE: 2800 };
 export const fxMs = (kind: FxKind): number => READ[kind] ?? 1900;
 /** These wait their turn: the next dart does not take them off the screen. */
 export const fxStays = (kind: FxKind): boolean => kind === 'RARE' || kind === 'EPIC' || kind === 'CHEST';

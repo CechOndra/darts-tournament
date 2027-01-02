@@ -1,13 +1,16 @@
 /** The monster game: special attacks, and the boards that are split so that one dart chooses something. Used by boss.ts. */
 
-export type Special = 'PIERCE' | 'TWICE' | 'POISON' | 'CURSE';
+export type Special = 'PIERCE' | 'TWICE' | 'POISON' | 'CURSE' | 'CRUSH';
 export const SPECIAL: Record<Special, { name: string; text: string; icon: string }> = {
   PIERCE: { name: 'Piercing', text: 'goes through shields', icon: 'piercing-sword' },
   TWICE: { name: 'Strikes twice', text: 'dodge it twice', icon: 'crossed-swords' },
   POISON: { name: 'Poison', text: 'cure it, or lose health every turn', icon: 'poison-bottle' },
   CURSE: { name: 'Curse', text: 'only 2 darts for 2 turns', icon: 'cursed-star' },
+  CRUSH: { name: 'Crushing', text: 'only a shield stops it', icon: 'flanged-mace' },
 };
-export const SPECIALS = Object.keys(SPECIAL) as Special[];
+/** What any monster may come up with. Before `steps` poison and curses were attacks too. */
+export const SPECIALS: Special[] = ['PIERCE', 'TWICE', 'CRUSH'];
+export const OLD_SPECIALS: Special[] = ['PIERCE', 'TWICE', 'POISON', 'CURSE'];
 
 /** The numbers around the board. */
 export const AROUND = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];

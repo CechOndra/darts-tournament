@@ -1,7 +1,7 @@
-import { COMBO_COLOR, DODGE_COLOR, DOOR_COLOR, GROUND_LOOK, MINION_COLOR, PRISON_COLOR, ROOM } from '../../engine/boss.ts';
+import { and, COMBO_COLOR, DODGE_COLOR, DOOR_COLOR, GROUND_LOOK, MINION_COLOR, PRISON_COLOR, ROOM, type Step } from '../../engine/boss.ts';
 import { REVENGE } from '../../engine/bossNature.ts';
 import type { FfaView } from '../../engine/ffa.ts';
-import { GEAR_ICON, GEAR_LABEL, ITEM, type Gear } from '../../engine/ffaFx.ts';
+import { GEAR_ICON, GEAR_LABEL, ITEM, type Gear, type ItemKind } from '../../engine/ffaFx.ts';
 import { counted, RELIC, type Relic } from '../../engine/relics.ts';
 
 export const gameIconUrl = (name: string) => `${import.meta.env.BASE_URL}game/${name}.svg`;
@@ -52,19 +52,36 @@ export function RelicList({ relics, title }: { relics: readonly Relic[]; title: 
   );
 }
 
-export interface Chip { key: string; icon: string; color: string; label: string; text: string; value: string; /** The words say more than the picture. */ words?: boolean }
+export interface Chip { key: string; icon: string; color: string; label: string; text: string; value: string; /** The words say more than the picture. */ words?: boolean; /** Seen for the first time. */ fresh?: boolean }
+const RING_ITEMS: ItemKind[] = ['JEWEL', 'RISK', 'FRAGILE'];
+/** What a door to the games room says. */
+export const DOOR = { ...ROOM, GAME: { name: 'Games room', icon: 'rolling-dices', text: 'Win the game, win the prize' } };
 /** Everything that can be hit right now, and what it does. */
 export function boardChips(view: FfaView): Chip[] {
-  const { strike, combo, doors, choice, minions, ground } = view.boss ?? {};
+  const { strike, combo, doors, choice, minions, ground, play, slips, gone, monster, news, health } = view.boss ?? {};
+  /** What lies on top of these numbers. */
+  const covered = (on: number[]) => (slips ? (['LOCK', 'FIRE'] as const).map((kind) => {
+    const under = on.filter((s) => ground?.some((g) => g.segment === s && g.kind === kind));
+    return under.length ? ` ${and(under)} ${kind === 'LOCK' ? (under.length > 1 ? 'are locked: open one first.' : 'is locked: open it first.') : 'burns you.'}` : '';
+  }).join('') : '');
+  const isNew = (step: Step) => news?.includes(step);
+  const withNote = (text: string, on: number[]) => ((note) => (note ? `${text}.${note}` : text))(covered(on));
   return [
-    ...(strike && !strike.dodged ? [{ key: 'dodge', icon: 'dodging', color: DODGE_COLOR, label: strike.left === 2 ? 'Dodge twice' : 'Dodge', text: 'The attack misses', value: strike.zone.join(' ') }] : []),
-    ...(combo ? [{ key: 'combo', icon: 'crossed-swords', color: COMBO_COLOR, label: `Combo ${combo.step + 1} of 3`, text: 'Hit it with all three darts', value: combo.zone.join(' ') }] : []),
+    ...(play?.targets ?? []).map((t) => ({ key: t.label, icon: t.icon, color: t.color, label: t.label, text: t.text, value: t.segments.length > 6 ? 'left' : t.segments.join(' ') })),
+    ...(gone ? [{ key: 'gone', icon: monster!.icon, color: monster!.color, label: 'Gone', text: 'Nothing hits it this turn', value: '' }]
+      : slips?.length ? [{ key: 'side', icon: monster!.icon, color: monster!.color, label: monster!.name, text: 'Only darts on this half hit it', value: slips.includes(20) ? 'left' : 'right' }] : []),
+    ...(strike && !strike.dodged && strike.zone.length ? [{ key: 'dodge', icon: 'dodging', color: DODGE_COLOR, label: strike.left === 2 ? 'Dodge twice' : 'Dodge', text: withNote('The attack misses', strike.zone), value: strike.zone.join(' ') }] : []),
+    ...(combo ? [{ key: 'combo', icon: 'crossed-swords', color: COMBO_COLOR, label: `Combo ${combo.step + 1} of 3`, text: 'Hit it with all three darts', value: combo.zone.join(' '), fresh: isNew('COMBO') }] : []),
     ...(minions ?? []).map((m) => ({ key: `minion${m.segment}`, icon: m.icon, color: MINION_COLOR, label: `${m.name}, ${m.hp} hit${m.hp > 1 ? 's' : ''}`, text: `In ${m.left} turn${m.left > 1 ? 's' : ''} it ${REVENGE[m.revenge]}`, value: String(m.segment) })),
     ...[...new Set(ground?.map((g) => g.kind))].map((kind) => ({ key: kind, ...GROUND_LOOK[kind], value: ((on) => (on.length > 3 ? `${on.length}×` : on.join(' ')))(ground!.filter((g) => g.kind === kind).map((g) => g.segment)) })),
-    ...(doors ?? []).map((room, side) => ({ key: `door${side}`, icon: ROOM[room].icon, color: DOOR_COLOR[side]!, label: ROOM[room].name, text: ROOM[room].text, value: side ? 'right' : 'left', words: true })),
+    ...(doors ?? []).map((room, side) => ({ key: `door${side}`, color: DOOR_COLOR[side]!, label: DOOR[room].name, text: DOOR[room].text, icon: DOOR[room].icon, value: side ? 'right' : 'left', words: true })),
     ...(doors && view.aims?.some((a) => a.color === PRISON_COLOR) ? [{ key: 'prison', icon: ROOM.PRISON.icon, color: '#fca5a5', label: ROOM.PRISON.name, text: ROOM.PRISON.text, value: '20 3 miss' }] : []),
     ...(choice?.options ?? []).map((o) => ({ key: o.where, icon: o.icon, color: o.color, label: o.name, text: o.text, value: o.where, words: true })),
-    ...[...new Set(view.items?.map((x) => x.kind))].map((kind) => ({ key: kind, ...ITEM[kind], value: view.items!.filter((x) => x.kind === kind).map((x) => `${x.ring ? ['D', 'T'][x.ring - 2] : ''}${x.segment}`).join(' ') })),
+    ...[...new Set(view.items?.map((x) => x.kind))].map((kind) => {
+      const on = view.items!.filter((x) => x.kind === kind);
+      const text = kind === 'SHIELD' && slips ? (health ? 'Takes 40 off the attacks. You can carry two' : 'Stops a whole attack. You can carry two') : ITEM[kind].text;
+      return { key: kind, ...ITEM[kind], text: withNote(text, on.map((x) => x.segment)), value: on.map((x) => `${x.ring ? ['D', 'T'][x.ring - 2] : ''}${x.segment}`).join(' '), fresh: isNew(RING_ITEMS.includes(kind) ? 'RINGS' : (kind as Step)) };
+    }),
   ];
 }
 

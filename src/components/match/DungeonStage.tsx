@@ -1,13 +1,13 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { ARM } from '../../engine/arms.ts';
 import { DOOR_COLOR, GROUND_LOOK, LEVEL_NAME, MINION_COLOR, ROOM, TRAIT, type BossView } from '../../engine/boss.ts';
-import { LEFT, RIGHT, SPECIAL } from '../../engine/bossChoices.ts';
+import { AROUND, LEFT, PRIZE, RIGHT, SPECIAL } from '../../engine/bossChoices.ts';
 import { ffaLabels, ffaView, type FfaGame, type FfaView } from '../../engine/ffa.ts';
 import { dartLabel } from '../../engine/scoring.ts';
 import { counted, RELIC } from '../../engine/relics.ts';
 import { DartIcon } from '../DartIcon.tsx';
-import { BetBar, HealthBar, LifeBar, MonsterArt } from './BossBoard.tsx';
-import { boardChips, GameIcon, GearIcons, RelicIcon, RelicIcons, type Chip } from './GameIcon.tsx';
+import { BetBar, HealthBar, LifeBar, MonsterArt, PlayBar } from './BossBoard.tsx';
+import { boardChips, DOOR, GameIcon, GearIcons, RelicIcon, RelicIcons, type Chip } from './GameIcon.tsx';
 import { Photo, StageDartboard, useHeld, type BoardMark } from './StageBoardParts.tsx';
 
 /** Pixels on a 1920 x 1080 stage, scaled to the screen. */
@@ -36,10 +36,13 @@ function Panel({ children, className = '', style }: { children: ReactNode; class
   return <div className={`dungeon-panel ${className}`} style={{ padding: `${u(12)} ${u(18)}`, ...style }}>{children}</div>;
 }
 
-/** What the monster is about to do to the player on the oche. */
-function Intent({ boss, name }: { boss: BossView; name: string }) {
+/** Something this fight brings in. */
+const New = () => <span className="ml-2 inline-block rounded bg-yellow-300 px-1.5 align-middle font-display text-[0.8em] leading-tight font-bold text-slate-950 uppercase">New</span>;
+
+/** What the monster is about to do to the player on the oche. `held`: how much their shield stops. */
+function Intent({ boss, name, held }: { boss: BossView; name: string; held: number }) {
   const { strike } = boss;
-  if (!strike) return <Panel className="text-white/60" style={{ height: u(132), fontSize: u(30) }}><p className="grid h-full place-items-center font-display uppercase">No attack this turn</p></Panel>;
+  if (!strike) return <Panel className="text-white/60" style={{ height: u(132), fontSize: u(30) }}><p className="grid h-full place-items-center font-display uppercase">{boss.gone ? 'It is gone this turn' : boss.slips ? 'No attack yet' : 'No attack this turn'}</p></Panel>;
   const safe = strike.dodged;
   return (
     <Panel className={`flex items-center text-left ${safe ? 'dungeon-safe' : 'dungeon-danger'}`} style={{ height: u(132), gap: u(18) }}>
@@ -47,20 +50,21 @@ function Intent({ boss, name }: { boss: BossView; name: string }) {
       <div className="min-w-0 flex-1 leading-tight">
         <p className="truncate font-display font-bold uppercase" style={{ fontSize: u(36) }}>{safe ? 'Dodged' : strike.name}</p>
         {!safe && <p className="flex items-center font-display font-bold" style={{ fontSize: u(36), gap: u(8) }}>{strike.left === 2 && '2 × '}{strike.upTo ? <><span className="shrink-0 tabular-nums">{strike.damage} to {strike.upTo}</span><GameIcon name="hearts" label="health" /></> : <>{Array.from({ length: strike.damage }, (_, k) => <GameIcon key={k} name="hearts" label={k ? undefined : `${strike.damage} hearts`} />)}</>}<span className="min-w-0 truncate font-normal opacity-85" style={{ fontSize: u(28) }}>at {strike.everyone ? 'everybody' : name}</span></p>}
-        {!safe && strike.special && <p style={{ fontSize: u(22) }}><strong>{SPECIAL[strike.special].name}</strong>: {SPECIAL[strike.special].text}</p>}
+        {!safe && (boss.slips && held > 0 && strike.special !== 'PIERCE' ? <p className="flex items-center" style={{ fontSize: u(23), gap: u(6) }}><GameIcon name="shield" /><strong>{boss.health ? `Your shield takes ${held} off it` : strike.left === 2 && held === 1 ? 'Your shield stops half of it' : 'Your shield will stop it'}</strong></p>
+          : strike.special && <p style={{ fontSize: u(22) }}><strong>{SPECIAL[strike.special].name}</strong>: {SPECIAL[strike.special].text}{boss.news?.includes('SPECIAL') && <New />}</p>)}
       </div>
     </Panel>
   );
 }
 
 /** The great attack that builds up: how long, and how much damage still stops it. */
-function ChargeClock({ charge, hp }: { charge: NonNullable<BossView['charge']>; hp: boolean }) {
+function ChargeClock({ charge, hp, fresh }: { charge: NonNullable<BossView['charge']>; hp: boolean; fresh?: boolean }) {
   const missing = Math.max(0, charge.need - charge.dealt);
   return (
     <Panel className={`dungeon-charge flex items-center text-left ${charge.left === 1 ? 'dungeon-last' : ''}`} style={{ gap: u(18) }}>
       <span className="grid shrink-0 place-items-center rounded-full bg-amber-400 font-display font-bold text-slate-950 tabular-nums" style={{ width: u(84), height: u(84), fontSize: u(54) }}>{charge.left}</span>
       <div className="min-w-0 flex-1 leading-tight">
-        <p className="truncate font-display font-bold uppercase" style={{ fontSize: u(34) }}>{charge.name}</p>
+        <p className="truncate font-display font-bold uppercase" style={{ fontSize: u(34) }}>{charge.name}{fresh && <New />}</p>
         <p style={{ fontSize: u(23) }}>In {charge.left} turn{charge.left === 1 ? '' : 's'} it hits everybody for {charge.damage}{hp ? '' : charge.damage > 1 ? ' hearts' : ' heart'}. <strong className="text-amber-300">{missing} more damage stops it</strong></p>
         <span className="block overflow-hidden rounded-full bg-black/60" style={{ height: u(13), marginTop: u(6) }}><span className="block h-full bg-amber-400 transition-[width] duration-700" style={{ width: `${Math.min(100, (100 * charge.dealt) / charge.need)}%` }} /></span>
       </div>
@@ -69,16 +73,17 @@ function ChargeClock({ charge, hp }: { charge: NonNullable<BossView['charge']>; 
 }
 
 /** The monster, or the room when there is none. */
-function Foe({ boss, name, held }: { boss: BossView; name: string; held: boolean }) {
-  const { monster, bet, charge, choice, doors } = boss;
+function Foe({ boss, me, name, held }: { boss: BossView; me: number; name: string; held: boolean }) {
+  const { monster, bet, play, charge, choice, doors } = boss;
   if (!monster) {
-    const room = boss.kind === 'DOORS' ? { name: 'Two doors', icon: 'wooden-door', text: 'Your dart chooses where everybody goes' } : ROOM[boss.kind];
+    const room = boss.kind === 'DOORS' ? { name: 'Two doors', icon: 'wooden-door', text: 'Your dart chooses where everybody goes' } : (boss.game ?? ROOM[boss.kind]);
     return (
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center text-center" style={{ gap: u(18) }}>
-        <span className="leading-none text-(--light)" style={{ fontSize: u(bet ? 260 : 340) }}><GameIcon name={room.icon} className="monster-idle size-[1em]" /></span>
+        <span className="leading-none text-(--light)" style={{ fontSize: u(bet || play ? 260 : 340) }}><GameIcon name={room.icon} className="monster-idle size-[1em]" /></span>
         <p className="dungeon-title" style={{ fontSize: u(84) }}>{room.name}</p>
-        <p style={{ fontSize: u(30) }}>{bet ? <>You win: <strong>{bet.prize}</strong></> : room.text}</p>
+        <p className="text-balance" style={{ fontSize: u(30) }}>{bet ? <>You win: <strong>{bet.prize}</strong></> : room.text}{play && play.id !== 'LUCK' && <><br />You win: <strong>{PRIZE[1].name}</strong></>}</p>
         {bet && <div className="w-full" style={{ fontSize: u(60) }}><BetBar bet={bet} /></div>}
+        {play && <div className="w-full" style={{ fontSize: u(60) }}><PlayBar play={play} /></div>}
         {doors && <p className="flex items-center" style={{ fontSize: u(26), gap: u(10) }}><GameIcon name={ROOM.PRISON.icon} /> Miss the board, or hit 20 or 3: prison</p>}
       </div>
     );
@@ -87,15 +92,16 @@ function Foe({ boss, name, held }: { boss: BossView; name: string; held: boolean
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center text-center" style={{ gap: u(10) }}>
       <div className="min-h-0 w-full flex-1" style={{ containerType: 'size' }}>
-        <span className="grid h-full place-items-center leading-none" style={{ fontSize: 'min(94cqh, 86cqw)' }}><MonsterArt monster={monster} className="size-[1em]" /></span>
+        <span className="grid h-full place-items-center leading-none" style={{ fontSize: 'min(94cqh, 86cqw)' }}><MonsterArt monster={monster} className={`size-[1em] transition-opacity duration-700 ${boss.gone ? 'opacity-15' : ''}`} /></span>
       </div>
       <p className="dungeon-title" style={{ fontSize: u(monster.name.length > 12 ? 66 : 84) }}>{monster.name}</p>
       {story && <p className="leading-tight text-balance" style={{ fontSize: u(26) }}>{story}</p>}
       <div className="w-full" style={{ fontSize: u(44) }}><HealthBar monster={monster} /></div>
-      {monster.angry && monster.hp > 0 && <p className="w-full rounded-md bg-red-600 font-display leading-tight font-bold text-white uppercase" style={{ fontSize: u(26), padding: u(4) }}>{monster.story ? 'Enraged: every turn, and harder' : 'Enraged'}</p>}
+      {monster.angry && monster.hp > 0 && <p className="w-full rounded-md bg-red-600 font-display leading-tight font-bold text-white uppercase" style={{ fontSize: u(26), padding: u(4) }}>{boss.slips ? 'Enraged: it strikes any time' : monster.story ? 'Enraged: every turn, and harder' : 'Enraged'}</p>}
+      {monster.rage && !monster.angry && monster.hp > 0 && <p style={{ fontSize: u(23) }}>At <strong>{monster.rage}</strong> it gets angry, and strikes at once</p>}
       {/* Always there, so the monster does not jump between attacks. */}
-      {!choice && <div className="w-full">{held ? <Panel style={{ height: u(132) }}>{null}</Panel> : <Intent boss={boss} name={name} />}</div>}
-      {charge && <div className="w-full"><ChargeClock charge={charge} hp={!!boss.health} /></div>}
+      {!choice && <div className="w-full">{held ? <Panel style={{ height: u(132) }}>{null}</Panel> : <Intent boss={boss} name={name} held={boss.block?.[me] ?? 0} />}</div>}
+      {charge && <div className="w-full"><ChargeClock charge={charge} hp={!!boss.health} fresh={boss.news?.includes('CHARGE')} /></div>}
     </div>
   );
 }
@@ -119,14 +125,14 @@ function Options({ chips, title }: { chips: Chip[]; title: string }) {
   );
 }
 
-/** A bet has nothing on the board: what counts is the time and the points. */
-function Countdown({ bet }: { bet: NonNullable<BossView['bet']> }) {
+/** A mini game: the time, and what is still missing. */
+function Countdown({ left, togo, what }: { left: number; togo: number; what: string }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center text-center font-display font-bold uppercase" style={{ fontSize: u(36), gap: u(12) }}>
-      <p className="leading-none text-(--light) tabular-nums" style={{ fontSize: u(220) }}>{bet.left}</p>
-      <p>visit{bet.left === 1 ? '' : 's'} left for the team</p>
-      <p className="leading-none tabular-nums" style={{ fontSize: u(110), marginTop: u(30) }}>{bet.points - bet.scored}</p>
-      <p>points to go</p>
+      <p className="leading-none text-(--light) tabular-nums" style={{ fontSize: u(220) }}>{left}</p>
+      <p>visit{left === 1 ? '' : 's'} left for the team</p>
+      <p className="leading-none tabular-nums" style={{ fontSize: u(110), marginTop: u(30) }}>{togo}</p>
+      <p>{what}</p>
     </div>
   );
 }
@@ -136,14 +142,14 @@ function Guide({ view, me, name }: { view: FfaView; me: number; name: string }) 
   const chips = boardChips(view);
   // As many of the newest items as the list above leaves room for; the cards below show them all as pictures.
   const own = counted(view.boss?.relics?.[me] ?? []).slice(-Math.max(1, Math.floor((680 - chips.length * 54) / 48)));
-  const room = chips.length < 11;
+  const room = chips.length < 11 && !view.boss?.play;
   return (
     <>
       <ul className="flex shrink-0 flex-col" style={{ gap: u(8) }}>
         {chips.map((c) => (
           <li key={c.key} className="flex min-w-0 items-center text-left" style={{ gap: u(12) }}>
             <span className="flex shrink-0 items-center justify-center rounded-md font-display leading-none font-bold text-slate-950 tabular-nums" style={{ background: c.color, fontSize: u(29), padding: `${u(6)} ${u(8)}`, gap: u(7), minWidth: u(92) }}><GameIcon name={c.icon} />{c.value}</span>
-            <span className="min-w-0 leading-[1.1]" style={{ fontSize: u(21) }}><strong>{c.label}.</strong> <span className="text-white/80">{c.text}</span></span>
+            <span className="min-w-0 leading-[1.1]" style={{ fontSize: u(21) }}><strong>{c.label}.</strong> <span className="text-white/80">{c.text}</span>{c.fresh && <New />}</span>
           </li>
         ))}
       </ul>
@@ -227,10 +233,13 @@ export function DungeonStage({ game }: { game: FfaGame }) {
   const last = visit?.events?.at(-1);
   const light = boss.floor ? LIGHT[boss.floor.n - 1]! : (boss.monster?.color ?? LIGHT[0]!);
   const choosing = !visit && (boss.choice || boss.doors);
-  const marks: BoardMark[] = visit ? [] : boss.doors ? [LEFT, RIGHT].map((segments, side) => ({ segments, icon: ROOM[boss.doors![side]!].icon, color: DOOR_COLOR[side]!, size: 36, at: 112 }))
+  const marks: BoardMark[] = visit ? [] : boss.doors ? [LEFT, RIGHT].map((segments, side) => ({ segments, icon: DOOR[boss.doors![side]!].icon, color: DOOR_COLOR[side]!, size: 36, at: 112 }))
     : boss.choice ? boss.choice.options.map((o) => ({ ...o, size: 36, at: 112 }))
+      : boss.play ? boss.play.targets.flatMap((t) => (t.each ? t.segments.map((s) => ({ ...t, segments: [s], size: 22 })) : [{ ...t, size: 26, at: 118 }]))
       : [
-        ...(boss.ground ?? []).map(({ segment, kind }) => ({ segments: [segment], icon: GROUND_LOOK[kind].icon, color: GROUND_LOOK[kind].color })),
+        ...(boss.slips?.length === 10 ? [{ segments: AROUND.slice(boss.slips.includes(20) ? 10 : 0).slice(0, 10), icon: boss.monster!.icon, color: boss.monster!.color, size: 36, at: 62 }] : []),
+        // Further in when there is something good below it, so that both can be seen.
+        ...(boss.ground ?? []).map(({ segment, kind }) => ({ segments: [segment], icon: GROUND_LOOK[kind].icon, color: GROUND_LOOK[kind].color, ...(view.items?.some((x) => x.segment === segment) && { size: 15, at: 92 }) })),
         ...(boss.minions ?? []).map((m) => ({ segments: [m.segment], icon: m.icon, color: MINION_COLOR, size: 26, pips: [m.hp, m.max] as [number, number], badge: String(m.left) })),
       ];
   const n = names.length;
@@ -248,19 +257,20 @@ export function DungeonStage({ game }: { game: FfaGame }) {
         </header>
         {view.winner !== null && !visit ? <Ending game={game} view={view} /> : (
           <main className="grid min-h-0 flex-1" style={{ gridTemplateColumns: `${u(560)} minmax(0, 1fr) ${u(500)}`, gap: u(28) }}>
-            <div className="flex min-h-0 min-w-0 flex-col"><Foe boss={boss} name={names[me]!} held={!!visit} /></div>
+            <div className="flex min-h-0 min-w-0 flex-col"><Foe boss={boss} me={me} name={names[me]!} held={!!visit} /></div>
             <div className="flex min-h-0 min-w-0 flex-col items-center" style={{ gap: u(12) }}>
-              <div className="min-h-0 w-full flex-1" style={{ containerType: 'size' }}><div className="mx-auto" style={{ width: 'min(100cqh, 100cqw)', height: 'min(100cqh, 100cqw)' }}><StageDartboard lines={[]} darts={darts} aims={visit ? [] : view.aims} items={visit ? undefined : view.items} marks={marks} dark /></div></div>
+              <div className="min-h-0 w-full flex-1" style={{ containerType: 'size' }}><div className="mx-auto" style={{ width: 'min(100cqh, 100cqw)', height: 'min(100cqh, 100cqw)' }}><StageDartboard lines={[]} darts={darts} aims={visit ? [] : view.aims} items={visit ? undefined : view.items} marks={marks} shade={visit || boss.gone ? undefined : boss.slips} dark /></div></div>
               <div className="flex shrink-0 items-center" style={{ height: u(78), gap: u(12) }}>
                 {Array.from({ length: Math.max(darts.length, view.slots ?? 3) }, (_, k) => (
                   <span key={k} className={`grid place-items-center rounded-lg font-display font-bold ${darts[k] ? 'bg-(--light) text-slate-950' : 'border-2 border-dashed border-white/35'}`} style={{ width: u(140), height: u(74), fontSize: u(48) }}>{darts[k] ? dartLabel(darts[k]!) : <span className="opacity-35" style={{ width: u(38), height: u(38) }}><DartIcon className="h-full w-full" /></span>}</span>
                 ))}
-                {(boss.monster || boss.bet) && !boss.choice && <p className="font-display leading-none font-bold tabular-nums" style={{ fontSize: u(64), minWidth: u(150), marginLeft: u(8) }}>{scored}<span className="block font-normal text-white/60 uppercase" style={{ fontSize: u(18) }}>{boss.bet ? 'points' : 'damage'}</span></p>}
+                {(boss.monster || boss.bet) && !boss.choice && !boss.play && <p className="font-display leading-none font-bold tabular-nums" style={{ fontSize: u(64), minWidth: u(150), marginLeft: u(8) }}>{scored}<span className="block font-normal text-white/60 uppercase" style={{ fontSize: u(18) }}>{boss.bet ? 'points' : 'damage'}</span></p>}
               </div>
               <p className="line-clamp-2 flex shrink-0 items-center justify-center text-center font-display leading-tight font-semibold uppercase" style={{ fontSize: u(30), height: u(70) }}>{visit ? last && [last.big, last.text].filter(Boolean).join(' · ') : `${names[view.current]}: ${view.hint ?? ''}`}</p>
             </div>
             <div className={`dungeon-panel flex min-h-0 min-w-0 flex-col overflow-hidden ${visit ? '*:invisible' : ''}`} style={{ padding: u(18), gap: u(14) }}>
-              {choosing ? <Options chips={boardChips(view)} title={boss.choice?.title ?? 'Choose a door'} /> : boss.bet ? <Countdown bet={boss.bet} /> : <Guide view={view} me={me} name={names[me]!} />}
+              {choosing ? <Options chips={boardChips(view)} title={boss.choice?.title ?? 'Choose a door'} /> : boss.bet ? <Countdown left={boss.bet.left} togo={boss.bet.points - boss.bet.scored} what="points to go" /> : <Guide view={view} me={me} name={names[me]!} />}
+              {boss.play && <Countdown left={boss.play.left} togo={boss.play.need - boss.play.done} what={boss.play.id === 'LUCK' ? 'hits to the best prize' : 'hits to go'} />}
             </div>
           </main>
         )}

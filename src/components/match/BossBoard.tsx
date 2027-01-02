@@ -3,16 +3,18 @@ import { ROOM, TRAIT, type BossView } from '../../engine/boss.ts';
 import { GameIcon } from './GameIcon.tsx';
 
 /** The monster's health, or the points of a bet. As high as the text around it. */
-function Bar({ now, max, color, label, text }: { now: number; max: number; color: string; label: string; text: string | number }) {
+function Bar({ now, max, color, label, text, mark }: { now: number; max: number; color: string; label: string; text: string | number; /** A line on the bar. */ mark?: number }) {
   return (
     <span className="relative block h-[1.5em] w-full overflow-hidden rounded-md bg-slate-950 ring-2 ring-slate-950" role="img" aria-label={label}>
       <span className="absolute inset-y-0 left-0 transition-[width] duration-700" style={{ width: `${(100 * now) / max}%`, background: color }} />
+      {mark !== undefined && <span className="absolute inset-y-0 w-[0.1em] bg-white" style={{ left: `${(100 * mark) / max}%` }} />}
       <span className="absolute inset-0 grid place-items-center font-display leading-none font-bold text-white tabular-nums [text-shadow:0_1px_3px_#000]">{text}</span>
     </span>
   );
 }
-export const HealthBar = ({ monster: { hp, max, angry } }: { monster: NonNullable<BossView['monster']> }) => <Bar now={hp} max={max} color={angry ? '#ef4444' : '#22c55e'} label={`${hp} of ${max} health`} text={hp} />;
+export const HealthBar = ({ monster: { hp, max, angry, rage } }: { monster: NonNullable<BossView['monster']> }) => <Bar now={hp} max={max} color={angry ? '#ef4444' : '#22c55e'} label={`${hp} of ${max} health`} text={hp} mark={angry ? undefined : rage} />;
 export const BetBar = ({ bet }: { bet: NonNullable<BossView['bet']> }) => <Bar now={bet.scored} max={bet.points} color="#f59e0b" label={`${bet.scored} of ${bet.points} points`} text={`${bet.scored} / ${bet.points}`} />;
+export const PlayBar = ({ play }: { play: NonNullable<BossView['play']> }) => <Bar now={play.done} max={play.need} color="#f59e0b" label={`${play.done} of ${play.need} hits`} text={`${play.done} / ${play.need}`} />;
 
 /** What is left of a player, in a game with health points. Nothing in a game with hearts. */
 export function LifeBar({ boss, i, className, height }: { boss?: BossView; i: number; className?: string; height?: string }) {
@@ -59,18 +61,19 @@ export function MonsterArt({ monster, className }: { monster: NonNullable<BossVi
 
 /** The monster in one row, above the cards of the scorer, the guests and the "Cards only" stage. */
 export function BossStrip({ boss, size = 'md' }: { boss: BossView; size?: 'md' | 'xl' }) {
-  const { monster, bet } = boss;
+  const { monster, bet, play, game } = boss;
   const traits = monster && (monster.story ?? (monster.trait && `${TRAIT[monster.trait].name}: ${TRAIT[monster.trait].text}`));
   return (
     <div className={`col-span-full flex min-w-0 items-center gap-3 rounded-md bg-slate-900 text-white ${size === 'xl' ? 'p-6 text-4xl' : 'px-2 py-0.5 text-sm'}`}>
-      {monster ? <MonsterArt monster={monster} className={size === 'xl' ? 'size-40' : 'size-10'} /> : boss.kind !== 'DOORS' && <GameIcon name={ROOM[boss.kind].icon} className={size === 'xl' ? 'size-40' : 'size-10'} />}
+      {monster ? <MonsterArt monster={monster} className={size === 'xl' ? 'size-40' : 'size-10'} /> : boss.kind !== 'DOORS' && <GameIcon name={game?.icon ?? ROOM[boss.kind].icon} className={size === 'xl' ? 'size-40' : 'size-10'} />}
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="min-w-0 truncate font-display font-bold tracking-wide uppercase">{monster?.name ?? (boss.kind === 'DOORS' ? 'Choose a door' : ROOM[boss.kind].name)}{monster?.angry && monster.hp > 0 && <span className="text-red-400"> · enraged</span>}{traits && <span className="font-sans text-[0.85em] font-normal tracking-normal normal-case max-sm:hidden"> · {traits}</span>}{bet && ` · ${bet.left} visits left`}</p>
+          <p className="min-w-0 truncate font-display font-bold tracking-wide uppercase">{monster?.name ?? (boss.kind === 'DOORS' ? 'Choose a door' : (game ?? ROOM[boss.kind]).name)}{monster?.angry && monster.hp > 0 && <span className="text-red-400"> · enraged</span>}{traits && <span className="font-sans text-[0.85em] font-normal tracking-normal normal-case max-sm:hidden"> · {traits}</span>}{(bet ?? play) && ` · ${(bet ?? play)!.left} visits left`}</p>
           <RoomMap boss={boss} />
         </div>
         {monster && <HealthBar monster={monster} />}
         {bet && <BetBar bet={bet} />}
+        {play && <PlayBar play={play} />}
       </div>
     </div>
   );
