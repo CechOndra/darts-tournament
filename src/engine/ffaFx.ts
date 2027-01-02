@@ -7,7 +7,7 @@ import type { Aim } from './drills.ts';
 export type ItemKind = 'CHEST' | 'HEART' | 'SHIELD' | 'TRAP' | 'WEAK' | 'RARE' | 'ALTAR' | 'MYSTERY' | 'ALARM' | 'CURE' | 'RUNE' | 'JEWEL' | 'RISK' | 'FRAGILE' | 'INK';
 export interface BoardItem { kind: ItemKind; segment: number; /** Only there for this turn (lucky clover, cure). */ extra?: true; /** Only this ring counts: 2 double, 3 triple. */ ring?: 2 | 3 }
 export type Weapon = 'SWORD' | 'BOMB' | 'FANGS';
-export type Gear = Weapon | 'SHIELD' | 'RUNE' | 'POISON' | 'CURSE';
+export type Gear = Weapon | 'SHIELD' | 'DODGE' | 'RUNE' | 'POISON' | 'CURSE';
 export const WEAPONS: Weapon[] = ['SWORD', 'BOMB', 'FANGS'];
 export const WEAPON_NAME: Record<Weapon, string> = { SWORD: 'Magic sword', BOMB: 'Bomb', FANGS: 'Vampire fangs' };
 
@@ -48,8 +48,8 @@ export const ITEM: Record<ItemKind, { icon: string; color: string; label: string
   FRAGILE: { icon: 'glass-heart', color: '#fda4af', label: 'Glass heart', text: 'Single heals. Double or triple hurts you' },
   INK: { icon: 'ink-swirl', color: '#94a3b8', label: 'Ink', text: 'Nobody sees what lies there' },
 };
-export const GEAR_ICON: Record<Gear, string> = { SWORD: 'broadsword', BOMB: 'unlit-bomb', FANGS: 'pretty-fangs', SHIELD: 'shield', RUNE: 'magic-shield', POISON: 'poison-bottle', CURSE: 'cursed-star' };
-export const GEAR_LABEL: Record<Gear, string> = { ...WEAPON_NAME, SHIELD: 'Shield', RUNE: 'The next dart makes a shield', POISON: 'Poisoned', CURSE: 'Cursed: 2 darts' };
+export const GEAR_ICON: Record<Gear, string> = { SWORD: 'broadsword', BOMB: 'unlit-bomb', FANGS: 'pretty-fangs', SHIELD: 'shield', DODGE: 'dodging', RUNE: 'magic-shield', POISON: 'poison-bottle', CURSE: 'cursed-star' };
+export const GEAR_LABEL: Record<Gear, string> = { ...WEAPON_NAME, SHIELD: 'Shield', DODGE: 'Spare dodge', RUNE: 'The next dart makes a shield', POISON: 'Poisoned', CURSE: 'Cursed: 2 darts' };
 export const itemAims = (items: BoardItem[]): ColouredAim[] => items.map(({ kind, segment, ring }) => ({ segment, ring: ring ?? 0, color: ITEM[kind].color }));
 
 export const pickOne = <T,>(rand: () => number, list: readonly T[]): T => list[Math.floor(rand() * list.length)]!;

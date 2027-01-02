@@ -12,7 +12,7 @@ function playAndDraw(k: number, met: Set<string>) {
   let seed = 7 + k;
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const hp = k % 2 > 0;
-  let g: FfaGame = newFfa({ game: 'BOSS', names: ['A', 'B', 'C'].slice(0, 2 + (k % 2)), startingScore: 0, mode: 'STRAIGHT_OUT', legsToWin: 1, seed: k, boss: { dungeon: k % 6 > 0, floors: 2, level: 1, lives: hp ? 150 : 6, hp, length: 2, rings: 2, steps: k % 3 > 0, moods: k % 4 > 0, monster: BOSSES[k % 4]!.id } });
+  let g: FfaGame = newFfa({ game: 'BOSS', names: ['A', 'B', 'C'].slice(0, 2 + (k % 2)), startingScore: 0, mode: 'STRAIGHT_OUT', legsToWin: 1, seed: k, boss: { dungeon: k % 6 > 0, floors: 2, level: 1, lives: hp ? 150 : 6, hp, length: 2, rings: 2, steps: k % 3 > 0, moods: k % 4 > 0, spares: k % 4 > 1, monster: BOSSES[k % 4]!.id } });
   let scene = '';
   for (let i = 0; i < 400; i++) {
     const { boss, winner } = ffaView(g);

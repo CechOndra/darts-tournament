@@ -40,8 +40,8 @@ function Panel({ children, className = '', style }: { children: ReactNode; class
 /** Something this fight brings in. */
 const New = () => <span className="ml-2 inline-block rounded bg-yellow-300 px-1.5 align-middle font-display text-[0.8em] leading-tight font-bold text-slate-950 uppercase">New</span>;
 
-/** What the monster is about to do to the player on the oche. `held`: how much their shield stops. */
-function Intent({ boss, name, held }: { boss: BossView; name: string; held: number }) {
+/** What the monster is about to do to the player on the oche. `held`: how much their shield stops, `spare`: the dodges they have kept. */
+function Intent({ boss, name, held, spare }: { boss: BossView; name: string; held: number; spare: number }) {
   const { strike } = boss;
   if (boss.dazed && (!strike || strike.dodged)) {
     return (
@@ -59,7 +59,8 @@ function Intent({ boss, name, held }: { boss: BossView; name: string; held: numb
       <div className="min-w-0 flex-1 leading-tight">
         <p className="truncate font-display font-bold uppercase" style={{ fontSize: u(36) }}>{safe ? 'Dodged' : strike.name}</p>
         {!safe && <p className="flex items-center font-display font-bold" style={{ fontSize: u(36), gap: u(8) }}>{strike.left === 2 && '2 × '}{strike.upTo ? <><span className="shrink-0 tabular-nums">{strike.damage} to {strike.upTo}</span><GameIcon name="hearts" label="health" /></> : <>{Array.from({ length: strike.damage }, (_, k) => <GameIcon key={k} name="hearts" label={k ? undefined : `${strike.damage} hearts`} />)}</>}<span className="min-w-0 truncate font-normal opacity-85" style={{ fontSize: u(28) }}>at {strike.everyone ? 'everybody' : name}</span></p>}
-        {!safe && (boss.slips && held > 0 && strike.special !== 'PIERCE' ? <p className="flex items-center" style={{ fontSize: u(23), gap: u(6) }}><GameIcon name="shield" /><strong>{boss.health ? `Your shield takes ${held} off it` : strike.left === 2 && held === 1 ? 'Your shield stops half of it' : 'Your shield will stop it'}</strong></p>
+        {!safe && (spare > 0 && strike.special !== 'CRUSH' ? <p className="flex items-center" style={{ fontSize: u(23), gap: u(6) }}><GameIcon name="dodging" /><strong>{spare < (strike.left ?? 1) ? 'Your spare dodge stops half of it' : 'Your spare dodge will stop it'}</strong></p>
+          : boss.slips && held > 0 && strike.special !== 'PIERCE' ? <p className="flex items-center" style={{ fontSize: u(23), gap: u(6) }}><GameIcon name="shield" /><strong>{boss.health ? `Your shield takes ${held} off it` : strike.left === 2 && held === 1 ? 'Your shield stops half of it' : 'Your shield will stop it'}</strong></p>
           : strike.special && <p style={{ fontSize: u(22) }}><strong>{SPECIAL[strike.special].name}</strong>: {SPECIAL[strike.special].text}{boss.news?.includes('SPECIAL') && <New />}</p>)}
       </div>
     </Panel>
@@ -110,7 +111,7 @@ function Foe({ boss, me, name, held }: { boss: BossView; me: number; name: strin
       {monster.lines?.[0] && monster.hp > 0 && <p className="leading-tight text-balance" style={{ fontSize: u(23) }}>{monster.lines[0].at !== undefined && <>At <strong>{monster.lines[0].at}</strong> it </>}{monster.lines[0].text}</p>}
       {monster.rage && !monster.angry && monster.hp > 0 && <p style={{ fontSize: u(23) }}>At <strong>{monster.rage}</strong> it gets angry, and strikes at once</p>}
       {/* Always there, so the monster does not jump between attacks. */}
-      {!choice && <div className="w-full">{held ? <Panel style={{ height: u(132) }}>{null}</Panel> : <Intent boss={boss} name={name} held={boss.block?.[me] ?? 0} />}</div>}
+      {!choice && <div className="w-full">{held ? <Panel style={{ height: u(132) }}>{null}</Panel> : <Intent boss={boss} name={name} held={boss.block?.[me] ?? 0} spare={boss.spare?.[me] ?? 0} />}</div>}
       {charge && <div className="w-full"><ChargeClock charge={charge} hp={!!boss.health} fresh={boss.news?.includes('CHARGE')} /></div>}
     </div>
   );

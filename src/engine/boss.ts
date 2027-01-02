@@ -52,6 +52,8 @@ export interface BossRules {
   steps?: boolean;
   /** Every monster gets angry in its own way. Missing = a game from before: all of them at half health. */
   moods?: boolean;
+  /** A double dodges twice and a triple three times; what is left over is kept. Missing = a game from before: always once. */
+  spares?: boolean;
 }
 
 /** What a dungeon brings in, in this order. Dodging, shields, weak spots, hearts and some chests are there from the start. */
@@ -165,9 +167,9 @@ const WILD = {
 const TRICKY = { trick: { 1: 0.3, 2: 0.4, 3: 0.5 }, counter: { 1: 0.1, 2: 0.2, 3: 0.35 }, special: { 1: 0.15, 2: 0.25, 3: 0.3 }, angrySpecial: 0.1, toughness: { 1: 0.95, 2: 1.1, 3: 1.25 }, floor: 45, first: 0.8, sack: 3 };
 /**
  * With `moods`. `heads`: how many turns a dead head of the hydra stays dead, after the one it died in. `back`: the health it grows
- * back with. `candles`: how many protect the demon. `down`: turns on the ground (with this one).
+ * back with. `candles`: how many protect the demon. `down`: turns on the ground (with this one). `spares`: more health, for kept dodges help.
  */
-const MOODY = { heads: { 1: 2, 2: 1, 3: 1 }, back: 0.5, headed: 1.1, candles: { 1: 2, 2: 2, 3: 3 }, down: 2, fires: 5, boulders: 4, heal: 0.2, eat: 0.05 };
+const MOODY = { heads: { 1: 2, 2: 1, 3: 1 }, back: 0.5, headed: 1.1, spares: 1.15, candles: { 1: 2, 2: 2, 3: 3 }, down: 2, fires: 5, boulders: 4, heal: 0.2, eat: 0.05 };
 /** With health points: what an attack takes (from, to), and what a shield holds. A heart is worth a quarter of 100. */
 const HP = { light: [12, 22], everyone: [8, 18], heavy: [25, 40], twice: [10, 18], level: { 1: 1.1, 2: 1.5, 3: 1.6 }, angry: 1.5, angryHeavy: 1.2, crit: 0.1, shield: 40, strikes: 0.85 } as const;
 /** Old rules only. */
@@ -218,6 +220,8 @@ export interface BossView {
   health?: { now: number; max: number }[];
   /** How many attacks each shield stops, or with health points how much of them. */
   block?: number[];
+  /** How many dodges everybody has kept. */
+  spare?: number[];
   /** The dungeon (or this floor of it) so far and to come (null = not known yet), and where the team is. */
   rooms?: (RoomKind | 'BOSS' | null)[];
   at: number;
@@ -256,6 +260,8 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
   const weapon: (Weapon | null)[] = each(null);
   /** How much the shield of each player stops (0 = no shield). In old games it stops everything. */
   const shield = each(0);
+  /** Dodges kept for later, two at most (see `spares`). */
+  const spare = each(0);
   const damage = each(0);
   /** The rules with floors, rare items and traits. */
   const deep = rules.floors !== undefined;
@@ -373,7 +379,7 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
     const own = { ...(tricky ? NATURE : OLD_NATURE)[who.id]!, ...(moody && MOODS[who.id]) };
     /** The very first fight is without weapons. */
     const first = !!rules.steps && !!rooms && !fights();
-    const tough = tricky ? TRICKY.toughness[rules.level] * (own.frail ?? 1) * (first ? TRICKY.first : 1) * (own.heads ? MOODY.headed : 1) : wild ? WILD.toughness[rules.level] : 1;
+    const tough = tricky ? TRICKY.toughness[rules.level] * (own.frail ?? 1) * (first ? TRICKY.first : 1) * (own.heads ? MOODY.headed : 1) * (rules.spares ? MOODY.spares : 1) : wild ? WILD.toughness[rules.level] : 1;
     const hp = Math.round(n ** (deep ? 0.8 : 0.9) * health * tough / 5) * 5;
     monster = { ...who, ...(elite && { name: `Elite ${who.name.toLowerCase()}` }), ...(deep && { trait }), hp, max: hp, angry: false };
     if (!wild) return;
@@ -797,7 +803,7 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
     }
     const book = count(i, 'BOOK') > 0;
     relics[i] = relics[i]!.filter((r) => r !== 'BOOK');
-    [poison[i], cursed[i], rune[i], shield[i]] = [false, 0, false, wild ? 0 : shield[i]!];
+    [poison[i], cursed[i], rune[i], shield[i], spare[i]] = [false, 0, false, wild ? 0 : shield[i]!, 0];
     fallen.push(i);
     fx({ kind: 'DOWN', who: names[i]!, big: 'Down', text: book ? 'And the book of the dead is lost' : 'Hit a heart to help', say: '' });
     return false;
@@ -1100,9 +1106,14 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
         fx({ kind: holds ? 'SHIELD' : 'TRAP', who: names[p]!, big: holds ? `Shield ${holds}` : 'No shield', text: holds ? `Takes ${rules.hp ? holds : holds > 1 ? `${holds} hearts` : 'a heart'} off the next attack` : 'The magic is gone', say: '', icon: 'magic-shield' });
       }
       if (strike && !strike.dodged && strike.zone.includes(seg)) {
-        const left = (strike.left ?? 1) - 1;
+        const due = strike.left ?? 1;
+        const dodges = rules.spares ? d.multiplier : 1;
+        const left = Math.max(0, due - dodges);
         strike = { ...strike, left, dodged: !left };
-        fx({ kind: 'DODGE', who: names[p]!, big: left ? 'One more' : 'Dodged', text: left ? 'It strikes twice: dodge again' : strike.everyone ? `${names[p]} saves the team from the ${strike.name.toLowerCase()}` : `The ${strike.name.toLowerCase()} misses`, say: '' });
+        const kept = Math.min(2, spare[p]! + Math.max(0, dodges - due)) - spare[p]!;
+        spare[p]! += kept;
+        if (dodges > 1) fx({ kind: 'DODGE', who: names[p]!, big: dodges > 2 ? 'Triple dodge' : 'Double dodge', text: kept ? `${kept > 1 ? 'Two' : 'One'} kept for the next attack${kept > 1 ? 's' : ''}` : due > 1 ? 'Both strikes miss' : 'The attack misses', say: '' });
+        else fx({ kind: 'DODGE', who: names[p]!, big: left ? 'One more' : 'Dodged', text: left ? 'It strikes twice: dodge again' : strike.everyone ? `${names[p]} saves the team from the ${strike.name.toLowerCase()}` : `The ${strike.name.toLowerCase()} misses`, say: '' });
       }
       const boom = !!combo && combo.step === 2 && combo.zone.includes(seg);
       if (combo) {
@@ -1228,6 +1239,13 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
         fx({ kind: 'POISON', who: names[p]!, big: `-${Math.min(amount, life[p]!)}`, text: 'The poison works', say: '' });
         drop(p, amount);
       }
+    }
+    if (strike && !strike.dodged && strike.special !== 'CRUSH' && spare[p] && !next && over === undefined) {
+      const used = Math.min(spare[p]!, strike.left ?? 1);
+      const left = (strike.left ?? 1) - used;
+      spare[p]! -= used;
+      strike = { ...strike, left, dodged: !left };
+      fx({ kind: 'DODGE', who: names[p]!, big: 'Spare dodge', text: left ? 'But it strikes twice' : 'The attack misses', say: '' });
     }
     if (strike && !strike.dodged && !next && over === undefined) {
       const s = strike;
@@ -1379,7 +1397,7 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
       : play ? play.id === 'RATS' ? `Hit the rats: ${play.need - play.done} to go` : `Hit ${or(play.targets[0]!.segments)}${play.targets[1] ? ', or stop on the left side' : ''}`
         : combo?.step ? `Combo ${combo.step} of 3! Now hit ${or(combo.zone)}`
           : strike && !strike.dodged && strike.special === 'CRUSH' ? `${strike.name}! ${shield[current] ? 'Your shield will stop it' : 'Nobody can dodge it: hit a shield'}`
-          : strike && !strike.dodged ? `${strike.name}${strike.everyone ? ' at everybody' : ''}! Hit ${or(strike.zone)}${strike.left === 2 ? ' twice' : ''} to dodge`
+          : strike && !strike.dodged ? `${strike.name}${strike.everyone ? ' at everybody' : ''}! Hit ${or(strike.zone)}${strike.left === 2 ? ' twice' : ''}${spare[current] ? ', or use a spare dodge' : ' to dodge'}`
             : combo ? `Combo! Hit ${or(combo.zone)}, then follow it with all three darts`
               : tricky && sick ? `Hit ${or(items.filter((x) => x.kind === 'CURE').map((x) => x.segment))} to cure the poison`
               : gone ? 'It is gone for this turn: take what you need'
@@ -1413,10 +1431,10 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
     hint: winner === null ? hint : undefined,
     aims,
     items: shown,
-    gear: names.map((_, i): Gear[] => [...(weapon[i] ? [weapon[i]!] : []), ...(shield[i] ? ['SHIELD' as const] : []), ...(rune[i] ? ['RUNE' as const] : []), ...(poison[i] ? ['POISON' as const] : []), ...(cursed[i] ? ['CURSE' as const] : [])]),
+    gear: names.map((_, i): Gear[] => [...(weapon[i] ? [weapon[i]!] : []), ...(shield[i] ? ['SHIELD' as const] : []), ...(spare[i] ? ['DODGE' as const] : []), ...(rune[i] ? ['RUNE' as const] : []), ...(poison[i] ? ['POISON' as const] : []), ...(cursed[i] ? ['CURSE' as const] : [])]),
     boss: {
       title, kind, monster: monster && moody ? { ...monster, lines: nature?.heads ? (monster.angry ? [] : [{ text: 'Kill a head, and the others strike at once' }]) : lines.map((m) => ({ at: Math.floor(m.at * full), text: m.next })) } : monster, strike, doors, rooms: map, at: step(), won: over, damage, ...(deep && { relics, floor: on }),
-      ...(wild && { choice, bet, combo, minions, ground, charge, arms: arms.map((own, i) => ({ own, hand: hand[i] })) }), ...(rules.hp && { health: life.map((now, i) => ({ now, max: max[i]! })) }), ...((rules.hp || tricky) && { block: shield }),
+      ...(wild && { choice, bet, combo, minions, ground, charge, arms: arms.map((own, i) => ({ own, hand: hand[i] })) }), ...(rules.hp && { health: life.map((now, i) => ({ now, max: max[i]! })) }), ...((rules.hp || tricky) && { block: shield }), ...(rules.spares && { spare }),
       ...(tricky && { slips: monster && !choice && !minions.some((m) => m.ward) ? [...slips()] : [], ...(moody && { dazed: dazed > 0 }), gone: gone && !!monster && !choice, game: game && GAME[game], play, news: rules.steps && rooms && monster ? STEPS.filter((s) => stepAt(s, rules.floors!) === fights()) : [] }),
     },
   };

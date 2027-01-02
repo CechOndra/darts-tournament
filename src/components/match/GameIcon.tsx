@@ -12,13 +12,14 @@ export function GameIcon({ name, label, className = 'size-[1em]' }: { name: stri
   return <span className={`inline-block shrink-0 bg-current ${className}`} style={{ mask: `url("${gameIconUrl(name)}") center / contain no-repeat` }} {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })} />;
 }
 
-const GEAR_COLOR: Partial<Record<Gear, string>> = { SHIELD: 'bg-indigo-500', RUNE: 'bg-cyan-600', POISON: 'bg-lime-700', CURSE: 'bg-purple-700' };
+const GEAR_COLOR: Partial<Record<Gear, string>> = { SHIELD: 'bg-indigo-500', DODGE: 'bg-sky-600', RUNE: 'bg-cyan-600', POISON: 'bg-lime-700', CURSE: 'bg-purple-700' };
 
-/** The weapon and the shield a player carries (with what it holds, in a game with health points), and poison or a curse. */
+/** The weapon, the shield (with what it holds) and the spare dodges a player carries, and poison or a curse. */
 export function GearIcons({ view, i }: { view: FfaView; i: number }) {
   const gear = view.gear?.[i];
   if (!gear?.length) return null;
-  return <span className="inline-flex shrink-0 items-center gap-[0.2em]">{gear.map((g) => <span key={g} className={`inline-flex items-center rounded-md p-[0.12em] leading-none text-white ${GEAR_COLOR[g] ?? 'bg-amber-600'}`}><GameIcon name={GEAR_ICON[g]} label={GEAR_LABEL[g]} />{g === 'SHIELD' && view.boss?.block && <span className="px-[0.1em] font-display text-[0.75em] font-bold tabular-nums">{view.boss.block[i]}</span>}</span>)}</span>;
+  const many = (g: Gear) => (g === 'SHIELD' ? view.boss?.block : g === 'DODGE' ? view.boss?.spare : undefined)?.[i];
+  return <span className="inline-flex shrink-0 items-center gap-[0.2em]">{gear.map((g) => <span key={g} className={`inline-flex items-center rounded-md p-[0.12em] leading-none text-white ${GEAR_COLOR[g] ?? 'bg-amber-600'}`}><GameIcon name={GEAR_ICON[g]} label={GEAR_LABEL[g]} />{many(g) !== undefined && <span className="px-[0.1em] font-display text-[0.75em] font-bold tabular-nums">{many(g)}</span>}</span>)}</span>;
 }
 
 /** Rare items are purple, epic ones gold. */
@@ -59,7 +60,7 @@ const RING_ITEMS: ItemKind[] = ['JEWEL', 'RISK', 'FRAGILE'];
 export const DOOR = { ...ROOM, GAME: { name: 'Games room', icon: 'rolling-dices', text: 'Win the game, win the prize' } };
 /** Everything that can be hit right now, and what it does. */
 export function boardChips(view: FfaView): Chip[] {
-  const { strike, combo, doors, choice, minions, ground, play, slips, gone, dazed, monster, news, health } = view.boss ?? {};
+  const { strike, combo, doors, choice, minions, ground, play, slips, gone, dazed, monster, news, health, spare } = view.boss ?? {};
   const only = spot(slips ?? []);
   /** What lies on top of these numbers. */
   const covered = (on: number[]) => (slips ? (['LOCK', 'FIRE'] as const).map((kind) => {
@@ -74,7 +75,7 @@ export function boardChips(view: FfaView): Chip[] {
       : only ? [{ key: 'side', icon: monster!.icon, color: monster!.color, label: monster!.name, text: only.text, value: only.where }] : []),
     ...(dazed ? [{ key: 'dazed', icon: 'star-swirl', color: '#facc15', label: 'Double damage', text: 'It cannot fight back now', value: '' }] : []),
     ...(monster?.parts?.[2] && !choice ? [{ key: 'heads', icon: monster.icon, color: monster.color, label: 'Three heads', text: 'Odd numbers hit the left one, even ones the right one. The middle one takes half of every dart', value: '' }] : []),
-    ...(strike && !strike.dodged && strike.zone.length ? [{ key: 'dodge', icon: 'dodging', color: DODGE_COLOR, label: strike.left === 2 ? 'Dodge twice' : 'Dodge', text: withNote('The attack misses', strike.zone), value: strike.zone.join(' ') }] : []),
+    ...(strike && !strike.dodged && strike.zone.length ? [{ key: 'dodge', icon: 'dodging', color: DODGE_COLOR, label: strike.left === 2 ? 'Dodge twice' : 'Dodge', text: withNote(!spare ? 'The attack misses' : strike.left === 2 ? 'A double or a triple does both at once' : 'A double keeps one more for later, a triple two', strike.zone), value: strike.zone.join(' ') }] : []),
     ...(combo ? [{ key: 'combo', icon: 'crossed-swords', color: COMBO_COLOR, label: `Combo ${combo.step + 1} of 3`, text: 'Hit it with all three darts', value: combo.zone.join(' '), fresh: isNew('COMBO') }] : []),
     ...(minions ?? []).map((m) => ({ key: `minion${m.segment}`, icon: m.icon, color: MINION_COLOR, label: `${m.name}, ${m.hp} hit${m.hp > 1 ? 's' : ''}`, text: m.ward ? 'While it burns, nothing hurts the monster' : `In ${m.left} turn${m.left > 1 ? 's' : ''} it ${REVENGE[m.revenge]}`, value: String(m.segment) })),
     ...[...new Set(ground?.map((g) => g.kind))].map((kind) => ({ key: kind, ...GROUND_LOOK[kind], value: ((on) => (on.length > 3 ? `${on.length}×` : on.join(' ')))(ground!.filter((g) => g.kind === kind).map((g) => g.segment)) })),

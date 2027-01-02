@@ -13,7 +13,7 @@ import { EPICS, RARES } from '../../engine/relics.ts';
 const CLASSIC: KillerRules = { lives: KILLER_LIVES, hits: 1, single: false, power: false, selfHeal: false, moving: false, items: [], dodge: 0, ghosts: false, storm: 0 };
 const CHAOS: KillerRules = { lives: 5, hits: 2, single: true, power: true, selfHeal: true, moving: false, items: ['CHEST', 'HEART', 'SHIELD', 'TRAP'], dodge: 10, ghosts: true, storm: 6 };
 export const DEFAULT_KILLER = CLASSIC;
-export const DEFAULT_BOSS: BossRules = { dungeon: false, level: 2, lives: 3, length: 2, floors: 2, rings: 1, steps: true, moods: true };
+export const DEFAULT_BOSS: BossRules = { dungeon: false, level: 2, lives: 3, length: 2, floors: 2, rings: 1, steps: true, moods: true, spares: true };
 
 const ITEMS: { kind: ItemKind; label: string; text: string }[] = [
   { kind: 'CHEST', label: 'Treasure chest', text: 'A weapon for your next hit: a magic sword (double), a bomb (also hurts everybody else) or vampire fangs (you get the lives it takes).' },

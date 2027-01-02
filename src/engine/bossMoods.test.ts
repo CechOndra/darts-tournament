@@ -24,25 +24,25 @@ const plain = (g: FfaGame) => {
   return Array.from({ length: 20 }, (_, i) => 20 - i).filter((s) => !taken.includes(s));
 };
 /** Good play: what is on offer, small enemies, dodge or block, then damage where the monster is strongest. */
-const smart = (g: FfaGame): DartInput => {
+const smart = (g: FfaGame, dodge: Multiplier = 1): DartInput => {
   const b = boss(g);
   if (b.kind === 'DOORS') return S(11);
   if (b.choice) return S(b.choice.options[0]!.segments[1]!);
   if (b.play) return S(b.play.targets[0]!.segments[0]!);
   const s = danger(g);
-  if (s && !b.block![ffaView(g).current]) return S((s.special === 'CRUSH' ? on(g, 'SHIELD') : s.zone)[0] ?? 20);
+  if (s && !b.block![ffaView(g).current]) return S((s.special === 'CRUSH' ? on(g, 'SHIELD') : s.zone)[0] ?? 20, dodge);
   if (b.minions?.length) return S(b.minions[0]!.segment, 3);
   const part = [...(b.monster?.parts ?? [])].sort((x, y) => y.hp - x.hp).find((x) => x.hits !== 'ALL');
   return S(plain(g).find((n) => !part || reaches(part, n)) ?? 20, 3);
 };
 /** The first moment, seed by seed, that the test is about. */
-function seek(test: (g: FfaGame) => unknown, rules: Partial<BossRules> = {}, darts = 60): FfaGame {
+function seek(test: (g: FfaGame) => unknown, rules: Partial<BossRules> = {}, darts = 60, dodge: Multiplier = 1): FfaGame {
   for (let seed = 0; seed < 300; seed++) {
     let g = game(rules, seed);
     for (let i = 0; i < darts; i++) {
       if (test(g)) return g;
       if (over(g)) break;
-      g = ffaThrow(g, smart(g));
+      g = ffaThrow(g, smart(g, dodge));
     }
   }
   throw new Error('No such game');
@@ -144,6 +144,31 @@ describe('monsters in parts', () => {
 });
 
 describe('the other new things', () => {
+  it('a double dodges twice and a triple three times; the rest is kept, and used when nothing else helps', () => {
+    const spares = { spares: true };
+    const once = (g: FfaGame) => fight(g) && fresh(g) && danger(g)?.left === 1 && danger(g)!.zone.length > 0 && !boss(g).ground!.length && !boss(g).spare!.some(Boolean);
+    const g = seek(once, spares);
+    const p = ffaView(g).current;
+    const kept = [1, 2, 3].map((m) => boss(ffaThrow(g, S(danger(g)!.zone[0]!, m as Multiplier))).spare![p]);
+    expect(kept).toEqual([0, 1, 2]);
+    // Both strikes of a double attack with one dart, and nothing left.
+    const two = seek((x) => fight(x) && danger(x)?.left === 2 && !boss(x).ground!.length && !boss(x).spare!.some(Boolean), { ...spares, level: 3 }, 120);
+    const hit = ffaThrow(two, S(danger(two)!.zone[0]!, 2));
+    expect(ffaEvents(hit).some((e) => e.big === 'Double dodge' && e.text === 'Both strikes miss')).toBe(true);
+    expect(boss(hit).spare![ffaView(two).current]).toBe(0);
+    // A kept one works like a dodge: three misses, and nobody is hurt.
+    const saved = seek((x) => fight(x) && fresh(x) && danger(x)?.left === 1 && danger(x)!.special !== 'CRUSH' && boss(x).spare![ffaView(x).current] === 1 && !boss(x).charge, spares, 60, 2);
+    const me = ffaView(saved).current;
+    const after = [M, M, M].reduce(ffaThrow, saved);
+    const count = (x: FfaGame, what: (e: { kind: string; big: string }) => boolean) => ffaEvents(x).filter(what).length;
+    expect(count(after, (e) => e.big === 'Spare dodge')).toBe(count(saved, (e) => e.big === 'Spare dodge') + 1);
+    expect(count(after, (e) => e.kind === 'HURT')).toBe(count(saved, (e) => e.kind === 'HURT'));
+    expect(boss(after).spare![me]).toBe(0);
+    // A game from before plays on as it was.
+    const old = seek((x) => fight(x) && fresh(x) && danger(x)?.left === 2 && !boss(x).ground!.length, { level: 3 }, 120);
+    expect(danger(ffaThrow(old, S(danger(old)!.zone[0]!, 3)))!.left).toBe(1);
+  });
+
   it('nothing hurts the demon while a candle burns', () => {
     const g = seek((x) => is(x, 'demon') && boss(x).minions!.some((m) => m.ward) && plain(x).length, single('demon'));
     expect(boss(ffaThrow(g, S(plain(g)[0]!, 3))).monster!.hp).toBe(boss(g).monster!.hp);
@@ -173,10 +198,10 @@ describe('the other new things', () => {
     const told = new Set<string>();
     for (let k = 0; k < 18; k++) {
       const hp = k % 2 > 0;
-      let g = game({ dungeon: k % 4 > 0, floors: ((k % 3) + 1) as 1 | 2 | 3, level: ((k % 3) + 1) as 1 | 2 | 3, lives: hp ? 300 : 15, hp, steps: k % 5 > 3, monster: BOSSES[(k >> 2) % 4]!.id }, k, ['A', 'B', 'C'].slice(0, 1 + (k % 3)));
+      let g = game({ dungeon: k % 4 > 0, floors: ((k % 3) + 1) as 1 | 2 | 3, level: ((k % 3) + 1) as 1 | 2 | 3, lives: hp ? 300 : 15, hp, steps: k % 5 > 3, spares: k % 4 !== 1, monster: BOSSES[(k >> 2) % 4]!.id }, k, ['A', 'B', 'C'].slice(0, 1 + (k % 3)));
       for (let i = 0; i < 900 && !over(g); i++) {
         const s = Math.floor(rand() * 21);
-        const next = ffaThrow(g, rand() < 0.75 ? smart(g) : s ? S(s, (Math.floor(rand() * 3) + 1) as Multiplier) : M);
+        const next = ffaThrow(g, rand() < 0.75 ? smart(g, k % 4 === 2 ? 2 : 1) : s ? S(s, (Math.floor(rand() * 3) + 1) as Multiplier) : M);
         if (i % 17 === 0) expect(ffaView(ffaUndo(next))).toEqual(ffaView(g));
         const { monster } = boss(next);
         if (monster) expect(monster.hp >= 0 && monster.hp <= monster.max && Number.isInteger(monster.hp)).toBe(true);
