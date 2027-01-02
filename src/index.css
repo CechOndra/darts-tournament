@@ -463,6 +463,15 @@
 .tennis-point[data-result='ACE'] {
   --tennis-c: #d4ee3a;
 }
+.tennis-point[data-result='WINNER'] {
+  --tennis-c: #38bdf8;
+}
+.tennis-point[data-result='LINE'] {
+  --tennis-c: #fb923c;
+}
+.tennis-point[data-result='DROP'] {
+  --tennis-c: #f0abfc;
+}
 .tennis-point[data-result='OUT'] {
   --tennis-c: #f97316;
 }
@@ -499,6 +508,26 @@
 .tennis-point[data-result='ACE'] .tennis-big {
   font-size: 46vh;
 }
+/* Long words go on two lines. */
+:is([data-result='WINNER'], [data-result='LINE'], [data-result='DROP']) .tennis-big {
+  max-width: 92vw;
+  font-size: min(20vh, 11vw);
+  text-wrap: balance;
+}
+[data-result='LINE'] .tennis-big {
+  max-width: 60vw;
+  font-size: min(23vh, 13vw);
+}
+[data-result='LINE'] .tennis-words {
+  right: 22vw;
+}
+/* The picture has the lower half. */
+[data-result='DROP'] .tennis-big {
+  font-size: min(14vh, 7.2vw);
+}
+[data-result='DROP'] .tennis-words {
+  bottom: 46vh;
+}
 .tennis-ball {
   position: absolute;
   left: 0;
@@ -514,10 +543,37 @@
 .tennis-point[data-result='OUT'] .tennis-ball {
   animation: tennis-out 1.7s both;
 }
+.tennis-point[data-result='WINNER'] .tennis-ball {
+  animation: tennis-winner 1s both;
+}
+.tennis-point[data-result='LINE'] .tennis-ball {
+  animation: tennis-down-line 1.6s both;
+}
+.tennis-boom {
+  position: absolute;
+  left: 77vw;
+  top: 76vh;
+  width: 0;
+  height: 0;
+  box-shadow: 0 0 12vh 14vh #fde047, 0 0 22vh 26vh #f97316;
+  border-radius: 50%;
+  animation: tennis-boom 0.9s 0.45s ease-out both;
+}
+.tennis-drop {
+  position: absolute;
+  left: 50%;
+  bottom: 3vh;
+  height: 46vh;
+  transform: translateX(-50%);
+  overflow: visible;
+}
+.tennis-drop-x { animation: tennis-drop-x 1.9s linear both; }
+.tennis-drop-y { animation: tennis-drop-y 1.9s both; }
+.tennis-dive { animation: tennis-dive 0.7s 1s cubic-bezier(0.1, 0.7, 0.3, 1) both; }
 .tennis-rays {
   position: absolute;
   inset: -60vmax;
-  background: repeating-conic-gradient(rgb(212 238 58 / 0.3) 0 6deg, transparent 6deg 15deg);
+  background: repeating-conic-gradient(color-mix(in srgb, var(--tennis-c) 30%, transparent) 0 6deg, transparent 6deg 15deg);
   animation: tennis-rays 2.8s linear both;
 }
 .tennis-net {
@@ -541,6 +597,9 @@
   width: 2.5vh;
   background: #fff;
   transform: rotate(8deg);
+}
+[data-result='LINE'] .tennis-line {
+  left: 80vw;
 }
 @keyframes tennis-fade {
   0%, 100% { opacity: 0; }
@@ -576,6 +635,44 @@
   30% { transform: translate(82vw, 76vh) scale(1.2, 0.8); animation-timing-function: ease-out; }
   60% { transform: translate(92vw, 50vh) scale(1); animation-timing-function: ease-in; }
   100% { transform: translate(110vw, 90vh); }
+}
+/* Across the whole stage and gone, before anybody moves. */
+@keyframes tennis-winner {
+  0% { transform: translate(-30vh, 62vh) scale(0.8); }
+  40% { transform: translate(112vw, 12vh) scale(1.6, 1.1) rotate(700deg); }
+  41%, 55% { transform: translate(112vw, 70vh) scale(2); }
+  100% { transform: translate(-60vh, 30vh) scale(2.6, 2) rotate(-700deg); }
+}
+/* Along the sideline, and it lands on it. */
+@keyframes tennis-down-line {
+  0% { transform: translate(calc(80vw + 2vh), -20vh) scale(0.3); animation-timing-function: ease-in; }
+  28% { transform: translate(calc(77vw - 8vh), 68vh) scale(1.5, 1.1); animation-timing-function: ease-out; }
+  60% { transform: translate(calc(72vw - 8vh), 30vh) scale(2) rotate(-300deg); animation-timing-function: ease-in; }
+  100% { transform: translate(calc(66vw - 8vh), 120vh) scale(3) rotate(-600deg); }
+}
+@keyframes tennis-boom {
+  0% { opacity: 0; transform: scale(0.1); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: scale(2.6); }
+}
+/* In units of the drawing (1600 x 500); the ball is 64 wide. */
+@keyframes tennis-drop-x {
+  0% { transform: translateX(28px); }
+  50% { transform: translateX(768px); }
+  72% { transform: translateX(858px); }
+  86%, 100% { transform: translateX(900px); }
+}
+@keyframes tennis-drop-y {
+  0% { transform: translateY(298px); animation-timing-function: cubic-bezier(0.2, 0.6, 0.5, 1); }
+  24% { transform: translateY(70px); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+  50% { transform: translateY(394px); animation-timing-function: ease-out; }
+  61% { transform: translateY(318px); animation-timing-function: ease-in; }
+  72% { transform: translateY(394px); animation-timing-function: ease-out; }
+  79% { transform: translateY(372px); animation-timing-function: ease-in; }
+  86%, 100% { transform: translateY(394px); }
+}
+@keyframes tennis-dive {
+  from { transform: translate(900px, -190px); }
 }
 @keyframes tennis-net {
   0%, 100% { transform: none; }

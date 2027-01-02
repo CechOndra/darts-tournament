@@ -186,6 +186,15 @@ describe('a dungeon with floors', () => {
     expect(elites).toBeGreaterThan(0);
   });
 
+  it('a new room gives a heart for every ring and for the grail, and says how many', () => {
+    // This run has the grail and two rings when a monster falls with dart 62.
+    let g = game(23, { level: 3, lives: 6 }, ['A', 'B', 'C']);
+    let before = g;
+    for (let i = 0; i < 62; i++) [before, g] = [g, ffaThrow(g, S(at(g, 'RARE') ?? at(g, 'CHEST') ?? 20, 2))];
+    expect([ffaView(before).scores, ffaView(g).scores]).toEqual([['5♥', '3♥', '6♥'], ['6♥', '6♥', '7♥']]);
+    expect(ffaEvents(g).filter((e) => e.kind === 'HEAL').slice(-2).map((e) => [e.who, e.big, e.text])).toEqual([['A, C', '+1', 'Holy grail'], ['B', '+3', 'Holy grail + Troll ring']]);
+  });
+
   it('always ends, whatever is thrown, and undo leads back exactly', () => {
     let seed = 7;
     const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;

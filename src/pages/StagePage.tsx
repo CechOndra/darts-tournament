@@ -6,6 +6,7 @@ import { DutyBanner } from '../components/match/DutyBanner.tsx';
 import { FfaBoard, FfaResults } from '../components/match/FfaBoard.tsx';
 import { BossStage } from '../components/match/BossBoard.tsx';
 import { FfaStageBoard } from '../components/match/FfaStageBoard.tsx';
+import { useHeld } from '../components/match/StageBoardParts.tsx';
 import { MatchStageBoard } from '../components/match/MatchStageBoard.tsx';
 import { FfaBullPanel } from '../components/match/FfaBull.tsx';
 import { FfaWheelPanel, useRecent } from '../components/match/FfaWheel.tsx';
@@ -180,6 +181,10 @@ function FfaStage({ state, status }: { state: TournamentState; status: string })
   const turning = useRecent(game.config.spin?.at, wheelSeconds(game.config) * 1000 + 2500);
   const wheel = ffaView(game).pendingStart || turning;
   const look = state.settings.visibility.ffaStage ?? 'BOARD';
+  const view = ffaView(game);
+  const held = useHeld(game.darts.length, view.visit.length > 0);
+  // Tennis: the statistics from the end of a game until the first dart of the next one.
+  const pause = game.config.game === 'TENNIS' && (view.winner !== null || (!held && view.leg > 0 && !view.legs[view.leg]!.length));
   return (
     <div className="flex h-full flex-col gap-6 p-8">
       <header className="flex items-center justify-between">
@@ -197,12 +202,14 @@ function FfaStage({ state, status }: { state: TournamentState; status: string })
           <FfaBullPanel game={game} size="60vh" />
         ) : wheel ? (
           <FfaWheelPanel game={game} size={560} />
+        ) : pause ? (
+          <FfaResults game={game} size="xl" />
         ) : look !== 'CARDS' && ffaView(game).winner === null ? (
           game.config.game === 'BOSS' ? <BossStage game={game} /> : <FfaStageBoard game={game} routes={state.settings.visibility.checkoutRoutes} spotlight={look === 'SPOTLIGHT'} />
         ) : (
           <>
             <FfaBoard game={game} size="xl" routes={state.settings.visibility.checkoutRoutes} />
-            <FfaResults game={game} size="xl" />
+            {view.winner !== null && <FfaResults game={game} size="xl" />}
           </>
         )}
         {memeSettings(state).enabled && (game.config.game === 'TENNIS' ? <TennisOverlay game={game} /> : <FxOverlay game={game} />)}

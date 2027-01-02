@@ -82,12 +82,12 @@ if (typeof fetch !== 'undefined') {
   }
 }
 
-/** Tennis: the racket, the net, and the crowd for an ace and a ball that is out. */
+/** Tennis: the racket, the net, and the crowd: it cheers an ace and every great shot, and groans when the ball is out. */
+const TENNIS_FILE = { HIT: 'hit', FAULT: 'net', NET: 'net', ACE: 'cheer', WINNER: 'cheer', LINE: 'cheer', DROP: 'cheer' };
 export function playTennisSound(result: TennisResult): void {
   if (isMuted() || !isAudioUnlocked()) return;
-  if (result === 'ACE') return playCrowdSound('APPLAUSE');
   if (result === 'OUT') return playCrowdSound('OOOH');
-  void new Audio(`${import.meta.env.BASE_URL}tennis/${result === 'HIT' ? 'hit' : 'net'}.mp3`).play().catch(() => undefined);
+  void new Audio(`${import.meta.env.BASE_URL}tennis/${TENNIS_FILE[result]}.mp3`).play().catch(() => undefined);
 }
 
 /** Killer and the monster game: one file per kind of moment (public/game/README.md). */

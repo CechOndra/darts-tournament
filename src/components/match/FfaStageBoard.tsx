@@ -6,6 +6,7 @@ import { dartPoints } from '../../engine/scoring.ts';
 import type { FinishType } from '../../engine/types.ts';
 import { PlayerBadge, TargetTag } from './FfaBoard.tsx';
 import { GearIcons } from './GameIcon.tsx';
+import { TennisDots } from './TennisStats.tsx';
 import { FinishPanel, LegDots, Photo, px, StageDartboard, Stat, useHeld, VisitWindow } from './StageBoardParts.tsx';
 
 /** Free-for-all stage around a drawn dartboard: everyone at the sides (BOARD), or the thrower large and the rest below (SPOTLIGHT). */
@@ -21,10 +22,9 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
   const last = (i: number) => (view.lastVisit[i] ? (view.lastVisit[i]!.bust ? 'BUST' : view.lastVisit[i]!.scored) : '–');
 
   const tennis = game.config.game === 'TENNIS';
-  /** Averages say nothing in tennis: games and sets stand there. */
-  const stats = (i: number, size: number) => view.gear ? <span style={{ fontSize: px(size * 1.6) }}><GearIcons view={view} i={i} /></span> : tennis
-    ? <>{view.sets && <Stat label="Sets" value={view.sets[i]} size={size} />}<Stat label="Games" value={view.legsWon[i]} size={size} /></>
-    : <><Stat label="Avg" value={view.stats[i]!.average.toFixed(1)} size={size} /><Stat label="Last" value={last(i)} size={size} /></>;
+  /** Averages say nothing in tennis. */
+  const stats = (i: number, size: number) => view.gear ? <span style={{ fontSize: px(size * 1.6) }}><GearIcons view={view} i={i} /></span> : !tennis
+    && <><Stat label="Avg" value={view.stats[i]!.average.toFixed(1)} size={size} /><Stat label="Last" value={last(i)} size={size} /></>;
 
   const dots = (i: number, size: number) => <LegDots won={view.legsWon[i]!} need={tennis ? 1 : game.config.legsToWin} size={size} />;
   const photo = (i: number, size: number) => game.config.photos && (game.config.ids?.[i] || game.config.avatars?.[i]) && <Photo name={names[i]!} src={game.config.avatars?.[i] ?? null} size={size} />;
@@ -35,14 +35,18 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
     // With two players each has a whole side.
     const tall = score > 200;
     const stat = narrow ? 21 : tall ? 60 : Math.max(30, score / 4.4);
+    const head = (
+      <div className={`flex w-full min-w-0 items-center ${tall ? 'flex-col' : ''}`} style={{ gap: px(narrow ? 8 : 14) }}>
+        {!narrow && photo(i, tall ? 170 : Math.min(84, score * 0.55))}
+        <p className={`min-w-0 truncate font-display font-bold uppercase ${tall ? 'max-w-full' : 'flex-1'}`} style={{ fontSize: px(tall ? 64 : Math.min(48, 16 + score / 5)) }}>{names[i]}</p>
+        <span style={{ fontSize: px(narrow ? 30 : tall ? 64 : 44) }}><PlayerBadge view={view} i={i} /></span>
+        {dots(i, narrow ? 10 : tall ? 24 : 16)}
+      </div>
+    );
     return (
-      <div key={i} aria-current={active} className={`surface flex min-h-0 min-w-0 flex-1 flex-col justify-center overflow-hidden ${active ? 'bg-sky-100! text-slate-900 ring-4 ring-sky-500' : ''}`} style={{ padding: `${px(8)} ${px(narrow ? 16 : 28)}`, gap: px(score / 14) }}>
-        <div className={`flex min-w-0 items-center ${tall ? 'flex-col' : ''}`} style={{ gap: px(narrow ? 8 : 14) }}>
-          {!narrow && photo(i, tall ? 170 : Math.min(84, score * 0.55))}
-          <p className={`min-w-0 truncate font-display font-bold uppercase ${tall ? 'max-w-full' : 'flex-1'}`} style={{ fontSize: px(tall ? 64 : Math.min(48, 16 + score / 5)) }}>{names[i]}</p>
-          <span style={{ fontSize: px(narrow ? 30 : tall ? 64 : 44) }}><PlayerBadge view={view} i={i} /></span>
-          {dots(i, narrow ? 10 : tall ? 24 : 16)}
-        </div>
+      <div key={i} aria-current={active} className={`surface relative flex min-h-0 min-w-0 flex-1 flex-col justify-center overflow-hidden ${active ? 'bg-sky-100! text-slate-900 ring-4 ring-sky-500' : ''}`} style={{ padding: `${px(8)} ${px(narrow ? 16 : 28)}`, gap: px(score / 14) }}>
+        {tall ? <><TennisDots game={game} view={view} i={i} fontSize={px(38)} className="absolute inset-x-[0.8em] top-[0.7em]" />{head}</>
+          : <TennisDots game={game} view={view} i={i} fontSize={px(28)}>{head}</TennisDots>}
         <div className={`flex ${tall ? 'flex-col items-center' : 'items-end justify-between'}`} style={{ gap: px(14) }}>
           <p className="font-display leading-none font-bold tabular-nums" style={{ fontSize: px(String(ffaScore(view, i)).length > 3 ? score * 0.55 : score) }}>{ffaScore(view, i)}</p>
           {/* What sends this player back, or that they are safe, is worth more than the averages. Sized to fit beside a three-digit score. */}
@@ -75,13 +79,15 @@ export function FfaStageBoard({ game, routes, spotlight }: { game: FfaGame; rout
         <div className="flex h-full flex-col" style={{ gap: px(20) }}>
           <div className="grid min-h-0 flex-1" style={{ gridTemplateColumns: `minmax(0, 1fr) ${px(730)}`, gap: px(28) }}>
             <div aria-current className="surface flex min-h-0 min-w-0 flex-col justify-between bg-sky-100! text-slate-900 ring-4 ring-sky-500" style={{ padding: px(24) }}>
-              <div className="flex min-w-0 items-center" style={{ gap: px(20) }}>
-                {photo(me, 96)}
-                <p className="min-w-0 flex-1 truncate font-display font-bold uppercase" style={{ fontSize: px(64) }}>{names[me]}</p>
-                <span style={{ fontSize: px(64) }}><PlayerBadge view={view} i={me} /></span>
-                {view.targets?.[me] === 'SAFE' && <span style={{ fontSize: px(64) }}><TargetTag view={view} i={me} /></span>}
-                {dots(me, 24)}
-              </div>
+              <TennisDots game={game} view={view} i={me} fontSize={px(34)}>
+                <div className="flex w-full min-w-0 items-center" style={{ gap: px(20) }}>
+                  {photo(me, 96)}
+                  <p className="min-w-0 flex-1 truncate font-display font-bold uppercase" style={{ fontSize: px(64) }}>{names[me]}</p>
+                  <span style={{ fontSize: px(64) }}><PlayerBadge view={view} i={me} /></span>
+                  {view.targets?.[me] === 'SAFE' && <span style={{ fontSize: px(64) }}><TargetTag view={view} i={me} /></span>}
+                  {dots(me, 24)}
+                </div>
+              </TennisDots>
               <div className="flex items-end justify-between">
                 <p className="font-display leading-none font-bold tabular-nums" style={{ fontSize: px(280) }}>{view.scores?.[me] ?? view.remaining[me]}</p>
                 <div className="flex flex-col" style={{ gap: px(12) }}>{stats(me, 56)}</div>

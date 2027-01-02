@@ -222,8 +222,20 @@ describe('tennis', () => {
   it('says how the point was lost: ace, failed serve, or net or out', () => {
     const how = (...darts: DartInput[]) => ffaView(play(newFfa(tennis), ...darts)).lastCompleted!.visit.tennis;
     expect([how(S(17)), how(...ace), how(...fault)]).toEqual(['HIT', 'ACE', 'FAULT']);
-    const late = Array.from({ length: 20 }, (_, k) => how(S(17), S(17), S(k + 1, 2), S(1), M));
-    expect(new Set(late.filter((r) => r !== 'HIT'))).toEqual(new Set(['NET', 'OUT']));
+    const misses = Array.from({ length: 8000 }, (_, k) => [S(1 + (k % 14)), S(1 + (Math.floor(k / 14) % 14)), S(1 + (Math.floor(k / 196) % 14), 1 + (k % 3) as 1 | 2 | 3)]);
+    const share = (last: DartInput) => {
+      const ends = misses.map((m) => how(S(17), last, ...m)!);
+      return Object.fromEntries([...new Set(ends)].map((e) => [e, ends.filter((x) => x === e).length / ends.length]));
+    };
+    // After a single it is the net or out, and one time in ten the shot was too good. After a double or triple it always was.
+    const single = share(S(17));
+    expect([single.NET, single.OUT, single.WINNER! + single.LINE! + single.DROP!].map((x) => Math.round(x! * 20) / 20)).toEqual([0.45, 0.45, 0.1]);
+    const triple = share(S(17, 3));
+    expect(Object.keys(triple).sort()).toEqual(['DROP', 'LINE', 'WINNER']);
+    expect(Math.min(...Object.values(triple))).toBeGreaterThan(0.25);
+    const shots = ffaView(play(newFfa({ ...tennis, legsToWin: 4 }), ...misses.slice(0, 12).flatMap((m) => [S(17), S(17, 3), ...m]))).legs.flat().map((v) => v.tennis).filter((r) => r !== 'HIT');
+    expect(shots.length).toBe(12);
+    expect(shots.some((r, i) => r === shots[i - 1])).toBe(false);
     const g = play(newFfa(tennis), ...ace);
     expect(ffaCallerLines(live(g), g, ffaView(g).lastCompleted!.visit)).toEqual(['Ace', '15 love', 'A, your throw']);
   });

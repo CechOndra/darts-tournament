@@ -266,8 +266,13 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
     // The boss of a floor is dead: everybody is well again.
     const rest = rooms![at] === 'LOOT';
     names.forEach((_, i) => { life[i] = rest ? max[i]! : Math.min(max[i]!, life[i]! + count(i, 'RING') + Number(grail)); });
-    const healed = names.filter((_, i) => life[i] !== before[i]);
-    if (healed.length) fx({ kind: 'HEAL', who: healed.length === n && n > 1 ? 'Everybody' : healed.join(', '), big: rest ? 'All hearts' : '+1', text: rest ? 'The floor is yours' : RELIC[grail ? 'GRAIL' : 'RING'].name, say: '', icon: rest ? undefined : RELIC[grail ? 'GRAIL' : 'RING'].icon });
+    const gained = life.map((k, i) => (rest ? Number(k > before[i]!) : k - before[i]!));
+    // One moment for everybody who got the same number of hearts: two rings give two.
+    for (const k of new Set(gained.filter(Boolean))) {
+      const healed = names.filter((_, i) => gained[i] === k);
+      const from = [grail && RELIC.GRAIL, k > Number(grail) && RELIC.RING].filter((r) => r !== false);
+      fx({ kind: 'HEAL', who: healed.length === n && n > 1 ? 'Everybody' : healed.join(', '), big: rest ? 'All hearts' : `+${k}`, text: rest ? 'The floor is yours' : from.map((r) => r.name).join(' + '), say: '', icon: rest ? undefined : from[0]!.icon });
+    }
     if (rooms![at] === null) {
       const choice = deep ? ALL_SIDE_ROOMS : SIDE_ROOMS;
       const left = pickOne(rand, choice);

@@ -11,17 +11,19 @@ import { Route, TITLE } from './CheckoutRoutes.tsx';
 import type { ReactNode } from 'react';
 import { ffaHandicaps, ffaLabels, ffaOut, ffaRanking, ffaScore, ffaView, wheelSeconds, type FfaGame, type FfaView } from '../../engine/ffa.ts';
 import { ffaWhere, legName } from '../../engine/ffaGames.ts';
+import { tennisStats } from '../../engine/tennisStats.ts';
 import { BossStrip } from './BossBoard.tsx';
 import { GearIcons, ItemLegend, RelicIcons, RelicList } from './GameIcon.tsx';
 import { dartLabel, type Multiplier } from '../../engine/scoring.ts';
 import { useKeypadPrefs } from '../../hooks/useKeypadPrefs.ts';
 import { DartKeypad } from './DartKeypad.tsx';
 import { TennisBall } from './TennisBall.tsx';
+import { TennisDots, TennisStats } from './TennisStats.tsx';
 
 /** One dot per leg needed to win, filled for the legs won. Nothing for a single-leg game. */
 function LegDots({ game, won, vertical = false, active = false }: { game: FfaGame; won: number; vertical?: boolean; active?: boolean }) {
   const need = game.config.legsToWin;
-  // Tennis writes its games and sets out.
+  // Tennis has its own (TennisDots).
   if (need < 2 || game.config.game === 'TENNIS') return null;
   return (
     <span className={`flex gap-1 ${vertical ? 'flex-col' : ''}`} role="img" aria-label={`${won} of ${need} legs`}>
@@ -32,9 +34,9 @@ function LegDots({ game, won, vertical = false, active = false }: { game: FfaGam
   );
 }
 
-/** What stands under the score: games and sets in tennis and the damage to the monster, where averages say nothing. */
+/** What stands under the score: the damage to the monster, where averages say nothing. Nothing in tennis. */
 const underScore = (game: FfaGame, view: FfaView, i: number): string =>
-  view.boss ? `${view.boss.damage[i]} damage` : game.config.game === 'TENNIS' ? `${view.sets ? `Sets ${view.sets[i]} · ` : ''}Games ${view.legsWon[i]}` : `Avg ${view.stats[i]!.average.toFixed(1)}`;
+  view.boss ? `${view.boss.damage[i]} damage` : game.config.game === 'TENNIS' ? '' : `Avg ${view.stats[i]!.average.toFixed(1)}`;
 
 /** Tennis: the ball beside the server. Killer: the player's number, red with a skull once they are a killer. Ludo: points for sending others back. As big as the text around it. */
 export function PlayerBadge({ view, i }: { view: FfaView; i: number }) {
@@ -94,6 +96,7 @@ export function FfaBoard({ game, size = 'md', routes }: { game: FfaGame; size?: 
         const last = view.lastVisit[i];
         return (
           <div key={i} aria-current={active} className={`surface space-y-1 p-3 text-center ${xl ? (many ? 'space-y-2 p-5' : 'space-y-3 p-8') : ''} ${active ? '!bg-sky-100 text-slate-900 ring-2 ring-sky-300' : ''} ${done && view.winner === i && view.boss?.won !== false ? 'ring-4 ring-accent-success' : ''}`}>
+            <TennisDots game={game} view={view} i={i} className={xl ? 'text-3xl' : 'text-xs'} />
             {/* The line is always there, so the cards do not jump. */}
             {view.targets && <div className={`flex items-center justify-center ${xl ? 'h-16 text-5xl' : 'h-7 text-xl'}`}><TargetTag view={view} i={i} /></div>}
             <div className="flex items-center justify-center gap-2">
@@ -135,34 +138,37 @@ export function FfaBoard({ game, size = 'md', routes }: { game: FfaGame; size?: 
   );
 }
 
-/** Winner line and per-player table, once the game is decided. */
+/** Winner line and per-player table, once the game is decided. In tennis the statistics so far, which the stage shows after each game. */
 export function FfaResults({ game, size = 'md', children }: { game: FfaGame; size?: 'md' | 'xl'; children?: ReactNode }) {
   const view = ffaView(game);
-  if (view.winner === null) return null;
-  const tennis = game.config.game === 'TENNIS';
+  // Tennis has its statistics all along, from the first finished point.
+  const tennis = game.config.game === 'TENNIS' ? tennisStats(game.config, view) : null;
+  if (view.winner === null && !tennis?.games.length) return null;
   const { boss } = view;
   const xl = size === 'xl';
   return (
-    <div className={`surface space-y-3 p-4 ${xl ? `mx-auto w-full max-w-5xl p-8 ${ffaLabels(game.config).length > 4 ? 'space-y-3 text-xl' : 'space-y-6 text-3xl'}` : ''}`}>
+    <div className={`surface space-y-3 p-4 ${xl ? `mx-auto w-full p-8 ${tennis ? 'max-w-[104rem] space-y-4 text-[2.2rem]' : `max-w-5xl ${ffaLabels(game.config).length > 4 ? 'space-y-3 text-xl' : 'space-y-6 text-3xl'}`}` : ''}`}>
       <p className={`flex items-center gap-2 font-display ${xl ? 'text-6xl' : 'text-2xl'}`}>
-        <Trophy className={xl ? 'size-14 text-accent-gold' : 'size-6 text-accent-gold'} aria-hidden /> {boss ? (boss.won ? 'You win together!' : `The ${boss.monster?.name.toLowerCase() ?? 'dungeon'} wins`) : `${ffaLabels(game.config)[view.winner]} wins`}
+        {view.winner !== null && <Trophy className={xl ? 'size-14 text-accent-gold' : 'size-6 text-accent-gold'} aria-hidden />}
+        {boss ? (boss.won ? 'You win together!' : `The ${boss.monster?.name.toLowerCase() ?? 'dungeon'} wins`)
+          : view.winner !== null ? `${ffaLabels(game.config)[view.winner]} wins`
+          : view.legs[view.leg]!.length ? 'So far' : <>{view.lastCompleted!.visit.call}<span className="ml-auto flex items-center gap-2 text-[0.6em]"><TennisBall /> {ffaLabels(game.config)[view.current]} serves</span></>}
       </p>
-      <table className={`w-full ${xl ? '' : 'text-sm'}`}>
+      {tennis ? <TennisStats game={game} view={view} stats={tennis} /> : <table className={`w-full ${xl ? '' : 'text-sm'}`}>
         <thead className={`text-left text-text-muted uppercase ${xl ? 'text-xl' : 'text-xs'}`}>
-          <tr><th>Player</th>{view.sets && <th>Sets</th>}{boss ? <th>Damage</th> : <th>{legName(game.config)}s</th>}{!tennis && !boss && <><th>Average</th><th>Best visit</th></>}<th>Darts</th></tr>
+          <tr><th>Player</th>{boss ? <th>Damage</th> : <th>{legName(game.config)}s</th>}{!boss && <><th>Average</th><th>Best visit</th></>}<th>Darts</th></tr>
         </thead>
         <tbody>
           {(boss ? view.finishers[0]! : ffaRanking(view)).map((i, k) => (
             <tr key={i}>
               <td>{k + 1}. {ffaLabels(game.config)[i]}</td>
-              {view.sets && <td>{view.sets[i]}</td>}
               <td>{boss ? boss.damage[i] : view.stats[i]!.legs}</td>
-              {!tennis && !boss && <><td>{view.stats[i]!.average.toFixed(1)}</td><td>{view.stats[i]!.highestVisit}</td></>}
+              {!boss && <><td>{view.stats[i]!.average.toFixed(1)}</td><td>{view.stats[i]!.highestVisit}</td></>}
               <td>{view.stats[i]!.darts}</td>
             </tr>
           ))}
         </tbody>
-      </table>
+      </table>}
       {children}
     </div>
   );
@@ -277,6 +283,7 @@ function FfaCompact({ game, routes, onDart, pad }: { game: FfaGame; routes?: rea
           const active = view.current === i;
           return (
             <div key={i} aria-current={active} className={`flex min-w-0 flex-col items-center gap-0.5 border-r border-border-subtle p-1.5 text-center last:border-r-0 ${active ? 'bg-sky-100 text-slate-900' : 'bg-bg-elevated'}`}>
+              <TennisDots game={game} view={view} i={i} className="w-full px-1 text-xs" />
               <div className="flex items-center gap-1.5">
                 {game.config.photos && (game.config.ids?.[i] || game.config.avatars?.[i]) && <Avatar name={name} src={game.config.avatars?.[i] ?? null} size={n > 5 ? 28 : 40} />}
                 <LegDots game={game} won={view.legsWon[i]!} vertical active={active} />
@@ -316,7 +323,9 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
             {photo(i, 44)}
             <LegDots game={game} won={view.legsWon[i]!} vertical />
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="truncate font-display text-base tracking-wide uppercase"><PlayerBadge view={view} i={i} /> {labels[i]} <GearIcons view={view} i={i} /></p>
+              <TennisDots game={game} view={view} i={i} className="text-xs">
+                <p className="truncate font-display text-base tracking-wide uppercase"><PlayerBadge view={view} i={i} /> {labels[i]} <GearIcons view={view} i={i} /></p>
+              </TennisDots>
               {/* Three hearts or three digits do not fit a narrow phone column at full size. */}
               <p className={`font-display text-4xl font-bold tabular-nums ${view.scores && others.length > 3 ? 'max-sm:text-[0.7rem]' : others.length > 4 ? 'max-sm:text-lg' : ''}`}>{ffaScore(view, i)}</p>
               {view.targets?.[i] ? <p className="h-6 text-lg max-sm:text-xs"><TargetTag view={view} i={i} /></p> : <p className={`truncate text-sm text-text-muted ${view.targets ? 'h-6' : ''} ${view.gear ? 'max-lg:hidden' : ''}`}>{underScore(game, view, i)}{view.lastVisit[i] && !view.boss && game.config.game !== 'TENNIS' && <> · {view.lastVisit[i]!.bust ? 'BUST' : view.lastVisit[i]!.scored}</>}</p>}
@@ -325,14 +334,16 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
         ))}
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 lg:flex-row">
-        <div className={`flex flex-col items-center rounded-md bg-sky-100 text-center text-slate-900 lg:w-5/12 ${view.gear ? 'gap-3 p-4 max-lg:shrink-0 max-lg:gap-1.5 max-lg:p-2 lg:min-h-0' : 'min-h-0 gap-3 p-4'}`}>
-          <div className="flex items-center gap-4">
-            {photo(me, 84)}
-            <LegDots game={game} won={view.legsWon[me]!} vertical active />
-            <p className="truncate font-display text-4xl tracking-wide uppercase"><PlayerBadge view={view} i={me} /> {labels[me]}</p>
-            <span className="text-4xl"><TargetTag view={view} i={me} /><GearIcons view={view} i={me} /></span>
-          </div>
-          <p className={`font-display leading-none font-bold tabular-nums ${view.gear ? 'text-7xl max-lg:text-5xl' : 'text-[clamp(7rem,15vw,13rem)]'}`}>{view.scores?.[me] ?? view.remaining[me]}</p>
+        <div className={`flex flex-col items-center rounded-md bg-sky-100 text-center text-slate-900 lg:w-5/12 ${view.gear ? 'gap-3 p-4 max-lg:shrink-0 max-lg:gap-1.5 max-lg:p-2 lg:min-h-0' : 'min-h-0 gap-3 p-4 max-sm:min-h-fit max-sm:flex-[1_0_auto] max-sm:gap-1.5 max-sm:p-2'}`}>
+          <TennisDots game={game} view={view} i={me} className="w-full text-sm lg:text-lg">
+            <div className="flex min-w-0 items-center gap-4">
+              {photo(me, 84)}
+              <LegDots game={game} won={view.legsWon[me]!} vertical active />
+              <p className="truncate font-display text-4xl tracking-wide uppercase max-sm:text-2xl"><PlayerBadge view={view} i={me} /> {labels[me]}</p>
+              <span className="text-4xl"><TargetTag view={view} i={me} /><GearIcons view={view} i={me} /></span>
+            </div>
+          </TennisDots>
+          <p className={`font-display leading-none font-bold tabular-nums ${view.gear ? 'text-7xl max-lg:text-5xl' : 'text-[clamp(7rem,15vw,13rem)] max-sm:text-[clamp(3rem,26vh-8rem,7rem)]'}`}>{view.scores?.[me] ?? view.remaining[me]}</p>
           <div className="flex gap-2">
             {[0, 1, 2].map((d) => (
               <span key={d} className={`flex h-14 w-20 items-center justify-center rounded-md border font-mono text-2xl font-bold ${view.visit[d] ? 'border-slate-900/60 bg-white' : 'border-dashed border-slate-900/40'}`}>
@@ -340,11 +351,10 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
               </span>
             ))}
           </div>
-          {game.config.game === 'TENNIS' && <p className="text-xl">{underScore(game, view, me)}</p>}
           <ItemLegend view={view} short="phone" />
           <p className="text-xl font-semibold">{view.hint ?? `Avg ${view.stats[me]!.average.toFixed(1)} · Leg ${view.leg + 1}`}</p>
           {mine.length > 0 && (
-            <ul className={`min-h-0 w-full flex-1 space-y-1 overflow-y-auto text-xl ${view.gear ? 'max-lg:hidden' : ''}`}>
+            <ul className={`min-h-0 w-full flex-[1_1_0px] space-y-1 overflow-y-auto text-xl ${view.gear ? 'max-lg:hidden' : ''}`}>
               {mine.map((v) => (
                 <li key={v.visitIndex} className="flex justify-between gap-2 rounded-md bg-white/70 px-3 py-1.5">
                   <span className="truncate font-mono">{v.darts.map((d) => dartLabel(d)).join(' ')}</span>
@@ -354,8 +364,9 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
             </ul>
           )}
         </div>
-        <div className="flex min-h-[20rem] flex-1 flex-col gap-2">
-          <div className="min-h-0 flex-1">{pad}</div>
+        {/* On a phone the keys decide how high this is, so "Next player" never covers the last row. */}
+        <div className={`flex min-h-[20rem] flex-1 flex-col gap-2 max-sm:min-h-fit ${view.gear ? '' : 'max-sm:flex-none'}`}>
+          <div className="min-h-0 flex-1 max-sm:min-h-fit">{pad}</div>
           {!view.hint && <RouteRow game={game} routes={routes} />}
           {nextPlayerKey(view, onDart)}
         </div>

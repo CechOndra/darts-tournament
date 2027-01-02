@@ -169,7 +169,7 @@ export function FfaScorer({ onLock }: { onLock: () => void }) {
     return (
       <div className="touch-route flex h-dvh flex-col bg-bg-primary">
         <PhoneBar title={title} extra={<><SeatBadge /><PhoneFullscreen /></>}>{controls}</PhoneBar>
-        <div className={`flex min-h-0 flex-1 flex-col gap-2 p-2 ${compact ? '' : 'overflow-y-auto'}`}>
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
           <FfaControl look={look} />
         </div>
       </div>

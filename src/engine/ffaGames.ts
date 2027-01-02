@@ -1,7 +1,9 @@
 import { LEVEL_NAME } from './boss.ts';
+import { seededRandom } from './cardPool.ts';
 import { bestCheckout } from './checkout.ts';
 import { exact } from './drills.ts';
 import type { FfaConfig, FfaDart, FfaPlayerStats, FfaView, FfaVisit } from './ffa.ts';
+import { pickOne } from './ffaFx.ts';
 import { killerGame } from './killer.ts';
 import { dartPoints, isDoubleDart } from './scoring.ts';
 
@@ -22,9 +24,14 @@ export const LUDO_POINTS = 7;
 /** Tennis: what can be served, in rally order (25 = the whole bull). */
 const BALLS = [15, 16, 17, 18, 19, 20, 25];
 const ballName = (ball: number) => (ball === 25 ? 'bull' : String(ball));
-/** ACE: the serve did not come back (the visit is the receiver's). FAULT: the serve missed. NET and OUT: a miss later in the rally. */
-export type TennisResult = 'HIT' | 'ACE' | 'FAULT' | 'NET' | 'OUT';
-export const TENNIS_SAYS: Record<TennisResult, string> = { HIT: '', ACE: 'Ace', FAULT: 'Failed serve', NET: 'Hit the net', OUT: 'Out' };
+/** The shot was too good: after a double or triple, and sometimes after any other. Every screen celebrates it instead of the miss. */
+const GREAT_SHOTS = ['WINNER', 'LINE', 'DROP'] as const;
+const LUCKY_SHOT = 0.1;
+/** How a visit ended. ACE: the serve did not come back. FAULT: the serve missed. The rest: a miss later in the rally. */
+export type TennisResult = 'HIT' | 'ACE' | 'FAULT' | 'NET' | 'OUT' | (typeof GREAT_SHOTS)[number];
+export const TENNIS_SAYS: Record<TennisResult, string> = {
+  HIT: '', ACE: 'Ace', FAULT: 'Failed serve', NET: 'Hit the net', OUT: 'Out', WINNER: 'Unreturnable shot', LINE: 'Bomb down the line', DROP: "Couldn't reach this one",
+};
 
 /** What the screens call the game being played. */
 export const ffaTitle = (c: FfaConfig): string => ({ KILLER: 'Killer', LUDO: `Ludo to ${c.startingScore}`, TENNIS: 'Tennis', BOSS: c.boss?.dungeon ? 'Dungeon' : 'Monster fight' })[c.game!] ?? String(c.startingScore);
@@ -85,8 +92,9 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
   // The ring the next dart has to hit, null = any. The bull has no triple, so that asks for the 50.
   const needs = (thrown: number) => (ball !== null && ring > 1 && thrown < respect ? (ball === 25 ? 2 : ring) : null);
   const target = (thrown: number) => `${({ 2: 'double ', 3: 'triple ' })[needs(thrown) ?? 1] ?? ''}${ballName(ball!)}`;
-  // Net or out is a coin toss that every screen has to call the same way, so it comes from the darts.
+  // How a rally was lost is a matter of luck that every screen has to call the same way, so it comes from the darts.
   let toss = 7;
+  let shot: TennisResult | null = null;
 
   for (const d of darts) {
     if (winner !== null) break;
@@ -144,7 +152,12 @@ export function partyView({ config, darts }: { config: FfaConfig; darts: FfaDart
         visit.call = serving ? target(0) : `Returned, now ${target(0)}`;
       } else {
         const point = 1 - p;
-        visit.tennis = serving ? 'FAULT' : rally === 1 ? 'ACE' : toss % 2 ? 'NET' : 'OUT';
+        const rand = seededRandom(toss);
+        if (serving) visit.tennis = 'FAULT';
+        else if (rally === 1) visit.tennis = 'ACE';
+        // Never the same great shot twice in a row.
+        else if (ring > 1 || rand() < LUCKY_SHOT) visit.tennis = shot = pickOne(rand, GREAT_SHOTS.filter((s) => s !== shot));
+        else visit.tennis = pickOne(rand, ['NET', 'OUT']);
         ball = null;
         rally = 0;
         score[point]!++;
