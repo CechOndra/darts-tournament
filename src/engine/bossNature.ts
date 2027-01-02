@@ -1,6 +1,7 @@
 import type { Trait } from './boss.ts';
 import type { Special } from './bossChoices.ts';
 import type { Mood } from './bossMoods.ts';
+import type { RingAim } from './bossRings.ts';
 
 /** The monster game: what makes every monster different. Used by boss.ts. */
 
@@ -69,6 +70,8 @@ export interface Nature {
   busy?: true;
   /** Gone every so many turns (3). */
   often?: number;
+  /** An attack that looks how far the first dart is from something (bossRings.ts). */
+  rings?: { name: string; at: RingAim };
 }
 
 export const NATURE: Record<string, Nature> = {
@@ -81,12 +84,12 @@ export const NATURE: Record<string, Nature> = {
   ghost: { text: 'Every third turn it is gone, and nothing hits it. It curses you too', slips: 'GONE', frail: 0.75, tricks: ['CURSE'] },
   ogre: { text: 'Nobody can dodge its club: only a shield stops it', special: 'CRUSH', sure: true, slow: true },
   golem: { text: 'The first dart of every turn bounces off its stone skin', special: 'CRUSH', skin: true, frail: 0.85 },
-  minotaur: { text: 'It always gets ready for the next stampede: stop it in time', special: 'TWICE', charge: { name: 'Wild stampede', chance: 0.9 } },
-  werewolf: { text: 'It leaps at you in the middle of your turn, and every bite heals it', trait: 'DRAIN', tricks: ['LEAP'] },
-  dragon: { text: 'It sets the board on fire, and its bite goes through shields', special: 'PIERCE', tricks: ['FIRE'], charge: { name: 'Sea of fire', chance: 0.5 } },
-  hydra: { text: 'Its small heads heal it, and nobody can dodge its poison', tricks: ['CALL', 'POISON'], brood: { name: 'Hydra head', icon: 'snake', revenge: 'HEAL', many: 2 }, charge: { name: 'Deadly fog', chance: 0.25 } },
-  kraken: { text: 'It grabs the numbers you need, and its tentacles lock even more', special: 'TWICE', tricks: ['WEB', 'CALL'], brood: { name: 'Tentacle', icon: 'tentacle-strike', revenge: 'LOCK', many: 2 }, charge: { name: 'Giant whirlpool', chance: 0.35 } },
-  demon: { text: 'It curses you, and its imps bite everybody', tricks: ['CURSE', 'CALL'], brood: { name: 'Imp', icon: 'imp', revenge: 'BITE', many: 2 }, charge: { name: 'End of the world', chance: 0.4 } },
+  minotaur: { text: 'It always gets ready for the next stampede: stop it in time', special: 'TWICE', charge: { name: 'Wild stampede', chance: 0.9 }, rings: { name: 'Labyrinth', at: 'TRIPLE' } },
+  werewolf: { text: 'It leaps at you in the middle of your turn, and every bite heals it', trait: 'DRAIN', tricks: ['LEAP'], rings: { name: 'Full moon', at: 'BULL' } },
+  dragon: { text: 'It sets the board on fire, and its bite goes through shields', special: 'PIERCE', tricks: ['FIRE'], charge: { name: 'Sea of fire', chance: 0.5 }, rings: { name: 'Ring of fire', at: 'TRIPLE' } },
+  hydra: { text: 'Its small heads heal it, and nobody can dodge its poison', tricks: ['CALL', 'POISON'], brood: { name: 'Hydra head', icon: 'snake', revenge: 'HEAL', many: 2 }, charge: { name: 'Deadly fog', chance: 0.25 }, rings: { name: 'Circle of snakes', at: 'DOUBLE' } },
+  kraken: { text: 'It grabs the numbers you need, and its tentacles lock even more', special: 'TWICE', tricks: ['WEB', 'CALL'], brood: { name: 'Tentacle', icon: 'tentacle-strike', revenge: 'LOCK', many: 2 }, charge: { name: 'Giant whirlpool', chance: 0.35 }, rings: { name: 'Eye of the storm', at: 'BULL' } },
+  demon: { text: 'It curses you, and its imps bite everybody', tricks: ['CURSE', 'CALL'], brood: { name: 'Imp', icon: 'imp', revenge: 'BITE', many: 2 }, charge: { name: 'End of the world', chance: 0.4 }, rings: { name: 'Evil eye', at: 'BULL' } },
 };
 
 /** The same in games from before `steps`. */

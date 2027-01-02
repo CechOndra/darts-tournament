@@ -3,6 +3,7 @@ import { ARM } from '../../engine/arms.ts';
 import { DOOR_COLOR, GROUND_LOOK, LEVEL_NAME, MINION_COLOR, ROOM, TRAIT, type BossView } from '../../engine/boss.ts';
 import { LEFT, PRIZE, RIGHT, SPECIAL } from '../../engine/bossChoices.ts';
 import { spot } from '../../engine/bossMoods.ts';
+import { RING_AIM } from '../../engine/bossRings.ts';
 import { ffaLabels, ffaView, type FfaGame, type FfaView } from '../../engine/ffa.ts';
 import { dartLabel } from '../../engine/scoring.ts';
 import { counted, RELIC } from '../../engine/relics.ts';
@@ -42,7 +43,20 @@ const New = () => <span className="ml-2 inline-block rounded bg-yellow-300 px-1.
 
 /** What the monster is about to do to the player on the oche. `held`: how much their shield stops, `spare`: the dodges they have kept. */
 function Intent({ boss, name, held, spare }: { boss: BossView; name: string; held: number; spare: number }) {
-  const { strike } = boss;
+  const { strike, circle } = boss;
+  if (circle) {
+    const [least, most] = [circle.bands[0]!.damage, circle.bands.at(-1)!.damage];
+    return (
+      <Panel className="dungeon-danger flex items-center text-left" style={{ height: u(132), gap: u(18) }}>
+        <span className="shrink-0" style={{ fontSize: u(82) }}><GameIcon name="targeted" /></span>
+        <div className="min-w-0 flex-1 leading-tight">
+          <p className="truncate font-display font-bold uppercase" style={{ fontSize: u(36) }}>{circle.name}</p>
+          <p className="flex items-center font-display font-bold" style={{ fontSize: u(36), gap: u(8) }}><span className="shrink-0 tabular-nums">{least} to {most}</span><GameIcon name="hearts" label={boss.health ? 'health' : 'hearts'} /><span className="min-w-0 truncate font-normal opacity-85" style={{ fontSize: u(28) }}>at {name}</span></p>
+          <p style={{ fontSize: u(22) }}><strong>Cannot be dodged</strong>: aim at {RING_AIM[circle.at].label}</p>
+        </div>
+      </Panel>
+    );
+  }
   if (boss.dazed && (!strike || strike.dodged)) {
     return (
       <Panel className="dungeon-safe flex items-center text-left" style={{ height: u(132), gap: u(18) }}>
@@ -59,9 +73,10 @@ function Intent({ boss, name, held, spare }: { boss: BossView; name: string; hel
       <div className="min-w-0 flex-1 leading-tight">
         <p className="truncate font-display font-bold uppercase" style={{ fontSize: u(36) }}>{safe ? 'Dodged' : strike.name}</p>
         {!safe && <p className="flex items-center font-display font-bold" style={{ fontSize: u(36), gap: u(8) }}>{strike.left === 2 && '2 × '}{strike.upTo ? <><span className="shrink-0 tabular-nums">{strike.damage} to {strike.upTo}</span><GameIcon name="hearts" label="health" /></> : <>{Array.from({ length: strike.damage }, (_, k) => <GameIcon key={k} name="hearts" label={k ? undefined : `${strike.damage} hearts`} />)}</>}<span className="min-w-0 truncate font-normal opacity-85" style={{ fontSize: u(28) }}>at {strike.everyone ? 'everybody' : name}</span></p>}
-        {!safe && (spare > 0 && strike.special !== 'CRUSH' ? <p className="flex items-center" style={{ fontSize: u(23), gap: u(6) }}><GameIcon name="dodging" /><strong>{spare < (strike.left ?? 1) ? 'Your spare dodge stops half of it' : 'Your spare dodge will stop it'}</strong></p>
-          : boss.slips && held > 0 && strike.special !== 'PIERCE' ? <p className="flex items-center" style={{ fontSize: u(23), gap: u(6) }}><GameIcon name="shield" /><strong>{boss.health ? `Your shield takes ${held} off it` : strike.left === 2 && held === 1 ? 'Your shield stops half of it' : 'Your shield will stop it'}</strong></p>
-          : strike.special && <p style={{ fontSize: u(22) }}><strong>{SPECIAL[strike.special].name}</strong>: {SPECIAL[strike.special].text}{boss.news?.includes('SPECIAL') && <New />}</p>)}
+        {!safe && (strike.block ? <p className="flex items-center" style={{ fontSize: u(23), gap: u(6) }}><GameIcon name="magic-shield" /><strong>Your magic shield takes {strike.block} off it</strong></p>
+          : spare > 0 && strike.special !== 'CRUSH' && strike.special !== 'MAGIC' ? <p className="flex items-center" style={{ fontSize: u(23), gap: u(6) }}><GameIcon name="dodging" /><strong>{spare < (strike.left ?? 1) ? 'Your spare dodge stops half of it' : 'Your spare dodge will stop it'}</strong></p>
+          : boss.slips && held > 0 && strike.special !== 'PIERCE' && strike.special !== 'MAGIC' ? <p className="flex items-center" style={{ fontSize: u(23), gap: u(6) }}><GameIcon name="shield" /><strong>{boss.health ? `Your shield takes ${held} off it` : strike.left === 2 && held === 1 ? 'Your shield stops half of it' : 'Your shield will stop it'}</strong></p>
+          : strike.special && <p style={{ fontSize: u(22) }}><strong>{SPECIAL[strike.special].name}</strong>: {SPECIAL[strike.special].text}{boss.news?.includes(strike.special === 'MAGIC' ? 'MAGIC' : 'SPECIAL') && <New />}</p>)}
       </div>
     </Panel>
   );
@@ -245,7 +260,10 @@ export function DungeonStage({ game }: { game: FfaGame }) {
   const light = boss.floor ? LIGHT[boss.floor.n - 1]! : (boss.monster?.color ?? LIGHT[0]!);
   const choosing = !visit && (boss.choice || boss.doors);
   const only = spot(boss.slips ?? [])?.segments;
-  const marks: BoardMark[] = visit ? [] : boss.doors ? [LEFT, RIGHT].map((segments, side) => ({ segments, icon: DOOR[boss.doors![side]!].icon, color: DOOR_COLOR[side]!, size: 36, at: 112 }))
+  // The rings stay for a moment, so that everybody sees where the dart landed.
+  const landing = useHeld(game.darts.length, !boss.landed);
+  const rings = landing ? boss.landed : visit ? undefined : boss.circle;
+  const marks: BoardMark[] = visit || rings ? [] : boss.doors ? [LEFT, RIGHT].map((segments, side) => ({ segments, icon: DOOR[boss.doors![side]!].icon, color: DOOR_COLOR[side]!, size: 36, at: 112 }))
     : boss.choice ? boss.choice.options.map((o) => ({ ...o, size: 36, at: 112 }))
       : boss.play ? boss.play.targets.flatMap((t) => (t.each ? t.segments.map((s) => ({ ...t, segments: [s], size: 22 })) : [{ ...t, size: 26, at: 118 }]))
       : [
@@ -271,7 +289,7 @@ export function DungeonStage({ game }: { game: FfaGame }) {
           <main className="grid min-h-0 flex-1" style={{ gridTemplateColumns: `${u(560)} minmax(0, 1fr) ${u(500)}`, gap: u(28) }}>
             <div className="flex min-h-0 min-w-0 flex-col"><Foe boss={boss} me={me} name={names[me]!} held={!!visit} /></div>
             <div className="flex min-h-0 min-w-0 flex-col items-center" style={{ gap: u(12) }}>
-              <div className="min-h-0 w-full flex-1" style={{ containerType: 'size' }}><div className="mx-auto" style={{ width: 'min(100cqh, 100cqw)', height: 'min(100cqh, 100cqw)' }}><StageDartboard lines={[]} darts={darts} aims={visit ? [] : view.aims} items={visit ? undefined : view.items} marks={marks} shade={visit || boss.gone ? undefined : boss.slips} dark /></div></div>
+              <div className="min-h-0 w-full flex-1" style={{ containerType: 'size' }}><div className="mx-auto" style={{ width: 'min(100cqh, 100cqw)', height: 'min(100cqh, 100cqw)' }}><StageDartboard lines={[]} darts={darts} aims={visit || rings ? [] : view.aims} items={visit || rings ? undefined : view.items} marks={marks} shade={visit || rings || boss.gone ? undefined : boss.slips} rings={rings} dark /></div></div>
               <div className="flex shrink-0 items-center" style={{ height: u(78), gap: u(12) }}>
                 {Array.from({ length: Math.max(darts.length, view.slots ?? 3) }, (_, k) => (
                   <span key={k} className={`grid place-items-center rounded-lg font-display font-bold ${darts[k] ? 'bg-(--light) text-slate-950' : 'border-2 border-dashed border-white/35'}`} style={{ width: u(140), height: u(74), fontSize: u(48) }}>{darts[k] ? dartLabel(darts[k]!) : <span className="opacity-35" style={{ width: u(38), height: u(38) }}><DartIcon className="h-full w-full" /></span>}</span>

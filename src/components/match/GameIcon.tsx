@@ -1,6 +1,7 @@
 import { and, COMBO_COLOR, DODGE_COLOR, DOOR_COLOR, GROUND_LOOK, MINION_COLOR, PRISON_COLOR, ROOM, type Step } from '../../engine/boss.ts';
 import { spot } from '../../engine/bossMoods.ts';
 import { REVENGE } from '../../engine/bossNature.ts';
+import { RING_AIM } from '../../engine/bossRings.ts';
 import type { FfaView } from '../../engine/ffa.ts';
 import { GEAR_ICON, GEAR_LABEL, ITEM, type Gear, type ItemKind } from '../../engine/ffaFx.ts';
 import { counted, RELIC, type Relic } from '../../engine/relics.ts';
@@ -60,7 +61,7 @@ const RING_ITEMS: ItemKind[] = ['JEWEL', 'RISK', 'FRAGILE'];
 export const DOOR = { ...ROOM, GAME: { name: 'Games room', icon: 'rolling-dices', text: 'Win the game, win the prize' } };
 /** Everything that can be hit right now, and what it does. */
 export function boardChips(view: FfaView): Chip[] {
-  const { strike, combo, doors, choice, minions, ground, play, slips, gone, dazed, monster, news, health, spare } = view.boss ?? {};
+  const { strike, combo, doors, choice, minions, ground, play, slips, gone, dazed, monster, news, health, spare, circle } = view.boss ?? {};
   const only = spot(slips ?? []);
   /** What lies on top of these numbers. */
   const covered = (on: number[]) => (slips ? (['LOCK', 'FIRE'] as const).map((kind) => {
@@ -69,6 +70,12 @@ export function boardChips(view: FfaView): Chip[] {
   }).join('') : '');
   const isNew = (step: Step) => news?.includes(step);
   const withNote = (text: string, on: number[]) => ((note) => (note ? `${text}.${note}` : text))(covered(on));
+  const takes = (damage: number) => (!damage ? 'Does not hurt' : health ? `Takes ${damage} health` : damage > 1 ? `Takes ${damage} hearts` : 'Takes a heart');
+  if (circle) return [
+    { key: 'circle', icon: 'targeted', color: '#fff', label: circle.name, text: `First dart: as close to ${RING_AIM[circle.at].label} as you can. It does nothing else, then the turn goes on`, value: '' },
+    ...circle.bands.map((b, i) => ({ key: `ring${i}`, icon: 'hearts', color: b.color, label: `Ring ${i + 1}`, text: takes(b.damage), value: b.damage ? `-${b.damage}` : '0' })),
+    { key: 'off', icon: 'tombstone', color: '#e2e8f0', label: 'Off the board', text: `Leaves you with ${health ? `${circle.left} health` : 'one heart'}`, value: 'miss' },
+  ];
   return [
     ...(play?.targets ?? []).map((t) => ({ key: t.label, icon: t.icon, color: t.color, label: t.label, text: t.text, value: t.segments.length > 6 ? 'left' : t.segments.join(' ') })),
     ...(gone ? [{ key: 'gone', icon: monster!.icon, color: monster!.color, label: 'Gone', text: 'Nothing hits it this turn', value: '' }]

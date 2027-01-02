@@ -2,6 +2,7 @@ import { ARM, armFactor, ARMS, SLOTS, type Arm } from './arms.ts';
 import { AROUND, bets, LEFT, OLD_SPECIALS, PRIZE, RIGHT, SPECIALS, splitBoard, type Bet, type Choice, type Special } from './bossChoices.ts';
 import { GAME, GAMES, nextTurn, playDart, startGame, type GameId, type Play } from './bossGames.ts';
 import { CANDLE, HALVES, HEAD_RAGE, HEADS, LOW, MOODS, PASSING, reaches, spot, type Mood, type Part } from './bossMoods.ts';
+import { bandAt, RING_AIM, ringAttack, type RingAttack } from './bossRings.ts';
 import { NATURE, OLD_NATURE, REVENGE, type Charge, type Ground, type Minion, type Nature, type Trick } from './bossNature.ts';
 import { seededRandom } from './cardPool.ts';
 import type { FfaConfig, FfaDart, FfaPlayerStats, FfaView, FfaVisit } from './ffa.ts';
@@ -22,6 +23,8 @@ import { dartPoints } from './scoring.ts';
  * middle of a turn, shields stop whole attacks, locks may lie on the numbers you need, and there are mini games (bossGames.ts).
  * With `moods` set ("moody" below) every monster has its own lines on the health bar where it gets angry, and does its own things then
  * (bossMoods.ts); some have parts with their own health.
+ * With `magic` set there are attacks that only a magic shield stops. With `circles` set, and AutoDarts telling where the darts land,
+ * some monsters look how close the first dart is to the bull or to a ring (bossRings.ts).
  */
 export interface BossRules {
   dungeon: boolean;
@@ -54,16 +57,22 @@ export interface BossRules {
   moods?: boolean;
   /** A double dodges twice and a triple three times; what is left over is kept. Missing = a game from before: always once. */
   spares?: boolean;
+  /** Attacks that only a magic shield stops, and magic shields from the second fight on. Missing = a game from before. */
+  magic?: boolean;
+  /** Attacks by the distance from the bull or a ring. They only come while the darts have a position (AutoDarts). Missing = none. */
+  circles?: boolean;
 }
 
 /** What a dungeon brings in, in this order. Dodging, shields, weak spots, hearts and some chests are there from the start. */
-const STEPS = ['MYSTERY', 'SPECIAL', 'COMBO', 'CHARGE', 'ALARM', 'RINGS', 'RUNE'] as const;
+const STEPS = ['MYSTERY', 'RUNE', 'SPECIAL', 'COMBO', 'MAGIC', 'CHARGE', 'ALARM', 'RINGS'] as const;
 export type Step = (typeof STEPS)[number];
+/** The same in games from before `magic`. */
+const OLD_STEPS: readonly Step[] = ['MYSTERY', 'SPECIAL', 'COMBO', 'CHARGE', 'ALARM', 'RINGS', 'RUNE'];
 /** A floor has three fights. With three or four floors, the first one has only the basics. */
 const FIGHTS = 3;
-const stepAt = (s: Step, floors: number): number => {
+const stepAt = (s: Step, floors: number, order: readonly Step[]): number => {
   const from = floors > 2 ? FIGHTS : 1;
-  return from + Math.floor((STEPS.indexOf(s) * (FIGHTS * floors - from)) / STEPS.length);
+  return from + Math.floor((order.indexOf(s) * (FIGHTS * floors - from)) / order.length);
 };
 
 export type Trait = 'ARMOR' | 'MIST' | 'DRAIN' | 'REGEN' | 'THIEF' | 'FURY' | 'SWARM';
@@ -162,9 +171,11 @@ const WILD = {
 /**
  * With `steps`. `trick`: how often a turn brings the monster's trick. `counter`: how often an angry one strikes again in the
  * middle of a turn. `special`: special attacks, for the tricks are enough. `floor`: health for every floor further down.
- * `first`: the fight without weapons. `sack`: how much a thief can carry.
+ * `first`: the fight without weapons. `sack`: how much a thief can carry. `magic`: how many attacks only a magic shield stops.
+ * `circle`: how often a monster that can do it looks where the first dart lands. `unseen`: after so many darts without a position
+ * nobody seems to measure them. `eased`, `measured`: less health for these two, they cost darts.
  */
-const TRICKY = { trick: { 1: 0.3, 2: 0.4, 3: 0.5 }, counter: { 1: 0.1, 2: 0.2, 3: 0.35 }, special: { 1: 0.15, 2: 0.25, 3: 0.3 }, angrySpecial: 0.1, toughness: { 1: 0.95, 2: 1.1, 3: 1.25 }, floor: 45, first: 0.8, sack: 3 };
+const TRICKY = { trick: { 1: 0.3, 2: 0.4, 3: 0.5 }, counter: { 1: 0.1, 2: 0.2, 3: 0.35 }, special: { 1: 0.15, 2: 0.25, 3: 0.3 }, angrySpecial: 0.1, toughness: { 1: 0.95, 2: 1.1, 3: 1.25 }, floor: 45, first: 0.8, sack: 3, magic: 0.125, circle: 0.2, unseen: 6, eased: 0.85, measured: 0.85 };
 /**
  * With `moods`. `heads`: how many turns a dead head of the hydra stays dead, after the one it died in. `back`: the health it grows
  * back with. `candles`: how many protect the demon. `down`: turns on the ground (with this one). `spares`: more health, for kept dodges help.
@@ -183,7 +194,7 @@ export const MINION_COLOR = '#ff5a36';
 export const GROUND_LOOK = { LOCK: { color: '#64748b', icon: 'padlock', label: 'Locked', text: 'The first dart only opens it' }, FIRE: { color: '#b91c1c', icon: 'small-fire', label: 'Fire', text: 'Hurts you, then it is out' } } as const;
 
 /** `upTo`: with health points, the most it takes (a critical hit takes half as much again). `left`: dodges still needed. */
-export interface Strike { name: string; damage: number; upTo?: number; everyone: boolean; zone: number[]; dodged: boolean; special?: Special; left?: number }
+export interface Strike { name: string; damage: number; upTo?: number; everyone: boolean; zone: number[]; dodged: boolean; special?: Special; left?: number; /** What the magic shield takes off a magic attack. */ block?: number }
 export interface BossView {
   title: string;
   kind: RoomKind | 'DOORS';
@@ -214,6 +225,10 @@ export interface BossView {
   minions?: Minion[];
   ground?: Ground[];
   charge?: Charge;
+  /** The first dart of this turn only has to be close to something. */
+  circle?: RingAttack;
+  /** The same, when the latest dart was that one. */
+  landed?: RingAttack;
   /** The weapons everybody owns, and the one they fight with. */
   arms?: { own: Arm[]; hand?: Arm }[];
   /** With health points: what everybody has, and what it was at most. */
@@ -268,6 +283,7 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
   const wild = rules.rings !== undefined;
   const tricky = rules.steps !== undefined;
   const moody = tricky && !!rules.moods;
+  const order = rules.magic ? STEPS : OLD_STEPS;
   /** What a heart is worth: everything that gives or takes one counts in these. */
   const heart = rules.hp ? Math.max(5, Math.round(rules.lives / 20) * 5) : 1;
   const [rares, epics] = wild ? [RARES, EPICS] : [OLD_RARES, OLD_EPICS];
@@ -328,6 +344,11 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
   /** Its trick for this turn, and after how many darts it comes (-1: not at all). */
   let trick: Trick | undefined;
   let trickAt = -1;
+  /** Where the first dart has to be, the turn of the last such attack, and how many darts ago one had a position. */
+  let circle: RingAttack | undefined;
+  let landed: RingAttack | undefined;
+  let circled = 0;
+  let unseen = Infinity;
   /** An angry one strikes in the middle of a turn only once. */
   let countered = false;
   /** Who went down in this turn. */
@@ -352,7 +373,7 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
   const step = () => (deep ? at % FLOOR!.length : at);
   /** The fights before this one. */
   const fights = () => floor() * FIGHTS + Math.floor(step() / 2);
-  const can = (s: Step) => !rules.steps || !rooms || stepAt(s, rules.floors!) <= fights();
+  const can = (s: Step) => !rules.steps || !rooms || stepAt(s, rules.floors!, order) <= fights();
   /** Numbers where a dart does nothing to the monster. */
   const slips = (): readonly number[] => (gone || minions.some((m) => m.ward) ? EVERYWHERE : aloft ? LOW : nature?.slips === 'SIDE' ? SIDES[1 - side]!
     : monster?.parts ? AROUND.filter((s) => !monster!.parts!.some((x) => x.hp && reaches(x, s))) : []);
@@ -365,7 +386,7 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
     doors = undefined;
     [bet, charge, nature, minions, ground, stolen, rounds, arming] = [undefined, undefined, undefined, [], [], [], 0, 0];
     [game, play, sack, lasted, gone, trickAt] = [undefined, undefined, [], 0, false, -1];
-    [lines, dazed, inked, aloft, cut] = [[], 0, 0, 0, []];
+    [lines, dazed, inked, aloft, cut, circled] = [[], 0, 0, 0, [], 0];
     turns = k === 'PRISON' || k === 'GAME' ? 1 : standing().length;
     monster = undefined;
     if (k !== 'FIGHT' && k !== 'ELITE') return;
@@ -379,7 +400,7 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
     const own = { ...(tricky ? NATURE : OLD_NATURE)[who.id]!, ...(moody && MOODS[who.id]) };
     /** The very first fight is without weapons. */
     const first = !!rules.steps && !!rooms && !fights();
-    const tough = tricky ? TRICKY.toughness[rules.level] * (own.frail ?? 1) * (first ? TRICKY.first : 1) * (own.heads ? MOODY.headed : 1) * (rules.spares ? MOODY.spares : 1) : wild ? WILD.toughness[rules.level] : 1;
+    const tough = tricky ? TRICKY.toughness[rules.level] * (own.frail ?? 1) * (first ? TRICKY.first : 1) * (own.heads ? MOODY.headed : 1) * (rules.spares ? MOODY.spares : 1) * (rules.magic ? TRICKY.eased : 1) * (rules.circles && own.rings && unseen < TRICKY.unseen ? TRICKY.measured : 1) : wild ? WILD.toughness[rules.level] : 1;
     const hp = Math.round(n ** (deep ? 0.8 : 0.9) * health * tough / 5) * 5;
     monster = { ...who, ...(elite && { name: `Elite ${who.name.toLowerCase()}` }), ...(deep && { trait }), hp, max: hp, angry: false };
     if (!wild) return;
@@ -416,7 +437,7 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
   const choosesArm = (i: number) => life[i]! > 0 && arms[i]!.length !== 1;
   /** Before every turn: what the monster is up to, the weak spot, and what lies on the board. */
   const begin = (fresh: boolean) => {
-    [strike, choice, combo, sick] = [undefined, undefined, undefined, false];
+    [strike, choice, combo, sick, circle] = [undefined, undefined, undefined, false, undefined];
     slots = cursed[current] ? 2 : 3;
     if (play) play = nextTurn(play, turns, rand);
     if (kind === 'DOORS' || bet || play) return void (items = []);
@@ -510,15 +531,16 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
   /** What an attack of the monster (or the spikes of a vault) does to whom. */
   const aim = (special?: Special): Strike => {
     const angry = !!monster?.angry;
+    const sure = special === 'CRUSH' || special === 'MAGIC';
     const roll = rand();
     // Poison and curses pick one; the rest may hit everybody.
-    const everyone = !!monster && special !== 'POISON' && special !== 'CURSE' && special !== 'CRUSH' && roll < level.everyone + (monster.trait === 'SWARM' ? 0.2 : 0);
+    const everyone = !!monster && special !== 'POISON' && special !== 'CURSE' && !sure && roll < level.everyone + (monster.trait === 'SWARM' ? 0.2 : 0);
     const twice = special === 'TWICE';
-    const heavy = special === 'CRUSH' || !!monster && !everyone && !twice && roll > (nature?.slow ? -1 : 1) - level.heavy - (angry ? 0.2 : 0) - (monster.trait === 'FURY' ? 0.2 : 0) - 0.1 * floor();
+    const heavy = sure || !!monster && !everyone && !twice && roll > (nature?.slow ? -1 : 1) - level.heavy - (angry ? 0.2 : 0) - (monster.trait === 'FURY' ? 0.2 : 0) - 0.1 * floor();
     const size = Math.max(1, level.zone - Number(angry)) + Number(twice) + (count(current, 'BOOTS') && rand() < 0.5 ? 1 : 0);
     const clear = freeRun(size, blocked());
-    // Nobody dodges a crushing one.
-    const zone = special === 'CRUSH' ? [] : clear.length ? clear : freeRun(size, []);
+    // Nobody dodges a crushing one, or magic.
+    const zone = sure ? [] : clear.length ? clear : freeRun(size, []);
     const name = monster ? monster.moves[everyone ? 1 : heavy ? 2 : 0] : 'Spikes';
     const rest = { name, everyone, zone, dodged: false, special, left: twice ? 2 : 1 };
     // Some grow while the fight lasts.
@@ -529,9 +551,16 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
     return { ...rest, damage: Math.round(low * power), upTo: Math.round(high * power) };
   };
   const safe = () => !strike || strike.dodged;
-  /** With `steps`: an attack of the monster, before a turn or in the middle of it. */
-  const attack = () => {
+  /** With `steps`: an attack of the monster, before a turn (`early`) or in the middle of it. */
+  const attack = (early = false) => {
     const m = monster!;
+    // Magic takes two darts to stop, so it needs a whole turn.
+    const magic = early && rules.magic && slots === 3 && !nature!.sure && can('MAGIC') && rand() < TRICKY.magic ? freeRun(level.zone, blocked()) : [];
+    if (magic.length) {
+      strike = { ...aim('MAGIC'), name: 'Dark magic' };
+      items.push(...magic.map((segment) => ({ kind: 'RUNE' as const, segment, extra: true as const })));
+      return;
+    }
     const special = nature!.sure ? m.special
       : rand() >= TRICKY.special[rules.level] + (m.angry ? TRICKY.angrySpecial : 0) ? undefined
         : can('SPECIAL') && (!m.special || rand() < WILD.surprise) ? pickOne(rand, SPECIALS) : m.special;
@@ -547,9 +576,12 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
     const clear = freeRun(level.zone, [...(safe() ? [] : strike!.zone), ...blocked(), ...items.map((x) => x.segment)]);
     items.push(...clear.map((segment) => ({ kind: 'CURE' as const, segment, extra: true as const })));
   };
+  /** Never locked or on fire: the only thing that helps against magic. */
+  const vital = () => (strike?.special === 'MAGIC' ? items.filter((x) => x.extra && x.kind === 'RUNE').map((x) => x.segment) : []);
+  const open20 = () => AROUND.filter((s) => !blocked().includes(s) && !vital().includes(s));
   /** The numbers the thrower would like to hit: one to dodge with, and the good things. */
   const wanted = (kinds: ItemKind[], dodge: boolean) => [...(safe() || !dodge || rand() < 0.35 ? [] : some(strike!.zone, 1)), ...some(items.filter((x) => kinds.includes(x.kind)).map((x) => x.segment), 2), ...freeRun(1, [...blocked(), ...items.map((x) => x.segment)])]
-    .filter((s) => !blocked().includes(s)).slice(0, WILD.ground[rules.level]);
+    .filter((s) => open20().includes(s)).slice(0, WILD.ground[rules.level]);
   const cover = (on: number[], what: Ground['kind']) => { ground = [...ground, ...on.map((segment) => ({ segment, kind: what }))].slice(-WILD.grounds); };
   const web = () => {
     const on = wanted(['CURE', 'HEART', 'SHIELD', 'WEAK', 'CHEST', 'JEWEL', 'RUNE'], true);
@@ -590,11 +622,11 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
       const on = web();
       if (on.length) text = opens(on);
     } else if (m.does === 'BOULDERS') {
-      const on = some(AROUND.filter((s) => !blocked().includes(s)), MOODY.boulders);
+      const on = some(open20(), MOODY.boulders);
       cover(on, 'LOCK');
       text = opens(on);
     } else if (m.does === 'FIRE') {
-      const on = some(AROUND.filter((s) => !blocked().includes(s)), MOODY.fires);
+      const on = some(open20(), MOODY.fires);
       cover(on, 'FIRE');
       text = `${and(on)}: still good, but it burns you`;
     } else if (m.does === 'VENOM') {
@@ -678,9 +710,15 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
       const special = monster && rand() < WILD.special[rules.level] + (angry ? WILD.angrySpecial : 0) ? (rand() < WILD.surprise ? pickOne(rand, OLD_SPECIALS) : monster.special) : undefined;
       strike = aim(special);
     }
-    const strikes = tricky && monster && !gone && !dazed && !charge?.flees && ((angry && !nature?.slow) || rand() < level.strikes * (rules.hp ? HP.strikes : 1) * (nature?.slow ? 0.55 : 1));
-    if (strikes) attack();
-    const crush = tricky ? items.filter((x) => x.extra && x.kind === 'SHIELD') : [];
+    if (tricky && rules.circles && nature?.rings && unseen < TRICKY.unseen && lasted > circled + 1 && slots === 3 && !gone && !dazed && !charge?.flees && rand() < TRICKY.circle) {
+      circle = ringAttack(nature.rings, rules.level, !!rules.hp, rules.hp ? Math.max(1, Math.round(max[p]! / 10)) : 1);
+      // One attack is enough for this turn.
+      [circled, countered] = [lasted, true];
+    }
+    const strikes = tricky && monster && !circle && !gone && !dazed && !charge?.flees && ((angry && !nature?.slow) || rand() < level.strikes * (rules.hp ? HP.strikes : 1) * (nature?.slow ? 0.55 : 1));
+    if (strikes) attack(true);
+    // The shields against this attack.
+    const crush = tricky ? items.filter((x) => x.extra) : [];
     const zone = strike?.zone ?? [];
     const filled = fresh || !monster;
     const lying = filled ? [] : items.filter((x) => x.kind !== 'WEAK' && !x.extra);
@@ -699,7 +737,7 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
     const taken = () => [...zone, ...(combo?.zone ?? []), ...items.map((x) => x.segment), ...blocked()];
     items = [...keep, ...crush];
     conjure(fresh, taken);
-    if (monster && slots === 3 && can('COMBO') && !gone && rand() < WILD.combo) {
+    if (monster && slots === 3 && !circle && can('COMBO') && !gone && rand() < WILD.combo) {
       const first = freeRun(level.zone, [...taken(), ...slips()]);
       if (first.length) combo = { step: 0, zone: first };
     }
@@ -713,7 +751,7 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
     const luck = Array.from({ length: Math.min(4, count(p, 'CLOVER')) }, () => pickOne(rand, GOOD));
     if (luck.length) items.push(...placeItems(rand, luck, taken()).map((x) => ({ ...x, extra: true as const })));
     trickAt = -1;
-    if (!tricky || !monster || !nature?.tricks || gone) return;
+    if (!tricky || !monster || !nature?.tricks || gone || circle) return;
     trick = pickOne(rand, nature.tricks);
     // Its first turn shows what it can do. What changes your plan comes after the first dart more often.
     const first = lasted === 1;
@@ -816,7 +854,13 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
       return 0;
     }
     let rest = amount;
-    if (tricky && shield[i] && s.special !== 'PIERCE') {
+    if (s.special === 'MAGIC') {
+      const stopped = Math.min(amount, s.block ?? 0);
+      rest -= stopped;
+      // What it did not need stays as a shield.
+      shield[i] = Math.max(shield[i]!, (s.block ?? 0) - stopped);
+      if (stopped) fx({ kind: 'BLOCK', who: names[i]!, big: rest ? `${stopped} blocked` : 'Blocked', text: rest ? 'The rest goes through' : 'The magic shield stops it', say: '' });
+    } else if (tricky && shield[i] && s.special !== 'PIERCE') {
       // A shield stops a whole attack (one of two, if it strikes twice); with health points it is used up bit by bit.
       const stopped = rules.hp ? Math.min(shield[i]!, amount) : Math.min(shield[i]!, s.left || 1);
       shield[i] = shield[i]! - stopped;
@@ -985,6 +1029,8 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
     stats[p]!.darts++;
     latest = { dart: d, visit, leg: visits };
     const seg = d.segment;
+    unseen = d.x === undefined ? unseen + 1 : 0;
+    landed = circle;
     let done = visit.darts.length === slots;
     let next: RoomKind | 'LEAVE' | null = null;
     /** The darts are thrown. */
@@ -1091,6 +1137,18 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
         fx({ kind: 'TRAP', who: GAME[play.id].name, big: 'All gone', text: `${names[p]} misses`, say: 'You lose the game', icon: GAME[play.id].icon });
         next = 'LEAVE';
       } else if (after.hit) fx({ kind: 'HIT', who: names[p]!, big: play.id === 'LUCK' ? PRIZES[prize]! : `${play.done} of ${play.need}`, text: play.id === 'LUCK' ? 'Go on, or stop here' : '', say: '', icon: GAME[play.id].icon });
+    } else if (circle) {
+      // This dart does nothing else.
+      const { name, left } = circle;
+      const band = bandAt(circle, d);
+      circle = undefined;
+      const amount = band ? band.damage : life[p]! > left ? life[p]! - left : life[p]!;
+      if (!amount) fx({ kind: 'DODGE', who: names[p]!, big: 'Unharmed', text: `${name}: close enough`, say: '', icon: monster!.icon });
+      else {
+        const lost = hurt(p, { name, damage: amount, everyone: false, zone: [], dodged: false }, amount);
+        if (lost) fx({ kind: 'HURT', who: names[p]!, big: `-${lost}`, text: band ? name : `${name}: off the board`, say: '', icon: monster!.icon });
+      }
+      done ||= !life[p];
     } else if (tricky && ground.some((g) => g.segment === seg && g.kind === 'LOCK')) {
       // Whatever lies there has to wait for the next dart.
       ground = ground.filter((g) => g.segment !== seg);
@@ -1102,8 +1160,10 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
         rune[p] = false;
         // With hearts a single stops one, a double two and a triple three.
         const holds = rules.hp ? dartPoints(d) : seg === 50 ? 2 : d.multiplier;
-        shield[p] = Math.max(shield[p]!, holds);
-        fx({ kind: holds ? 'SHIELD' : 'TRAP', who: names[p]!, big: holds ? `Shield ${holds}` : 'No shield', text: holds ? `Takes ${rules.hp ? holds : holds > 1 ? `${holds} hearts` : 'a heart'} off the next attack` : 'The magic is gone', say: '', icon: 'magic-shield' });
+        const now = strike?.special === 'MAGIC' && !strike.dodged;
+        if (now) strike = { ...strike!, block: Math.max(strike!.block ?? 0, holds) };
+        else shield[p] = Math.max(shield[p]!, holds);
+        fx({ kind: holds ? 'SHIELD' : 'TRAP', who: names[p]!, big: holds ? `Shield ${holds}` : 'No shield', text: holds ? `Takes ${rules.hp ? holds : holds > 1 ? `${holds} hearts` : 'a heart'} off the ${now ? strike!.name.toLowerCase() : 'next attack'}` : 'The magic is gone', say: '', icon: 'magic-shield' });
       }
       if (strike && !strike.dodged && strike.zone.includes(seg)) {
         const due = strike.left ?? 1;
@@ -1240,13 +1300,15 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
         drop(p, amount);
       }
     }
-    if (strike && !strike.dodged && strike.special !== 'CRUSH' && spare[p] && !next && over === undefined) {
+    if (strike && !strike.dodged && strike.special !== 'CRUSH' && strike.special !== 'MAGIC' && spare[p] && !next && over === undefined) {
       const used = Math.min(spare[p]!, strike.left ?? 1);
       const left = (strike.left ?? 1) - used;
       spare[p]! -= used;
       strike = { ...strike, left, dodged: !left };
       fx({ kind: 'DODGE', who: names[p]!, big: 'Spare dodge', text: left ? 'But it strikes twice' : 'The attack misses', say: '' });
     }
+    // Something else stopped the magic: the shield is for the next attack.
+    if (strike?.block && (strike.dodged || next)) shield[p] = Math.max(shield[p]!, strike.block);
     if (strike && !strike.dodged && !next && over === undefined) {
       const s = strike;
       const aimed = s.everyone ? standing() : [p].filter((i) => life[i]);
@@ -1385,18 +1447,21 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
   /** With floors, the map shows the one the team is on. */
   const map = on ? rooms!.slice(at - step(), at - step() + FLOOR!.length) : rooms;
   /** Under the ink everything looks the same, except what has to help right now. */
-  const shown = inked ? items.map((x): BoardItem => (x.extra ? x : { kind: 'INK', segment: x.segment })) : items;
+  const shown = circle ? [] : inked ? items.map((x): BoardItem => (x.extra ? x : { kind: 'INK', segment: x.segment })) : items;
   const aims: ColouredAim[] = kind === 'DOORS'
     ? [...[LEFT, RIGHT].flatMap((half, side) => lit(half, DOOR_COLOR[side]!)), ...(wild ? lit(WALL, PRISON_COLOR) : [])]
     : choice ? choice.options.flatMap((o) => lit(o.segments, o.color))
       : play ? play.targets.flatMap((t) => lit(t.segments, t.color))
+      : circle ? []
       : [...lit(minions.map((m) => m.segment), MINION_COLOR), ...ground.map(({ segment, kind: k }): ColouredAim => ({ segment, ring: 0, color: GROUND_LOOK[k].color })), ...(strike && !strike.dodged ? lit(strike.zone, DODGE_COLOR) : []), ...(combo ? lit(combo.zone, COMBO_COLOR) : []), ...itemAims(shown)];
   const hint = kind === 'DOORS' ? wild ? 'Choose a door, left or right' : `Choose a door: left half ${ROOM[doors![0]].name}, right half ${ROOM[doors![1]].name}`
     : choice ? choice.title
       : bet ? `${bet.points - bet.scored} more points in ${bet.left} visit${bet.left === 1 ? '' : 's'}`
       : play ? play.id === 'RATS' ? `Hit the rats: ${play.need - play.done} to go` : `Hit ${or(play.targets[0]!.segments)}${play.targets[1] ? ', or stop on the left side' : ''}`
+        : circle ? `${circle.name}! First dart: as close to ${RING_AIM[circle.at].label} as you can`
         : combo?.step ? `Combo ${combo.step} of 3! Now hit ${or(combo.zone)}`
           : strike && !strike.dodged && strike.special === 'CRUSH' ? `${strike.name}! ${shield[current] ? 'Your shield will stop it' : 'Nobody can dodge it: hit a shield'}`
+          : strike && !strike.dodged && strike.special === 'MAGIC' ? `${strike.name}! ${rune[current] ? `Now the next dart: ${rules.hp ? 'its points are your shield' : 'single 1, double 2, triple 3 hearts'}` : strike.block ? `Your magic shield takes ${strike.block} off it` : `Hit a magic shield on ${or(vital())}`}`
           : strike && !strike.dodged ? `${strike.name}${strike.everyone ? ' at everybody' : ''}! Hit ${or(strike.zone)}${strike.left === 2 ? ' twice' : ''}${spare[current] ? ', or use a spare dodge' : ' to dodge'}`
             : combo ? `Combo! Hit ${or(combo.zone)}, then follow it with all three darts`
               : tricky && sick ? `Hit ${or(items.filter((x) => x.kind === 'CURE').map((x) => x.segment))} to cure the poison`
@@ -1434,8 +1499,8 @@ export function bossView({ config, darts }: { config: FfaConfig; darts: FfaDart[
     gear: names.map((_, i): Gear[] => [...(weapon[i] ? [weapon[i]!] : []), ...(shield[i] ? ['SHIELD' as const] : []), ...(spare[i] ? ['DODGE' as const] : []), ...(rune[i] ? ['RUNE' as const] : []), ...(poison[i] ? ['POISON' as const] : []), ...(cursed[i] ? ['CURSE' as const] : [])]),
     boss: {
       title, kind, monster: monster && moody ? { ...monster, lines: nature?.heads ? (monster.angry ? [] : [{ text: 'Kill a head, and the others strike at once' }]) : lines.map((m) => ({ at: Math.floor(m.at * full), text: m.next })) } : monster, strike, doors, rooms: map, at: step(), won: over, damage, ...(deep && { relics, floor: on }),
-      ...(wild && { choice, bet, combo, minions, ground, charge, arms: arms.map((own, i) => ({ own, hand: hand[i] })) }), ...(rules.hp && { health: life.map((now, i) => ({ now, max: max[i]! })) }), ...((rules.hp || tricky) && { block: shield }), ...(rules.spares && { spare }),
-      ...(tricky && { slips: monster && !choice && !minions.some((m) => m.ward) ? [...slips()] : [], ...(moody && { dazed: dazed > 0 }), gone: gone && !!monster && !choice, game: game && GAME[game], play, news: rules.steps && rooms && monster ? STEPS.filter((s) => stepAt(s, rules.floors!) === fights()) : [] }),
+      ...(wild && { choice, bet, combo, minions, ground, charge, circle, landed, arms: arms.map((own, i) => ({ own, hand: hand[i] })) }), ...(rules.hp && { health: life.map((now, i) => ({ now, max: max[i]! })) }), ...((rules.hp || tricky) && { block: shield }), ...(rules.spares && { spare }),
+      ...(tricky && { slips: monster && !choice && !minions.some((m) => m.ward) ? [...slips()] : [], ...(moody && { dazed: dazed > 0 }), gone: gone && !!monster && !choice, game: game && GAME[game], play, news: rules.steps && rooms && monster ? order.filter((s) => stepAt(s, rules.floors!, order) === fights()) : [] }),
     },
   };
 }
