@@ -179,6 +179,7 @@ Passed the unit tests and browser tests (Playwright) with a simulated board and 
 - [ ] 10.21 Admin > Settings > Visibility > **Stage: dartboard in the middle**: play a 1v1 and a 2v2 with AutoDarts on the projector; the markers sit where the darts really are, the blue / yellow / pink checkout colours are easy to tell apart from the oche, and the last visits are readable
 - [ ] 10.22 Sound in clips: Replays > **Find microphones**, pick the webcam's one, score a checkout and shout for 8 seconds; the saved clip has the shouting in step with the picture, Stage plays the replay without it, and the clip shared to a phone is silent
 - [ ] 10.23 **Save as one video** and **Export as one file** in Brave while recording: an MP4 with sound lands in Downloads and plays on a phone
+- [ ] 10.24 **Restart board** (in the AutoDarts bar, in every game): when AutoDarts still waits for darts that are gone, take all darts out, press it once, and after a few seconds it says Ready and sees the next dart
 
 ## Done
 

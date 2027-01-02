@@ -35,7 +35,7 @@ Throw in the order the scorer shows. AutoDarts follows three darts at a time, so
 
 Choose **Manual**, use **Undo** back to the error, then enter the correct darts on the normal keypad. If the detector misses a dart completely, enter the missing dart or miss manually. Finish the visit before switching back. A fourth dart from a power card may need manual entry. Undo remains available after checkout until the match is finalized. Correction updates Darts Go only.
 
-If the board stays in takeout, clear it completely, stop and restart detection, then wait for Ready. Check the last visit before resuming after any interruption. Switching to Manual leaves Desktop detection running. **Stop detection** stops it for other AutoDarts users too.
+If the board stays in takeout, clear it completely, press **Restart board** in the AutoDarts bar (it stops detection and starts it again), then wait for Ready. Check the last visit before resuming after any interruption. Switching to Manual leaves Desktop detection running. **Stop detection** stops it for other AutoDarts users too.
 
 ## Free-for-all handicaps
 

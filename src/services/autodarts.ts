@@ -13,6 +13,18 @@ export async function setDetection(command: 'start' | 'stop') {
   if (!r.ok) throw Error('AutoDarts refused.');
 }
 
+/** Stop and start again: the way out when the board still waits for darts that are gone. */
+export async function restartDetection(wait = 500) {
+  await setDetection('stop');
+  // It needs a moment to stop. Start in any case: a board that stays off is worse.
+  for (let i = 0; i < 10; i++) {
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    const state = await fetch(BOARD + '/api/state', { cache: 'no-store', signal: AbortSignal.timeout(2000) }).then((r) => r.json()).catch(() => null);
+    if (state?.running === false) break;
+  }
+  await setDetection('start');
+}
+
 export function parseDart(value: unknown): DartInput | null {
   if (!value || typeof value !== 'object') return null;
   const d = value as Record<string, unknown>;

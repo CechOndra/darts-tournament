@@ -7,6 +7,7 @@ import { boardGame, boardTurn, bullTurn, isAutoBoard } from '../../services/boar
 import { throwDart } from '../../services/matchOps.ts';
 import { lastDartId } from '../../services/replayMoment.ts';
 import { ReplayControls, type DartSpot } from './ReplayControls.tsx';
+import { RestartDetection } from './RestartDetection.tsx';
 import { useAutoDarts, type BoardMode } from './useAutoDarts.ts';
 
 // The game this scorer chose to score by hand. Survives a refresh, ends with the game.
@@ -90,6 +91,7 @@ export function BoardControls() {
       {mode !== 'Manual' && <>
         <span role="status" className={status === 'Ready' ? 'text-accent-primary' : 'text-accent-warning'}>{status}</span>
         <span className="font-mono">{recent.slice(-3).join(' ')}</span>
+        <RestartDetection />
         <Button size="sm" onClick={() => select('Manual')}>{assigned ? 'Manual this game' : 'Manual'}</Button>
       </>}
       {problem && <span role="alert" className="text-accent-warning">{problem}</span>}
@@ -111,7 +113,7 @@ export function BoardControls() {
               <Button onClick={() => void detection('start')}>Start detection</Button>
               <Button onClick={() => void detection('stop')}>Stop detection</Button>
             </div>
-            <p>These controls affect AutoDarts Desktop. If Clear board persists with no darts, stop and restart detection on the empty board.</p>
+            <p>These controls affect AutoDarts Desktop. If it still says Clear board with no darts in it, press Restart board in the bar.</p>
           </>}
           <p>Wrong score? Choose Manual, undo back to the error, and re-enter the correct darts. Finish the visit, clear the board and resume Auto. Manual leaves Desktop running.</p>
           {problem && <p role="alert">{problem}</p>}

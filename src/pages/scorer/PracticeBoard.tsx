@@ -4,6 +4,7 @@ import { Button } from '../../components/ui.tsx';
 import type { DartInput } from '../../engine/scoring.ts';
 import type { BoardTurn } from '../../services/boardTurn.ts';
 import { recallAutoBoard } from '../../services/boardTurn.ts';
+import { RestartDetection } from './RestartDetection.tsx';
 import { useAutoDarts, type BoardMode } from './useAutoDarts.ts';
 
 /** AutoDarts for games that live on this screen only. `score` must update the game before it returns. */
@@ -15,6 +16,6 @@ export function PracticeBoard({ turn, score }: { turn: (clear: boolean) => Board
     <Button size="sm" icon={Crosshair} aria-pressed={auto} variant={auto ? 'gold' : 'secondary'} onClick={() => setMode(auto ? 'Manual' : 'Auto')}>
       {auto ? 'AutoDarts on' : 'AutoDarts'}
     </Button>
-    {auto && <><span role="status">{status}</span><span className="font-mono">{recent.slice(-3).join(' ')}</span></>}
+    {auto && <><span role="status">{status}</span><span className="font-mono">{recent.slice(-3).join(' ')}</span><RestartDetection /></>}
   </span>;
 }

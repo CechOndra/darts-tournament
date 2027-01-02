@@ -45,6 +45,8 @@ export function useAutoDarts(mode: BoardMode, handlers: Handlers) {
           started = true;
           void setDetection('start').catch(() => undefined);
         }
+        // Whoever stops it later means it.
+        started ||= board.running;
         const key = turnKey(board.status === 'throw' && board.throws.length === 0);
         if (key === 'incomplete') {
           tracker.reset();

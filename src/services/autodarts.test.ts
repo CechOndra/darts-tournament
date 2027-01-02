@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dartLabel, type DartInput } from '../engine/scoring.ts';
-import { BoardVisit, dartPosition, parseDart } from './autodarts.ts';
+import { BoardVisit, dartPosition, parseDart, restartDetection } from './autodarts.ts';
 
 const single = (segmentNumber: number) => ({ segmentNumber, multiplier: 1 });
 const triple = { segmentNumber: 20, multiplier: 3 };
@@ -12,6 +12,31 @@ function board() {
     visit.accept({ running: true, status, throws: darts }, key, submit);
   return { send, scores, visit };
 }
+
+describe('restarting detection', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  /** An AutoDarts that needs a few questions until it has stopped. */
+  const desktop = (slow: number) => {
+    const calls: string[] = [];
+    let asked = 0;
+    vi.stubGlobal('fetch', async (url: string) => {
+      const what = url.split('/api/')[1]!;
+      if (what !== 'state') calls.push(what);
+      return { ok: true, json: async () => ({ running: ++asked <= slow }) };
+    });
+    return { calls, asked: () => asked };
+  };
+  it('stops, waits until it has stopped, and starts', async () => {
+    const d = desktop(2);
+    await restartDetection(0);
+    expect([d.calls, d.asked()]).toEqual([['stop', 'start'], 3]);
+  });
+  it('starts again even when it never says that it has stopped', async () => {
+    const d = desktop(99);
+    await restartDetection(0);
+    expect(d.calls).toEqual(['stop', 'start']);
+  });
+});
 
 describe('AutoDarts local feed', () => {
   it('converts real outside misses, bulls, bouncers and rejects ambiguous detections', () => {
