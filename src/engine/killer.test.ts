@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ffaCallerLines } from './caller.ts';
 import { ffaEvents, ffaRestart, ffaThrow, ffaUndo, ffaView, newFfa, type FfaGame } from './ffa.ts';
-import type { ItemKind } from './ffaFx.ts';
+import type { ItemKind, Weapon } from './ffaFx.ts';
 import type { KillerRules } from './killer.ts';
 import type { DartInput, Multiplier } from './scoring.ts';
 import { createEmptyState } from './state.ts';
@@ -63,7 +63,7 @@ describe('killer with its options', () => {
       const weapon = ffaView(armed).gear![0]![0]!;
       seen.add(weapon);
       const hit = play(armed, ...pass, ...pass, S(5));
-      expect(ffaView(hit).scores).toEqual({ SWORD: ['4♥', '3♥', '5♥'], BOMB: ['4♥', '4♥', '4♥'], FANGS: ['5♥', '4♥', '5♥'], SHIELD: [] }[weapon]);
+      expect(ffaView(hit).scores).toEqual({ SWORD: ['4♥', '3♥', '5♥'], BOMB: ['4♥', '4♥', '4♥'], FANGS: ['5♥', '4♥', '5♥'], SHIELD: [] }[weapon as Weapon | 'SHIELD']);
       expect(ffaView(hit).gear![0]).toEqual([]);
     }
     expect(seen.size).toBe(3);

@@ -7,9 +7,9 @@ type ColouredAim = Aim & { color?: string };
 const colours = (aims: ColouredAim[], hit: (a: Aim) => boolean) => [...new Set(aims.filter(hit).map((a) => a.color ?? GOLD))];
 const lit = (aims: ColouredAim[], segment: number, ring: 1 | 2 | 3) => colours(aims, (a) => a.segment === segment && (a.ring === 0 || a.ring === ring));
 const bullLit = (aims: ColouredAim[], inner: boolean) => colours(aims, (a) => (a.segment === 25 && (a.ring === 0 || !inner)) || (a.segment === 50 && inner));
-/** A flat dartboard with the beds to aim at lit up (gold unless the aim has its own colour) and everything else dimmed (`vivid`: nothing dimmed). */
-export function Dartboard({ aims, vivid = false, className = '' }: { aims: ColouredAim[]; vivid?: boolean; className?: string }) {
-  const dim = !vivid && aims.length > 0;
+/** A flat dartboard with the beds to aim at lit up (gold unless the aim has its own colour) and everything else dimmed (`vivid`: nothing dimmed; `dark`: a board of stone, where only the lit beds have a colour and nothing blinks). */
+export function Dartboard({ aims, vivid = false, dark = false, className = '' }: { aims: ColouredAim[]; vivid?: boolean; dark?: boolean; className?: string }) {
+  const dim = !vivid && !dark && aims.length > 0;
   const targets: { d: string; color: string; width: number }[] = [];
   const bed = (on: string[], base: string, [r0, r1]: readonly [number, number], a0: number, key: string) => {
     // A bed that several aims share is split between their colours. Thin rings get a thick outline to show on a small board.
@@ -19,8 +19,8 @@ export function Dartboard({ aims, vivid = false, className = '' }: { aims: Colou
   };
   const beds = ORDER.flatMap((seg, i) => {
     const a0 = i * 18 - 9;
-    const single = BLACK.has(seg) ? '#1f2937' : '#f3e8c8';
-    const ring = BLACK.has(seg) ? '#dc2626' : '#16a34a';
+    const single = BLACK.has(seg) ? (dark ? '#17171c' : '#1f2937') : dark ? '#3b3a40' : '#f3e8c8';
+    const ring = BLACK.has(seg) ? (dark ? '#7f1d1d' : '#dc2626') : dark ? '#14532d' : '#16a34a';
     return [
       bed(lit(aims, seg, 1), single, RINGS.inner, a0, `i${seg}`),
       bed(lit(aims, seg, 3), ring, RINGS.triple, a0, `t${seg}`),
@@ -40,7 +40,7 @@ export function Dartboard({ aims, vivid = false, className = '' }: { aims: Colou
         return circles.map((look, i) => <circle key={`${inner}${i}`} cx={C} cy={C} r={(inner ? RINGS.bull : RINGS.outerBull)[1]} {...look} />);
       })}
       {/* Targets last, so no other bed covers their outline. */}
-      {targets.map(({ d, color, width }) => <path key={d} d={d} fill={color} stroke={color} strokeWidth={width} strokeLinejoin="round" className="animate-pulse" />)}
+      {targets.map(({ d, color, width }) => <path key={d} d={d} fill={color} stroke={color} strokeWidth={width} strokeLinejoin="round" fillOpacity={dark ? 0.85 : 1} className={dark ? undefined : 'animate-pulse'} />)}
       {ORDER.map((seg, i) => {
         const [x, y] = polar(184, i * 18);
         const [on] = colours(aims, (a) => a.segment === seg);

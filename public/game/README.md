@@ -9,7 +9,7 @@ Sounds (`.mp3`): all from freesound.org, CC0 (public domain), cut to a few secon
 | `killer` | Somebody becomes a killer | 132874 |
 | `hit` | A life is taken | 547042 |
 | `out` | A player is eliminated | 431174 |
-| `heal` | Healing | 562292 |
+| `heal` | Healing, the poison is cured | 562292 |
 | `chest` | A chest is opened | 771164 |
 | `shield` | A shield is picked up | 411741 |
 | `block` | The shield blocks | 650573 |
@@ -25,4 +25,8 @@ Sounds (`.mp3`): all from freesound.org, CC0 (public domain), cut to a few secon
 | `down` | A player is down | 159408 |
 | `lost` | The team loses | 178876 |
 | `rare` | A rare item | 659677 |
-| `epic` | An epic item | 878617 |
+| `epic` | An epic item, a bet that is won | 878617 |
+| `poison` | Somebody is poisoned, and every turn with poison | 565145 |
+| `curse` | Somebody is cursed | 714563 |
+| `alarm` | The alarm on the board | 418705 |
+| `combo` | Three darts of a combo | 251759 |

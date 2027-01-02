@@ -49,6 +49,18 @@ export function callerLines(state: TournamentState, view: MatchView, visit: Visi
   return lines;
 }
 
+/** A line in pieces, so that names can be read by a voice that knows them. "X, you require 40" and "X, your throw" need no list. */
+export function splitNames(line: string, names: string[]): { text: string; name: boolean }[] {
+  const named = /^(.+?), (you require .+|your throw)$/.exec(line);
+  if (named) return [{ text: named[1]!, name: true }, { text: named[2]!, name: false }];
+  // The longest first: "Jan Novák" before "Jan".
+  const known = names.filter(Boolean).sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (!known.length) return [{ text: line, name: false }];
+  return line.split(new RegExp(`(?<![\\p{L}\\d])(${known.join('|')})(?![\\p{L}\\d])`, 'u'))
+    .map((text, i) => ({ text: text.trim(), name: i % 2 === 1 }))
+    .filter((x) => /[\p{L}\d]/u.test(x.text));
+}
+
 /** The same lines for a free-for-all visit; "you require" goes to whoever throws next. */
 export function ffaCallerLines(state: TournamentState, game: FfaGame, visit: FfaVisit): string[] {
   const view = ffaView(game);

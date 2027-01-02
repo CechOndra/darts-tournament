@@ -6,7 +6,7 @@ import type { MatchView } from '../../engine/match.ts';
 import type { TournamentState } from '../../engine/state.ts';
 import { playDartSound, playFxSound, playTennisSound } from '../../services/audio/darts.ts';
 import { playMemeAudio } from '../../services/memeAssets.ts';
-import { FX_MS } from './FxOverlay.tsx';
+import { useFxQueue } from './useFxQueue.ts';
 
 /** A short sound for each dart the scorer enters (which kinds: admin's choice). Not on undo, not on first load. */
 export function DartSounds({ state, view }: { state: TournamentState; view: MatchView | null }) {
@@ -21,8 +21,11 @@ export function DartSounds({ state, view }: { state: TournamentState; view: Matc
   // Killer and the monster game: the moments the darts brought, each with its sound.
   const events = state.ffa ? ffaEvents(state.ffa) : [];
   const heard = useRef(events.length);
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const now = useFxQueue(events);
+  useEffect(() => {
+    if (now && state.settings.visibility.dartSounds?.length) playFxSound(now.event.kind);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [now?.key]);
   const prev = useRef<{ key: string; count: number } | null>(null);
   useEffect(() => {
     const before = prev.current;
@@ -30,12 +33,7 @@ export function DartSounds({ state, view }: { state: TournamentState; view: Matc
     const fresh = events.slice(heard.current);
     heard.current = events.length;
     if (!before || !leg || !visit || !dart) return;
-    if (count !== before.count) timers.current.forEach(clearTimeout);
-    if (fresh.length && count > before.count) {
-      // In the rhythm of the pictures (FxOverlay).
-      if (state.settings.visibility.dartSounds?.length) timers.current = fresh.slice(-5).map((e, i) => setTimeout(() => playFxSound(e.kind), i * FX_MS));
-      return;
-    }
+    if (fresh.length && count > before.count) return; // heard with its picture, above
     // A new dart: one more than before (match: same visit with more darts, or the first dart of a later visit).
     const added = state.ffa ? count === before.count + 1 : before.key === key ? count > before.count : count === 1 && key !== before.key;
     // Ludo: sending somebody back to 0 gets its own sound, at once.

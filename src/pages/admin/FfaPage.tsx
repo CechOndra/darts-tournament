@@ -29,7 +29,7 @@ const GAMES: { value: 'X01' | FfaGameType; label: string; rules: string }[] = [
   { value: 'X01', label: 'X01', rules: 'Count down from the starting score to exactly 0.' },
   { value: 'KILLER', label: 'Killer', rules: `Everyone gets a random number and some lives (${KILLER_LIVES} in the classic game). Hit your own number to become a killer, then hit the others' numbers: each hit takes a life. The last one alive wins.` },
   { value: 'LUDO', label: 'Ludo', rules: `Count up to the target. Land on a score with the same last two digits as another player (145 and 245) and that player goes back to 0 and you get a point. Reach or pass the target, or get ${LUDO_POINTS} points, to win.` },
-  { value: 'BOSS', label: 'Monster (co-op)', rules: 'Everybody together against a monster. Every point is damage, and the weak spot counts three times. The monster aims at you before your turn: hit a blue number to dodge. Hit a chest for a weapon, a heart to heal whoever needs it most, a shield to block. Without hearts you are down until somebody hits a heart. You lose when everybody is down. Chests can hide rare items that you keep for the whole run: about 1 chest in 10, and always if you open it with a double or a triple.' },
+  { value: 'BOSS', label: 'Monster (co-op)', rules: 'Everybody together against a monster. First a dart chooses your weapon. Every point is damage, and the weak spot counts three times. The monster aims at you before your turn: hit a blue number to dodge. Every monster fights in its own way: some call small enemies onto the board, lock numbers or set them on fire. Big attacks build up, and only enough damage in time stops them. Without health you are down until somebody hits a heart. You lose when everybody is down. The stage screen shows what every number does.' },
   { value: 'TENNIS', label: 'Tennis', rules: 'Two players, three darts per turn. The server hits any of 15 to 20 or the bull, and the receiver has to hit the same number. From then on the number goes up by one with every hit: the server needs one higher, then the receiver one higher than that, and so on (bull after 20, 15 after the bull). Miss with all three darts and the other player gets the point: 15, 30, 40, game, with deuce and advantage. Any part of the number counts, unless you turn on respect below. The serve changes every game.' },
 ];
 
@@ -201,7 +201,8 @@ export function FfaPage({ onStarted }: { onStarted: (id: string, pin: string) =>
           {() => <SegmentedControl ariaLabel="Each leg goes on until" value={places} options={Array.from({ length: seats.length - 1 }, (_, i) => ({ value: i + 1, label: i ? `${i + 1} finish` : 'Somebody wins' }))} onChange={setPlaces} />}
         </Field>
       )}
-      <Field label="Stage layout" hint="You can switch it during the game too.">{() => <SegmentedControl ariaLabel="Stage layout" value={look} options={FFA_STAGE_OPTIONS} onChange={setLook} />}</Field>
+      {/* The monster game has a stage of its own. */}
+      {game !== 'BOSS' && <Field label="Stage layout" hint="You can switch it during the game too.">{() => <SegmentedControl ariaLabel="Stage layout" value={look} options={FFA_STAGE_OPTIONS} onChange={setLook} />}</Field>}
       <fieldset className="space-y-1">
         <legend className="mb-1 font-display text-sm tracking-widest text-text-muted uppercase">Extras</legend>
         {x01 && <Toggle label="Counts in statistics" description="Off = just for fun: it stays out of the free-for-all statistics by default." checked={ranked} onChange={setRanked} />}

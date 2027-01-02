@@ -131,7 +131,7 @@ describe('rare items', () => {
   });
 
   it('every item has a picture name and a text, and epic ones are kept apart', () => {
-    expect([RARES.length, EPICS.length]).toEqual([10, 4]);
+    expect([RARES.length, EPICS.length]).toEqual([10, 5]);
     for (const r of [...RARES, ...EPICS]) expect(RELIC[r].icon && RELIC[r].text).toBeTruthy();
   });
 });

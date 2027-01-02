@@ -53,18 +53,43 @@ export function Photo({ name, src, size }: { name: string; src: string | null; s
   return <span className="shrink-0 [&_img]:h-full! [&_img]:w-full!" style={{ width: px(size), height: px(size) }}><Avatar name={name} src={src} /></span>;
 }
 
+/** A picture on a part of the board (the middle of its numbers): how big, how far out, how many hits it still takes (of how many), and a number in its corner. */
+export interface BoardMark { segments: number[]; icon: string; color: string; size?: number; at?: number; pips?: [number, number]; badge?: string }
+
 /** The board with the first dart of each finish lit in its colour, what lies on it, and this visit's darts as numbered markers. */
-export function StageDartboard({ lines, darts, aims, items }: { lines: CheckoutLine[]; darts: FfaDart[]; aims?: ColouredAim[]; items?: BoardItem[] }) {
+export function StageDartboard({ lines, darts, aims, items, marks, dark = false }: { lines: CheckoutLine[]; darts: FfaDart[]; aims?: ColouredAim[]; items?: BoardItem[]; marks?: BoardMark[]; dark?: boolean }) {
   return (
     <div className="relative aspect-square h-full">
-      <Dartboard aims={aims ?? lines.map(({ type, route }) => ({ ...exact(route.darts[0]!), color: ROUTE_COLOR[type] }))} vivid className="h-full w-full" />
+      <Dartboard aims={aims ?? lines.map(({ type, route }) => ({ ...exact(route.darts[0]!), color: ROUTE_COLOR[type] }))} vivid={!dark} dark={dark} className="h-full w-full" />
       <svg viewBox="0 0 400 400" className="absolute inset-0 h-full w-full" aria-hidden>
-        {items?.map(({ kind, segment }) => {
+        {items?.map(({ kind, segment, ring }) => {
           const [x, y] = polar(134, ORDER.indexOf(segment) * 18);
           return (
             <g key={`${kind}${segment}`}>
               <circle cx={x} cy={y} r={19} fill="#0f172a" stroke={ITEM[kind].color} strokeWidth={3} />
               <image href={gameIconUrl(ITEM[kind].icon)} x={x - 13} y={y - 13} width={26} height={26} />
+              {ring && (
+                <>
+                  <circle cx={x + 15} cy={y - 15} r={9} fill={ITEM[kind].color} />
+                  <text x={x + 15} y={y - 15} textAnchor="middle" dominantBaseline="central" fontSize={13} fontWeight={900} fill="#0f172a">{ring === 2 ? 'D' : 'T'}</text>
+                </>
+              )}
+            </g>
+          );
+        })}
+        {marks?.map(({ segments, icon, color, size = 19, at = 134, pips, badge }) => {
+          const [x, y] = polar(at, (ORDER.indexOf(segments[0]!) + (segments.length - 1) / 2) * 18);
+          return (
+            <g key={segments[0]}>
+              <circle cx={x} cy={y} r={size} fill="#0f172a" stroke={color} strokeWidth={size > 30 ? 4 : 3} />
+              <image href={gameIconUrl(icon)} x={x - size * 0.7} y={y - size * (pips ? 0.85 : 0.7)} width={size * 1.4} height={size * 1.4} />
+              {pips && Array.from({ length: pips[1] }, (_, k) => <circle key={k} cx={x + (k - (pips[1] - 1) / 2) * 11} cy={y + size * 0.68} r={4.5} fill={k < pips[0] ? '#ef4444' : '#334155'} stroke="#fff" strokeWidth={1} />)}
+              {badge && (
+                <>
+                  <circle cx={x + size * 0.8} cy={y - size * 0.8} r={10} fill="#facc15" />
+                  <text x={x + size * 0.8} y={y - size * 0.8} textAnchor="middle" dominantBaseline="central" fontSize={15} fontWeight={900} fill="#0f172a">{badge}</text>
+                </>
+              )}
             </g>
           );
         })}

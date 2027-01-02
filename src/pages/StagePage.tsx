@@ -4,7 +4,7 @@ import { ActiveEffects } from '../components/cards/ActiveEffects.tsx';
 import { CheckoutRoutes } from '../components/match/CheckoutRoutes.tsx';
 import { DutyBanner } from '../components/match/DutyBanner.tsx';
 import { FfaBoard, FfaResults } from '../components/match/FfaBoard.tsx';
-import { BossStage } from '../components/match/BossBoard.tsx';
+import { DungeonStage } from '../components/match/DungeonStage.tsx';
 import { FfaStageBoard } from '../components/match/FfaStageBoard.tsx';
 import { useHeld } from '../components/match/StageBoardParts.tsx';
 import { MatchStageBoard } from '../components/match/MatchStageBoard.tsx';
@@ -185,6 +185,24 @@ function FfaStage({ state, status }: { state: TournamentState; status: string })
   const held = useHeld(game.darts.length, view.visit.length > 0);
   // Tennis: the statistics from the end of a game until the first dart of the next one.
   const pause = game.config.game === 'TENNIS' && (view.winner !== null || (!held && view.leg > 0 && !view.legs[view.leg]!.length));
+  const sounds = (
+    <>
+      <MemeOverlay state={state} view={null} />
+      <ScoreCaller state={state} view={null} />
+      <DartSounds state={state} view={null} />
+    </>
+  );
+  // The monster game has a screen of its own, whatever look is chosen.
+  if (view.boss && !game.config.bullOff && !wheel) {
+    return (
+      <div className="relative h-full">
+        <DungeonStage game={game} />
+        {memeSettings(state).enabled && <FxOverlay game={game} />}
+        {sounds}
+        <span className={`absolute bottom-1 left-1 h-2.5 w-2.5 rounded-full ${status === 'connected' ? 'bg-accent-success' : 'bg-accent-warning'}`} title={status} />
+      </div>
+    );
+  }
   return (
     <div className="flex h-full flex-col gap-6 p-8">
       <header className="flex items-center justify-between">
@@ -205,7 +223,7 @@ function FfaStage({ state, status }: { state: TournamentState; status: string })
         ) : pause ? (
           <FfaResults game={game} size="xl" />
         ) : look !== 'CARDS' && ffaView(game).winner === null ? (
-          game.config.game === 'BOSS' ? <BossStage game={game} /> : <FfaStageBoard game={game} routes={state.settings.visibility.checkoutRoutes} spotlight={look === 'SPOTLIGHT'} />
+          <FfaStageBoard game={game} routes={state.settings.visibility.checkoutRoutes} spotlight={look === 'SPOTLIGHT'} />
         ) : (
           <>
             <FfaBoard game={game} size="xl" routes={state.settings.visibility.checkoutRoutes} />
@@ -213,9 +231,7 @@ function FfaStage({ state, status }: { state: TournamentState; status: string })
           </>
         )}
         {memeSettings(state).enabled && (game.config.game === 'TENNIS' ? <TennisOverlay game={game} /> : <FxOverlay game={game} />)}
-        <MemeOverlay state={state} view={null} />
-        <ScoreCaller state={state} view={null} />
-        <DartSounds state={state} view={null} />
+        {sounds}
       </main>
       <span className={`absolute bottom-3 left-3 h-2.5 w-2.5 rounded-full ${status === 'connected' ? 'bg-accent-success' : 'bg-accent-warning'}`} title={status} />
     </div>

@@ -179,6 +179,8 @@ export interface FfaView {
   /** Killer and the monster game: what lies on which number, and what each player carries. */
   items?: BoardItem[];
   gear?: Gear[][];
+  /** The monster game: darts of this turn (a curse leaves two). Missing = 3. */
+  slots?: number;
   boss?: BossView;
   /** Tennis: who serves, and the sets won when there is more than one to win (`legsWon` is then the games of this set). */
   server?: number;

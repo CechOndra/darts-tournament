@@ -12,7 +12,7 @@ import type { ReactNode } from 'react';
 import { ffaHandicaps, ffaLabels, ffaOut, ffaRanking, ffaScore, ffaView, wheelSeconds, type FfaGame, type FfaView } from '../../engine/ffa.ts';
 import { ffaWhere, legName } from '../../engine/ffaGames.ts';
 import { tennisStats } from '../../engine/tennisStats.ts';
-import { BossStrip } from './BossBoard.tsx';
+import { BossStrip, LifeBar } from './BossBoard.tsx';
 import { GearIcons, ItemLegend, RelicIcons, RelicList } from './GameIcon.tsx';
 import { dartLabel, type Multiplier } from '../../engine/scoring.ts';
 import { useKeypadPrefs } from '../../hooks/useKeypadPrefs.ts';
@@ -33,6 +33,9 @@ function LegDots({ game, won, vertical = false, active = false }: { game: FfaGam
     </span>
   );
 }
+
+/** The darts of this visit: three, or two under a curse. */
+const slots = (view: FfaView): number[] => Array.from({ length: view.slots ?? 3 }, (_, d) => d);
 
 /** What stands under the score: the damage to the monster, where averages say nothing. Nothing in tennis. */
 const underScore = (game: FfaGame, view: FfaView, i: number): string =>
@@ -104,7 +107,8 @@ export function FfaBoard({ game, size = 'md', routes }: { game: FfaGame; size?: 
               <LegDots game={game} won={view.legsWon[i]!} vertical active={active} />
             </div>
             <p className={`truncate font-display tracking-wide uppercase ${xl ? (many ? 'py-1 text-3xl' : 'py-1 text-4xl') : 'text-sm'}`}><PlayerBadge view={view} i={i} /> {name} <GearIcons view={view} i={i} /></p>
-            <p className={`font-display leading-none font-bold tabular-nums ${xl ? (many ? 'text-[7rem]' : String(ffaScore(view, i)).length > 3 ? 'text-[6rem]' : 'text-[10rem]') : 'text-6xl'}`}>{ffaScore(view, i)}</p>
+            <p className={`font-display leading-none font-bold tabular-nums ${xl ? (many ? 'text-[7rem]' : String(ffaScore(view, i)).length > 3 ? 'text-[6rem]' : 'text-[10rem]') : ffaScore(view, i) === 'DOWN' ? 'text-4xl' : 'text-6xl'}`}>{ffaScore(view, i)}</p>
+            <LifeBar boss={view.boss} i={i} className={xl ? 'h-8' : 'h-2'} />
             <p className={`${active ? '' : 'text-text-muted'} ${xl ? (many ? 'text-xl' : 'text-2xl') : 'text-xs'}`}>
               {game.config.legsToWin < 2 && plain && <>{legName(game.config)}s {view.legsWon[i]} · </>}{underScore(game, view, i)}
               {last && plain && <> · last {last.bust ? 'BUST' : last.scored}</>}
@@ -113,7 +117,7 @@ export function FfaBoard({ game, size = 'md', routes }: { game: FfaGame; size?: 
             {active && (
               <>
               <div className="flex justify-center gap-1 pt-1">
-                {[0, 1, 2].map((d) => (
+                {slots(view).map((d) => (
                   <span key={d} className={`flex items-center justify-center rounded-md border font-mono font-bold ${xl ? (many ? 'h-12 w-20 text-xl' : 'h-14 w-24 text-2xl') : 'h-8 w-14 text-sm'} ${view.visit[d] ? 'border-slate-900/60 bg-white' : 'border-dashed border-slate-900/40'}`}>
                     {view.visit[d] ? dartLabel(view.visit[d]!) : d + 1}
                   </span>
@@ -238,10 +242,11 @@ function RouteRow({ game, routes }: { game: FfaGame; routes?: readonly FinishTyp
 }
 
 function VisitSlotsRow({ game }: { game: FfaGame }) {
-  const visit = ffaView(game).visit;
+  const view = ffaView(game);
+  const { visit } = view;
   return (
     <div className="flex gap-1">
-      {[0, 1, 2].map((d) => (
+      {slots(view).map((d) => (
         <span key={d} className={`flex h-10 w-16 items-center justify-center rounded-md border font-mono text-lg font-bold ${visit[d] ? 'border-accent-info/70 bg-accent-info/10' : 'border-dashed border-border-strong text-text-muted'}`}>
           {visit[d] ? dartLabel(visit[d]!) : d + 1}
         </span>
@@ -254,7 +259,7 @@ const nextPlayerKey = (view: ReturnType<typeof ffaView>, onDart: (segment: numbe
   <button
     type="button"
     className="min-h-14 rounded-md bg-accent-gold font-display text-2xl tracking-wide text-text-inverse uppercase transition active:scale-[0.99]"
-    onClick={() => Array.from({ length: 3 - view.visit.length }).forEach(() => onDart(0, 0))}
+    onClick={() => Array.from({ length: (view.slots ?? 3) - view.visit.length }).forEach(() => onDart(0, 0))}
   >
     Next player
   </button>
@@ -290,6 +295,7 @@ function FfaCompact({ game, routes, onDart, pad }: { game: FfaGame; routes?: rea
               </div>
               <p className={`w-full truncate font-display tracking-wide uppercase ${n > 5 ? 'text-xs' : 'text-sm'}`}><PlayerBadge view={view} i={i} /> {name} <GearIcons view={view} i={i} /></p>
               <p className={`font-display leading-none font-bold tabular-nums ${n > 5 || view.gear ? 'text-3xl' : 'text-5xl'}`}>{ffaScore(view, i)}</p>
+              <LifeBar boss={view.boss} i={i} className="h-1.5" />
               {/* With a monster or items above, this line would push the last key off the screen. */}
               {view.gear ? null : view.targets?.[i] ? <p className="h-5 text-sm"><TargetTag view={view} i={i} /></p> : <p className={`w-full truncate ${view.targets ? 'h-5' : ''} ${active ? '' : 'text-text-muted'} ${n > 5 ? 'text-[0.65rem]' : 'text-xs'}`}>{underScore(game, view, i)}</p>}
             </div>
@@ -328,6 +334,7 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
               </TennisDots>
               {/* Three hearts or three digits do not fit a narrow phone column at full size. */}
               <p className={`font-display text-4xl font-bold tabular-nums ${view.scores && others.length > 3 ? 'max-sm:text-[0.7rem]' : others.length > 4 ? 'max-sm:text-lg' : ''}`}>{ffaScore(view, i)}</p>
+              <LifeBar boss={view.boss} i={i} className="h-1.5" />
               {view.targets?.[i] ? <p className="h-6 text-lg max-sm:text-xs"><TargetTag view={view} i={i} /></p> : <p className={`truncate text-sm text-text-muted ${view.targets ? 'h-6' : ''} ${view.gear ? 'max-lg:hidden' : ''}`}>{underScore(game, view, i)}{view.lastVisit[i] && !view.boss && game.config.game !== 'TENNIS' && <> · {view.lastVisit[i]!.bust ? 'BUST' : view.lastVisit[i]!.scored}</>}</p>}
             </div>
           </div>
@@ -344,8 +351,9 @@ function FfaFocus({ game, routes, onDart, pad }: { game: FfaGame; routes?: reado
             </div>
           </TennisDots>
           <p className={`font-display leading-none font-bold tabular-nums ${view.gear ? 'text-7xl max-lg:text-5xl' : 'text-[clamp(7rem,15vw,13rem)] max-sm:text-[clamp(3rem,26vh-8rem,7rem)]'}`}>{view.scores?.[me] ?? view.remaining[me]}</p>
+          <LifeBar boss={view.boss} i={me} className="h-3 max-lg:h-1.5" />
           <div className="flex gap-2">
-            {[0, 1, 2].map((d) => (
+            {slots(view).map((d) => (
               <span key={d} className={`flex h-14 w-20 items-center justify-center rounded-md border font-mono text-2xl font-bold ${view.visit[d] ? 'border-slate-900/60 bg-white' : 'border-dashed border-slate-900/40'}`}>
                 {view.visit[d] ? dartLabel(view.visit[d]!) : d + 1}
               </span>

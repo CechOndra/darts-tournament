@@ -90,10 +90,11 @@ export function playTennisSound(result: TennisResult): void {
   void new Audio(`${import.meta.env.BASE_URL}tennis/${TENNIS_FILE[result]}.mp3`).play().catch(() => undefined);
 }
 
-/** Killer and the monster game: one file per kind of moment (public/game/README.md). */
+/** Killer and the monster game: one file per kind of moment (public/game/README.md); these two borrow another one's. */
+const FX_FILE: Partial<Record<FxKind, string>> = { CURE: 'heal', WON: 'epic' };
 export function playFxSound(kind: FxKind): void {
   if (isMuted() || !isAudioUnlocked()) return;
-  void new Audio(`${import.meta.env.BASE_URL}game/${kind.toLowerCase()}.mp3`).play().catch(() => undefined);
+  void new Audio(`${import.meta.env.BASE_URL}game/${FX_FILE[kind] ?? kind.toLowerCase()}.mp3`).play().catch(() => undefined);
 }
 
 /** Order: a file uploaded in this browser (slot dart:<kind>), then the project file, then the generated sound. */

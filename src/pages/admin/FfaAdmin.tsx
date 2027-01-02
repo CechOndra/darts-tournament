@@ -86,6 +86,8 @@ export function FfaAdmin({ state, isLive, onShowList, lockButton }: { state: Tou
 /** Stage switches at once, also in the middle of a visit. */
 function StageLook({ state }: { state: TournamentState }) {
   const dispatch = useDispatch();
+  // The monster game has a stage of its own.
+  if (state.ffa?.config.game === 'BOSS') return null;
   return (
     <Field label="Stage layout">{() => <SegmentedControl ariaLabel="Stage layout" value={state.settings.visibility.ffaStage ?? 'BOARD'} options={FFA_STAGE_OPTIONS} onChange={(ffaStage) => void dispatch({ type: 'UPDATE_VISIBILITY', patch: { ffaStage } }, { persist: 'immediate' })} />}</Field>
   );

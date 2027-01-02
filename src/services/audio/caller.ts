@@ -1,3 +1,4 @@
+import { splitNames } from '../../engine/caller.ts';
 import { overrideUrl } from './overrides.ts';
 import { isMuted } from './sound.ts';
 
@@ -59,20 +60,20 @@ if (typeof speechSynthesis !== 'undefined') {
   });
 }
 
-export function speak(lines: string[]): void {
+/** `names`: players who may be anywhere in a line. */
+export function speak(lines: string[], names: string[] = []): void {
   if (!lines.length || isMuted() || typeof speechSynthesis === 'undefined') return;
-  for (const raw of lines) {
-    // "Hůlková, you require 40": the name alone goes to the Czech voice, the rest stays English.
-    const named = /^(.+?), (you require .+|your throw)$/.exec(raw);
-    const cs = named ? czechVoice() : null;
-    if (named && cs) {
-      const n = new SpeechSynthesisUtterance(named[1]);
+  const cs = czechVoice();
+  // "Hůlková, you require 40": the name alone goes to the Czech voice, the rest stays English.
+  for (const { text: line, name } of cs ? lines.flatMap((l) => splitNames(l, names)) : lines.map((text) => ({ text, name: false }))) {
+    if (name && cs) {
+      const n = new SpeechSynthesisUtterance(line);
       n.voice = cs;
       n.lang = cs.lang;
       n.rate = callerRate();
       speechSynthesis.speak(n);
+      continue;
     }
-    const line = named && cs ? named[2]! : raw;
     const u = new SpeechSynthesisUtterance(line);
     const v = pickVoice();
     if (v) u.voice = v;
@@ -112,12 +113,12 @@ function calloutClip(key: string): Promise<string | null> {
  * Announce a finished visit. `lines` are the voice lines (first = the score itself);
  * with a clip the score line is skipped and the rest follows it.
  */
-export async function callScore(key: string, lines: string[]): Promise<void> {
+export async function callScore(key: string, lines: string[], names?: string[]): Promise<void> {
   if (!lines.length || isMuted()) return;
   if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
   const url = await calloutClip(key);
-  if (!url) return speak(lines);
+  if (!url) return speak(lines, names);
   const clip = new Audio(url);
-  clip.onended = () => speak(lines.slice(1));
-  clip.play().catch(() => speak(lines));
+  clip.onended = () => speak(lines.slice(1), names);
+  clip.play().catch(() => speak(lines, names));
 }

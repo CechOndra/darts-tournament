@@ -426,6 +426,75 @@
   100% { transform: scale(3.5); opacity: 0; }
 }
 
+/* The stage of the monster game (DungeonStage): stone walls in the light of the floor, `--light`. */
+@font-face {
+  font-family: 'Grenze Gotisch';
+  font-weight: 700;
+  font-display: swap;
+  src: url('./assets/fonts/grenze-gotisch-700.woff2') format('woff2');
+}
+.dungeon {
+  background: radial-gradient(120% 90% at 50% 40%, color-mix(in srgb, var(--light) 20%, #131116), #08070a 75%);
+}
+.dungeon-wall {
+  position: absolute;
+  inset: 0;
+  /* Two rows of bricks, the second half a brick further. */
+  background:
+    linear-gradient(#0005 0 0) 0 0 / 100% 12vh repeat-y,
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.07) 0 2px, transparent 2px 12vw) 0 0 / 12vw 12vh,
+    repeating-linear-gradient(rgb(255 255 255 / 0.07) 0 2px, transparent 2px 6vh);
+  mask: radial-gradient(90% 80% at 50% 45%, transparent 45%, #000);
+}
+.dungeon-torch {
+  position: absolute;
+  top: -14vh;
+  width: 34vh;
+  height: 70vh;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--light) 42%, transparent), transparent);
+  animation: torch 2.6s ease-in-out infinite;
+}
+.dungeon-title {
+  font-family: 'Grenze Gotisch', var(--font-display);
+  font-weight: 700;
+  line-height: 0.95;
+  text-shadow: 0 0.06em 0 #000, 0 0 0.5em color-mix(in srgb, var(--light) 70%, transparent);
+}
+.dungeon ~ .fx .fx-big {
+  font-family: 'Grenze Gotisch', var(--font-display);
+  font-style: normal;
+  text-transform: none;
+}
+.dungeon-panel {
+  border-radius: 0.8vh;
+  border: 2px solid rgb(255 255 255 / 0.14);
+  background: rgb(0 0 0 / 0.5);
+}
+.dungeon-danger { border-color: #ef4444; background: linear-gradient(90deg, #991b1b, rgb(69 10 10 / 0.9)); }
+.dungeon-safe { border-color: #38bdf8; background: #075985; }
+.dungeon-charge { border-color: #f59e0b; background: linear-gradient(90deg, #78350f, rgb(30 15 5 / 0.95)); }
+.dungeon-last { animation: last-turn 0.7s ease-in-out infinite alternate; }
+.dungeon-hero {
+  border-radius: 1vh;
+  border: 3px solid rgb(255 255 255 / 0.12);
+  background: rgb(0 0 0 / 0.55);
+  transition: background 0.4s, border-color 0.4s;
+}
+.dungeon-turn {
+  border-color: var(--light);
+  background: color-mix(in srgb, var(--light) 26%, #0b0a0e);
+  box-shadow: 0 0 3vh color-mix(in srgb, var(--light) 45%, transparent);
+}
+@keyframes torch {
+  0%, 100% { opacity: 0.75; transform: scale(1); }
+  30% { opacity: 1; transform: scale(1.05); }
+  55% { opacity: 0.6; transform: scale(0.97); }
+  70% { opacity: 0.95; transform: scale(1.03); }
+}
+@keyframes last-turn {
+  to { border-color: #fff; box-shadow: 0 0 4vh #ef4444; }
+}
+
 /* The monster on the stage and the scorer: it breathes, shakes when hit, and glows when it is angry. */
 .monster-idle { animation: monster-idle 3.2s ease-in-out infinite; }
 .monster-angry {
@@ -450,7 +519,7 @@
   100% { opacity: 0; transform: translateY(-1.6em); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fx *, .monster-idle, .monster-angry, .monster-hit { animation: none !important; }
+  .fx *, .monster-idle, .monster-angry, .monster-hit, .dungeon-torch, .dungeon-last { animation: none !important; }
   .fx-chest, .fx-bit, .monster-damage { display: none; }
 }
 

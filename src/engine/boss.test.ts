@@ -49,7 +49,7 @@ describe('monster fight', () => {
     expect(ffaView([M, M].reduce(ffaThrow, dodged)).scores).toEqual(['♥♥♥', '♥♥♥']);
     const hurt = [M, M, M].reduce(ffaThrow, g);
     expect(ffaView(hurt)).toMatchObject({ scores: ['♥♥', '♥♥♥'], current: 1 });
-    expect(ffaView(hurt).lastCompleted!.visit).toMatchObject({ call: `${name} hits A`, checkout: false });
+    expect(ffaView(hurt).lastCompleted!.visit).toMatchObject({ call: '', checkout: false });
   });
 
   it('a shield blocks, a heart goes to the weakest player', () => {
